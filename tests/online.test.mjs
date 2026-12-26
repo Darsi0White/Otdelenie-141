@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer} from '../server.mjs';
-import {initial,replenish,item,shot,CHAR} from '../rules.mjs';
+import {initial,replenish,item,shot,CHAR,ammoSnapshot,validShot} from '../rules.mjs';
 let n=0;
 for(let stage=0;stage<5;stage++)for(let seed=0;seed<1000;seed++){
  let x=seed+1,random=()=>((x=(x*1664525+1013904223)>>>0)/4294967296),s=initial(stage,seed%2===0);replenish(s,random);s.actor.p.inv=['lens'];s.actor.p.slots=[0];
@@ -30,8 +30,8 @@ try{
  let remote=await get('/api/state?after=1',e.token);assert.deepEqual(remote.events[0].result.reveals,[]);assert(remote.events[0].state.actor.e.know.every(v=>v===null));assert.deepEqual(remote.events[0].result.positions,[]);assert.deepEqual(remote.events[0].result.changed,[]);assert(!remote.events[0].result.msg.includes('БОЕВОЙ'));assert.deepEqual(remote.state.actor.e.know,[...remote.state.queue]);
  let duplicate=await get('/api/action',p.token,req);assert.equal(duplicate.revision,2);
  let fire=await get('/api/action',p.token,{kind:'shot',target:'e',revision:2,actionId:'shot'});
- assert.equal(fire.events[0].result.v,first.events[0].result.reveals[0]);assert.equal(fire.events[0].actor,'p');
- let remoteShot=await get('/api/state?after=2',e.token);assert.equal(remoteShot.events[0].actor,'e');assert.equal(remoteShot.events[0].result.target,'p');assert.equal(remoteShot.events[0].result.v,fire.events[0].result.v);
+ assert(validShot(ammoSnapshot(first.state),ammoSnapshot(fire.events[0].state),fire.events[0].result));assert.equal(fire.events[0].result.v,first.events[0].result.reveals[0]);assert.equal(fire.events[0].actor,'p');
+ let remoteShot=await get('/api/state?after=2',e.token);assert(validShot(ammoSnapshot(remote.state),ammoSnapshot(remoteShot.events[0].state),remoteShot.events[0].result));assert.equal(remoteShot.events[0].actor,'e');assert.equal(remoteShot.events[0].result.target,'p');assert.equal(remoteShot.events[0].result.v,fire.events[0].result.v);
  let restored=await get('/api/state?after='+fire.revision,p.token);assert.equal(restored.room,a.room);assert.equal(restored.revision,fire.revision);assert.deepEqual(restored.state,fire.state);assert.deepEqual(restored.events,[]);
  let chat=await get('/api/chat',p.token,{text:'Привет!',after:restored.revision});assert.equal(chat.statusCode,200);assert.equal(chat.revision,restored.revision);assert.equal(chat.chat[0].side,'p');
  let peerChat=await get('/api/state?after='+restored.revision,e.token);assert.equal(peerChat.chat[0].side,'e');assert.equal(peerChat.chat[0].text,'Привет!');assert.equal(peerChat.revision,restored.revision);assert.equal((await get('/api/chat',p.token,{text:'спам'})).statusCode,429);assert.equal((await get('/api/chat',e.token,{text:'x'.repeat(241)})).statusCode,400);

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {randomBytes} from 'node:crypto';
-import {initialOnline,replenish,usable,item,shot,other,CHAR} from './rules.mjs';
+import {initialOnline,replenish,usable,item,shot,other,CHAR,ammoSummary} from './rules.mjs';
 const token=()=>randomBytes(24).toString('hex');
 const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000, presenceTTL=45_000, presenceCap=4096;
 const validPresenceId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -15,7 +15,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
  }
  const playerView=(s,seat)=>({
   stage:s.characters[other(seat)],roomStage:s.roomStage,localChar:s.characters[seat],online:true,hard:s.hard,cycle:s.cycle,
-  queue:s.queue.map(()=>null),initialCounts:s.initialCounts.slice(),turn:own(s.turn,seat),winner:own(s.winner,seat),
+  queue:s.queue.map(()=>null),ammo:ammoSummary(s),initialCounts:s.initialCounts.slice(),turn:own(s.turn,seat),winner:own(s.winner,seat),
   actor:{p:{...s.actor[seat],inv:[...s.actor[seat].inv],slots:[...s.actor[seat].slots],know:[...s.actor[seat].know]},
     e:{...s.actor[other(seat)],inv:[...s.actor[other(seat)].inv],slots:[...s.actor[other(seat)].slots],know:s.queue.map(()=>null)}}
  });
@@ -64,7 +64,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.4.2'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.4.3'});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}

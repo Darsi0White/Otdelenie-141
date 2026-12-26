@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initial,initialOnline,ONLINE_HP,replenish,usable,item,shot,aiItem,aiTarget,COMMON,CHAR,ITEMS,addItem,odds,cap} from '../rules.mjs';
+import {initial,initialOnline,ONLINE_HP,replenish,usable,item,shot,aiItem,aiTarget,COMMON,CHAR,ITEMS,addItem,odds,cap,ammoSummary,ammoSnapshot,validShot} from '../rules.mjs';
 let tests=0;function check(fn){fn();tests++}
 function rng(seed){return()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)}
 function fixture(a='p',inv=[],queue=[1,0,1],stage=3){let s=initial(stage);s.turn=a;s.queue=queue.slice();s.belief=[queue.slice()];for(let k of ['p','e'])s.actor[k].know=queue.map(()=>null);inv.forEach(id=>addItem(s.actor[a],id,rng(13)));return s}
@@ -50,3 +50,17 @@ for(let stage=0;stage<5;stage++)for(let n=0;n<1500;n++){
 }
 assert.equal(allFinish,7500);assert(actions>100000);assert(uniqueStarts.size>7400);assert(distribution[1]/(distribution[1]+distribution[2])>.47&&distribution[1]/(distribution[1]+distribution[2])<.53);assert(vape/rostikDraws>.07&&vape/rostikDraws<.13);
 console.log(JSON.stringify({checks:tests,duels:allFinish,actions,loads,uniqueStarts:uniqueStarts.size,distribution,vapeRate:vape/rostikDraws,wins},null,2));
+
+// Exhaust every queue of 1–8 shells, both targets/actors, every queue-altering item.
+let ammoCases=0;
+for(let length=1;length<=8;length++)for(let mask=0;mask<2**length;mask++){
+ const q=Array.from({length},(_,i)=>(mask>>i)&1);
+ for(const a of ['p','e'])for(const id of ['lens','mirror','gpu','vape','doll','uga','token','beer','hookah',null]){
+  const s=fixture(a,id?[id]:[],q,3);let expected=q.slice();
+  if(id&&usable(s,a,0)){const r=item(s,a,0,()=>.5);if(id==='lens')assert.equal(s.actor[a].know[0],q[0]);if(id==='mirror')assert.equal(s.actor[a].know.at(-1),q.at(-1));if(id==='gpu')assert.deepEqual(s.actor[a].know.slice(0,2),q.slice(0,2));if(id==='vape')assert.equal(s.actor[a].know[Math.floor(q.length*.5)],q[Math.floor(q.length*.5)]);if(id==='uga')expected[0]^=1;if(id==='doll')[expected[0],expected[length-1]]=[expected[length-1],expected[0]];if(id==='token'||id==='beer')assert.equal(r.changed[0],expected.shift());if(id==='hookah')assert.equal(r.changed[0],expected.pop());}
+  assert.deepEqual(s.queue,expected);assert.equal(ammoSummary(s).hot,expected.filter(v=>v===1).length);
+  for(const k of ['p','e'])assert(s.actor[k].know.every((v,i)=>v===null||v===expected[i]));
+  for(const target of ['p','e'])for(const shield of [0,1]){const x=structuredClone(s);x.actor[target].shield=shield;const before=ammoSnapshot(x),r=shot(x,a,target);if(!expected.length){assert.equal(r,null);continue}assert.equal(r.v,expected[0]);assert(validShot(before,ammoSnapshot(x),r));assert(!validShot(before,ammoSnapshot(x),{...r,v:r.v^1}));assert.deepEqual(x.queue,expected.slice(1));ammoCases++}
+ }
+}
+console.log('Exhaustive chamber/inspection/item/shot checks:',ammoCases);
