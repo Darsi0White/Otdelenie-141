@@ -2,10 +2,17 @@ import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {initialOnline,replenish,usable,item,shot,other,CHAR} from './rules.mjs';
 const token=()=>randomBytes(24).toString('hex');
-const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000;
+const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000, presenceTTL=45_000, presenceCap=4096;
+const validPresenceId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const own=(a,seat)=>a==null?null:a===seat?'p':'e';
-export function createServer({rng=Math.random}={}){
- const sessions=new Map(),matches=new Map(),waiting=[];
+export function createServer({rng=Math.random,clock=Date.now}={}){
+ const sessions=new Map(),matches=new Map(),waiting=[],presence=new Map();
+ function onlineCount(){
+  const now=clock(),ids=new Set();
+  for(const [id,t] of presence)if(now-t<=presenceTTL)ids.add(id);
+  for(const p of sessions.values())if(!p.closed&&!p.match?.closed&&now-p.touched<=presenceTTL)ids.add(p.presenceId||p.token);
+  return ids.size;
+ }
  const playerView=(s,seat)=>({
   stage:s.characters[other(seat)],roomStage:s.roomStage,localChar:s.characters[seat],online:true,hard:s.hard,cycle:s.cycle,
   queue:s.queue.map(()=>null),initialCounts:s.initialCounts.slice(),turn:own(s.turn,seat),winner:own(s.winner,seat),
@@ -23,27 +30,28 @@ export function createServer({rng=Math.random}={}){
  }
  function close(p,why='opponent-left'){
   if(!p||p.closed)return;
-  p.closed=true;const m=p.match;
-  if(m&&!m.closed&&!m.s.winner){m.closed=why;m.touched=Date.now()}
+  if(p.presenceId)presence.delete(p.presenceId);p.closed=true;const m=p.match;
+  if(m&&!m.closed&&!m.s.winner){m.closed=why;m.touched=clock()}
  }
  function cleanup(){
-  const now=Date.now();
+  const now=clock();
+  for(const [id,t] of presence)if(now-t>presenceTTL)presence.delete(id);
   for(const [t,p] of sessions){if(now-p.touched>(p.match?matchHeartbeat:waitingTTL)){close(p,'opponent-left');sessions.delete(t)}}
   for(let i=waiting.length-1;i>=0;i--)if(waiting[i].closed||!sessions.has(waiting[i].token))waiting.splice(i,1);
   for(const [id,m] of matches)if(now-m.touched>TTL)matches.delete(id);
  }
  function snapshot(p,after=0){
-  if(p.closed)return {status:'closed'};
-  if(!p.match)return {status:'waiting'};
+  if(p.closed)return {status:'closed',onlineCount:onlineCount()};
+  if(!p.match)return {status:'waiting',onlineCount:onlineCount()};
   const m=p.match;
-  return {status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,state:playerView(m.s,p.seat),chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
+  return {onlineCount:onlineCount(),status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,state:playerView(m.s,p.seat),chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
  }
- function handleJoin(char){
+ function handleJoin(char,presenceId){
   cleanup();if(sessions.size>=2*matchLimit+30||matches.size>=matchLimit)return null;
-  const p={token:token(),char,touched:Date.now(),closed:false};sessions.set(p.token,p);
+  const p={token:token(),char,touched:clock(),closed:false,presenceId:validPresenceId(presenceId)?presenceId:null};if(p.presenceId)presence.delete(p.presenceId);sessions.set(p.token,p);
   let rival=waiting.shift();
   if(!rival){waiting.push(p);return p}
-  const m={id:token(),s:initialOnline(rival.char,p.char,rng),revision:0,chat:[],chatSeq:0,events:{p:[],e:[]},touched:Date.now(),closed:null};
+  const m={id:token(),s:initialOnline(rival.char,p.char,rng),revision:0,chat:[],chatSeq:0,events:{p:[],e:[]},touched:clock(),closed:null};
   rival.seat='p';p.seat='e';rival.match=p.match=m;matches.set(m.id,m);
   record(m,'load',null,replenish(m.s,rng));return p;
  }
@@ -56,25 +64,34 @@ export function createServer({rng=Math.random}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.3.0'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.4.2'});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
+   // Presence is anonymous and ephemeral; it is not linked to account or IP.
+   if(u.pathname==='/api/presence'){
+    if(req.method==='GET')return send(200,{onlineCount:onlineCount()});
+    if(req.method!=='POST'||!validPresenceId(data.id))return send(400,{error:'presence-id'});
+    if(data.leave===true)presence.delete(data.id);
+    else if(presence.has(data.id)||presence.size<presenceCap)presence.set(data.id,clock());
+    else return send(503,{error:'presence-capacity'});
+    return send(200,{onlineCount:onlineCount()});
+   }
    if(req.method==='POST'&&u.pathname==='/api/join'){
     if(!Number.isInteger(data.char)||!CHAR[data.char])return send(400,{error:'character'});
-    const p=handleJoin(data.char);if(!p)return send(503,{error:'capacity'});
+    const p=handleJoin(data.char,data.presenceId);if(!p)return send(503,{error:'capacity'});
     return send(200,{token:p.token,...snapshot(p)});
    }
    const key=(req.headers.authorization||'').replace(/^Bearer /,'');const p=sessions.get(key);
-   if(!p)return send(401,{error:'session'});p.touched=Date.now();
-   if(p.match)p.match.touched=Date.now();
+   if(!p)return send(401,{error:'session'});p.touched=clock();
+   if(p.match)p.match.touched=clock();
    if(req.method==='GET'&&u.pathname==='/api/state')return send(200,snapshot(p,Math.max(0,Number(u.searchParams.get('after'))||0)));
    if(req.method==='POST'&&u.pathname==='/api/leave'){close(p);return send(200,{status:'closed'})}
    if(req.method==='POST'&&u.pathname==='/api/chat'){
     const m=p.match;if(!m||m.closed||p.closed)return send(409,{error:'closed'});
     const msg=typeof data.text==='string'?data.text.trim().replace(/[\u0000-\u001f\u007f]/g,' '):'';
     if(!msg||msg.length>240)return send(400,{error:'chat-length'});
-    const now=Date.now();if(now-(p.lastChat||0)<750)return send(429,{error:'slow-down'});
+    const now=clock();if(now-(p.lastChat||0)<750)return send(429,{error:'slow-down'});
     p.lastChat=now;m.chat.push({id:++m.chatSeq,side:p.seat,text:msg,ts:now});if(m.chat.length>60)m.chat.shift();
     return send(200,snapshot(p,Math.max(0,Number(data.after)||0)));
    }

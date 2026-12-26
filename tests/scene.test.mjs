@@ -60,10 +60,11 @@ for(let [id,info] of Object.entries(ITEMS)){
  if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [0,50,100,200,300,400,500,600,700,800,899]){updateHeld(held.started+t);finite(held.rig);finite(held.armGroup);for(let a of held.arms){assert(a.a.scale.y===1&&a.upper.scale.y===1,'stretched item arm');assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'item wrist out of reach')}}updateHeld(held.started+950);assert(!held,'cleanup held '+id)}
  if(side==='e'&&id!=='leyla'){animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&!a.prop.parent,'enemy item cleanup '+id)}
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&f.g.children.length,'missing effect '+id);
- if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
+ if(info.kind==='heal'){assert(f.g.parent===(side==='p'?viewRig:effectGroup),'heal effect attached to wrong side');}if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
  updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
 }
+for(let i=0;i<5;i++){assert(nextRoomAfterVictory({stage:i,winner:'p'})===(i<4?i+1:null),'next room after win');assert(nextRoomAfterVictory({stage:i,winner:'p',online:true})===null,'online must not advance');assert(nextRoomAfterVictory({stage:i,winner:'e'})===null,'loss must not advance')}
 for(const type of ['entry','exit'])for(let i=0;i<=100;i++){let p=transitionPose(type,i/100);assert([...p.pos.toArray(),...p.look.toArray()].every(Number.isFinite),'transition path')};
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6});
 `;

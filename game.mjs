@@ -533,7 +533,11 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;let id=r.id,kind=ITEMS[id
  }else if(kind==='swap'||kind==='flip'){
    f.shells=[fxShell(g,null)];if(kind==='swap')f.shells.push(fxShell(g,null));f.tool=prop(id,0,-.18,.03);f.tool.scale.setScalar(.70);f.label=textPlate(kind==='swap'?'ПЕРВЫЙ ↔ ПОСЛЕДНИЙ':'ТИП ИЗМЕНЁН',0,.46,.05);
  }else if(kind==='heal'){
-   g.position.set(0,side==='e'?2.05:1.75,side==='e'?-1.40:1.14);f.tool=prop(id,0,-.06,0);f.tool.scale.setScalar(.78);
+   if(side==='p'&&viewRig){
+   // Healing belongs exclusively to the local player: camera-space foreground, away from the rival.
+   viewRig.add(g);g.position.set(.22,-.28,-.67);g.rotation.set(.04,-.16,-.12);
+   }else{g.position.set(0,2.05,-1.40);}
+   f.tool=prop(id,0,-.06,0);f.tool.scale.setScalar(.78);
    if(id!=='med'){f.crumbs=[];for(let j=0;j<9;j++){let a=box(g,.018,.018,.019,smoothMat(id==='candy'?0xbb9a7b:0xab7747,.87,0),0,.12,0);a.rotation.set(j,2*j,0);f.crumbs.push(a)}}else{f.bandage=box(g,.14,.030,.07,smoothMat(0xd0c3aa,.94,0),0,.20,.04)}
  }else if(kind==='armor'){f.tool=prop(id,0,0,0);f.tool.scale.setScalar(1.05);g.position.set(0,id==='helmet'?2.4:1.65,side==='p'?1.65:-1.7);}
  else if(kind==='boost'){f.tool=prop('power',.46,-.08,.04);f.label=textPlate('×2',.46,.31,.09);}
@@ -760,6 +764,7 @@ function tickBossReaction(now){
 
 let lastRenderAt=0,lastShadowAt=0,lastPickAt=0;
 // First-person camera choreography, independently animated doors and a physical fall.
+function nextRoomAfterVictory(state){return state?.winner==='p'&&!state.online&&state.stage<CHAR.length-1?state.stage+1:null}
 function transitionPose(type,t,seatZ=3.04,seatY=2.16){
  const frames=type==='entry'?[
  [0,[3.07,2.28,5.85],[3.07,1.55,4.32]],
@@ -1230,7 +1235,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.0</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> при зарядке видно количество боевых и холостых патронов. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.2</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> при зарядке видно количество боевых и холостых патронов. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
 function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}menuPaused=pause;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));if($('online-btn'))$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход, даже если холостой по себе сохранил ход. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, зеркало или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 
@@ -1247,12 +1252,12 @@ function loadRound(){if(s.winner)return finish();lastShotVisual=null;busy=true;a
  delay(()=>{hideCinema();finishCharge();sound('click');busy=false;log('');route()},2200)}
 function route(){if(mode!=='play')return;if(s.online){busy=s.turn!=='p'||!!online?.processing;render();return}if(s.winner){finish();return}if(!s.queue.length){loadRound();return}armed=false;dropHeld(true);busy=false;
  if(s.turn==='e'){busy=true;render();delay(()=>enemyTurn(),560)}else{render()}}
-function playerItem(i){if(!active())return;if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i];log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound('item');render();delay(()=>{let r=item(s,'p',i);if(!r){busy=false;route();return}let fxms=objectFx('p',r);dropHeld(true);render();log(ITEMS[r.id].name+' · '+r.msg);delay(()=>{if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
+function playerItem(i){if(!active())return;if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i];log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound('item');render();delay(()=>{let r=item(s,'p',i);if(!r){busy=false;route();return}let fxms=objectFx('p',r);dropHeld(true);render();log('Вы · '+ITEMS[r.id].name+' · '+r.msg);delay(()=>{if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
 function enemyTurn(){if(mode!=='play'||s.winner)return;let i=aiItem(s,'e');if(i>=0&&usable(s,'e',i)){let id=s.actor.e.inv[i];log(CHAR[s.stage].name+' берёт '+ITEMS[id].name);animateItem('e',id,i);sound('item');delay(()=>{let r=item(s,'e',i),ms=0;if(r){ms=objectFx('e',r);render();log(CHAR[s.stage].name+' · '+ITEMS[id].name+'. '+r.msg)}if(r?.empty)delay(loadRound,ms);else delay(()=>actShot('e',aiTarget(s,'e')),Math.max(390,ms))},1200);return}actShot('e',aiTarget(s,'e'))}
 function arm(){if(!active())return;closeHint();if(armed&&held?.type==='weapon'){dropHeld(false);armed=false}else{holdWeapon();armed=held?.type==='weapon';}sound('click');render()}
 
 function actShot(a,target){if(mode!=='play'||s.winner||s.turn!==a||!s.queue.length)return;if(a==='p'&&!readyToShoot())return;if(s.online){if(a==='p')sendOnlineAction('shot',{target});return;}busy=true;armed=false;lastShotVisual=null;closeHint(true);if(a==='p')aimHeld(target);else prepareEnemyShot(target);render();log((a==='p'?'Вы':CHAR[s.stage].name)+' → '+(target===a?'своя мишень':'мишень соперника'));sound('click');delay(()=>{let r=shot(s,a,target);if(r?.skipped&&typeof blockVisualHold!=='undefined')blockVisualHold=other(a);if(!r){busy=false;route();return}if(a==='p'){updateHeld(held.started+500);recoilHeld(r.v)}else if(enemyAim)tickEnemyAim(enemyAim.start+600);animateShot(a,target,r.v);lastShotVisual=r;log(shotNotice(r,s));sound(r.v?'shot':'click');if(r.v)fx(r.target==='p'&&r.loss?'damage':'live');render();if(r.winner==='p'){finish();return}delay(()=>{if(typeof blockVisualHold!=='undefined')blockVisualHold=null;dropHeld(true);let ms=typeof beginBossReaction==='function'?beginBossReaction(s.stage,r):0;let next=()=>{if(typeof clearBossReaction==='function')clearBossReaction();busy=false;if(r.winner)finish();else if(r.empty)loadRound();else route()};if(ms>0)delay(next,ms+60);else next()},950)},a==='p'?490:650)}
-function finish(){if(!s||!s.winner)return;if(s.winner==='p'){markCleared();runTransition('fall',()=>{if(!demo&&s.stage<4){sound('door');runTransition('exit',()=>start(s.stage+1,false))}else finishResults()});return}finishResults()}
+function finish(){if(!s||!s.winner)return;if(s.winner==='p'){markCleared();let next=nextRoomAfterVictory(s),wasDemo=demo;runTransition('fall',()=>{if(next!==null){sound('door');runTransition('exit',()=>start(next,wasDemo))}else finishResults()});return}finishResults()}
 function finishResults(){if(!s||!s.winner)return;busy=false;armed=false;closeHint();render();sound('door');let c=CHAR[s.stage];
  if(s.winner==='e'){setModal('<div class="eyebrow">КОМНАТА '+(s.stage+1)+'</div><h2>Побег сорван</h2><p>'+c.name+' победил. Можно попробовать с начала этой комнаты.</p><div class="row"><button id="retry" class="btn primary">ПОВТОРИТЬ</button><button id="home" class="btn">МЕНЮ</button></div>','loss');$('retry').onclick=()=>start(s.stage,demo);$('home').onclick=()=>showMenu(false);return}
  if(demo||s.stage===4){if(!demo){checkpoint=null;try{localStorage.removeItem('141-v4-checkpoint')}catch{}}setModal('<div class="eyebrow">'+(demo?'ДУЭЛЬ ЗАКОНЧЕНА':'ВСЕ ПЯТЬ ЗАМКОВ ОТКРЫТЫ')+'</div><h2>'+(demo?'Соперник побеждён':'ВЫ НА СВОБОДЕ')+'</h2><p>'+c.win+'</p><div class="row"><button id="home" class="btn primary">В МЕНЮ</button></div>','win');$('home').onclick=()=>showMenu(false);return}
@@ -1265,6 +1270,26 @@ async function net(path,ctx,body){
  finally{clearTimeout(timer)}
 }
 const sessionKey='141-online-session';
+let onlinePresenceId=null,lobbyPresenceEpoch=0;
+function presenceId(){
+ if(onlinePresenceId)return onlinePresenceId;
+ try{onlinePresenceId=sessionStorage.getItem('141-online-presence')}catch{}
+ if(!/^[a-f0-9]{32}$/.test(onlinePresenceId||'')){onlinePresenceId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('141-online-presence',onlinePresenceId)}catch{}}
+ return onlinePresenceId;
+}
+function showOnlineCount(value){
+ let el=$('online-count');if(!el)return;
+ el.textContent=Number.isInteger(value)&&value>=0?'В онлайне сейчас: '+value:'В онлайне сейчас: —';
+}
+async function trackLobbyPresence(){
+ const stamp=++lobbyPresenceEpoch;
+ while(mode==='online-select'&&stamp===lobbyPresenceEpoch){
+  try{const r=await net('/api/presence',null,{id:presenceId()});if(mode==='online-select'&&stamp===lobbyPresenceEpoch)showOnlineCount(r.onlineCount)}
+  catch{if(mode==='online-select'&&stamp===lobbyPresenceEpoch)showOnlineCount(null)}
+  await wait(7000);
+ }
+}
+function stopLobbyPresence(){++lobbyPresenceEpoch;if(onlinePresenceId)net('/api/presence',null,{id:onlinePresenceId,leave:true}).catch(()=>{})}
 function storeOnline(ctx){try{sessionStorage.setItem(sessionKey,JSON.stringify({token:ctx.token,char:ctx.char}))}catch{}}
 function clearOnlineSession(){try{sessionStorage.removeItem(sessionKey)}catch{}}
 function newOnlineContext(char,token=null){return {char,token,matched:false,received:0,applied:0,events:[],pending:false,processing:false,failures:0,chat:[],chatSeq:0}}
@@ -1284,7 +1309,7 @@ function onlineResult(ctx){
  leaveOnline();setModal('<div class="eyebrow">ОНЛАЙН · ДУЭЛЬ ЗАКОНЧЕНА</div><h2>'+(won?'Вы победили':'Вы проиграли')+'</h2><div class="row"><button id="back" class="btn primary">В МЕНЮ</button><button id="again" class="btn">НОВАЯ ДУЭЛЬ</button></div>','online-end');$('back').onclick=()=>showMenu(false);$('again').onclick=onlineMenu;
 }
 function showOnlineWaiting(ctx,reconnect=false){
- setModal('<div class="eyebrow">ОНЛАЙН • '+CHAR[ctx.char].name+'</div><h2>'+(reconnect?'Восстановление дуэли':'Поиск соперника')+'</h2><p id="online-status">Подключение к серверу…</p><div class="row"><button id="cancel-online" class="btn">ОТМЕНИТЬ</button></div>','online-wait');
+ setModal('<div class="eyebrow">ОНЛАЙН • '+CHAR[ctx.char].name+'</div><h2>'+(reconnect?'Восстановление дуэли':'Поиск соперника')+'</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><p id="online-status">Подключение к серверу…</p><div class="row"><button id="cancel-online" class="btn">ОТМЕНИТЬ</button></div>','online-wait');
  $('cancel-online').onclick=()=>{leaveOnline();onlineMenu()};
 }
 function resumeOnline(){
@@ -1298,20 +1323,20 @@ function leaveOnline(){
 }
 function onlineMenu(){
  if(online)leaveOnline();epoch++;cleanAnim();busy=false;armed=false;hideCinema();
- setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p>Два живых игрока, по 5 сердец. У каждого — собственный набор предметов. Комната и оружие первого игрока.</p><div class="roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
- panel.querySelectorAll('[data-online-char]').forEach(x=>x.onclick=()=>joinOnline(+x.dataset.onlineChar));$('back').onclick=()=>showMenu(false);
+ setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><p>Два живых игрока, по 5 сердец. У каждого — собственный набор предметов. Комната и оружие первого игрока.</p><div class="roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
+ panel.querySelectorAll('[data-online-char]').forEach(x=>x.onclick=()=>joinOnline(+x.dataset.onlineChar));$('back').onclick=()=>{stopLobbyPresence();showMenu(false)};trackLobbyPresence();
 }
 async function joinOnline(char){
  if(online)return;
  const ctx=online=newOnlineContext(char);startMusic();
  showOnlineWaiting(ctx);
  try{
-  let res=await net('/api/join',ctx,{char});if(online!==ctx){if(res.token)net('/api/leave',{token:res.token},{}).catch(()=>{});return}
+  let res=await net('/api/join',ctx,{char,presenceId:presenceId()});if(online!==ctx){if(res.token)net('/api/leave',{token:res.token},{}).catch(()=>{});return}
   if(!res.token)throw Error('join');ctx.token=res.token;storeOnline(ctx);receiveOnline(ctx,res);pollOnline(ctx)
  }catch(e){if(online===ctx){leaveOnline();setModal('<h2>Не удалось подключиться</h2><p>Сервер пока недоступен. Попробуйте ещё раз.</p><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-error');$('back').onclick=onlineMenu}}
 }
 function receiveOnline(ctx,res){
- if(online!==ctx)return;
+ if(online!==ctx)return;showOnlineCount(res.onlineCount);
  if(res.status==='closed'||res.http===401){
   leaveOnline();setModal('<h2>Соединение завершено</h2><p>Соперник вышел, или сессия истекла.</p><div class="row"><button id="back" class="btn">В МЕНЮ</button></div>','online-end');$('back').onclick=()=>showMenu(false);return
  }
@@ -1347,7 +1372,7 @@ async function drainOnline(ctx){
     if(side==='p'&&(held?.id!==r.id||held?.index!==ev.index||held?.type!=='item'))holdItem(ev.index);
     armed=false;closeHint(true);animateItem(side,r.id,ev.index);sound('item');log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name);
     await wait(side==='p'?980:1200);if(online!==ctx)return;
-    const duration=objectFx(side,r);dropHeld(true);s=ev.state;render();log(ITEMS[r.id].name+' · '+r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка'));await wait(duration);if(online!==ctx)return;
+    const duration=objectFx(side,r);dropHeld(true);s=ev.state;render();log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка'));await wait(duration);if(online!==ctx)return;
    }else if(ev.kind==='shot'){
     if(side==='p'){if(held?.type!=='weapon')holdWeapon();aimHeld(r.target)}else prepareEnemyShot(r.target);
     armed=false;lastShotVisual=null;closeHint(true);sound('click');render();await wait(side==='p'?490:650);if(online!==ctx)return;

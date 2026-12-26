@@ -6,10 +6,20 @@ for(let stage=0;stage<5;stage++)for(let seed=0;seed<1000;seed++){
  let x=seed+1,random=()=>((x=(x*1664525+1013904223)>>>0)/4294967296),s=initial(stage,seed%2===0);replenish(s,random);s.actor.p.inv=['lens'];s.actor.p.slots=[0];
  const r=item(s,'p',0,random);assert.equal(r.reveals[0],s.queue[0]);assert.equal(shot(s,'p',seed%2?'p':'e').v,r.reveals[0]);n++;
 }
-const sr=createServer({rng:()=>.13});await new Promise(r=>sr.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+sr.address().port;
+let now=Date.now();const sr=createServer({rng:()=>.13,clock:()=>now});await new Promise(r=>sr.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+sr.address().port;
 async function get(path,p,body){let res=await fetch(url+path,{method:body===undefined?'GET':'POST',headers:{...(p?{Authorization:'Bearer '+p}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {statusCode:res.status,...await res.json()}}
 try{
- let p=await get('/api/join',null,{char:2});assert.equal(p.status,'waiting');let e=await get('/api/join',null,{char:3});assert.equal(e.status,'matched');
+ const id1='a'.repeat(32),id2='b'.repeat(32),id3='c'.repeat(32);
+ assert.equal((await get('/api/presence')).onlineCount,0);
+ assert.equal((await get('/api/presence',null,{id:id1})).onlineCount,1);
+ assert.equal((await get('/api/presence',null,{id:id1})).onlineCount,1);
+ assert.equal((await get('/api/presence',null,{id:id2})).onlineCount,2);
+ assert.equal((await get('/api/presence',null,{id:id3})).onlineCount,3);
+ assert.equal((await get('/api/presence',null,{id:'invalid'})).statusCode,400);
+ assert.equal((await get('/api/presence',null,{id:id3,leave:true})).onlineCount,2);
+ now+=46_000;assert.equal((await get('/api/presence')).onlineCount,0);
+ await get('/api/presence',null,{id:id1});await get('/api/presence',null,{id:id2});
+ let p=await get('/api/join',null,{char:2,presenceId:id1});assert.equal(p.onlineCount,2);assert.equal(p.status,'waiting');let e=await get('/api/join',null,{char:3,presenceId:id2});assert.equal(e.status,'matched');assert.equal(e.onlineCount,2);
  let a=await get('/api/state?after=0',p.token),b=await get('/api/state?after=0',e.token),av=a.events[0].state,bv=b.events[0].state;
  assert.equal(a.room,b.room);assert.equal(av.localChar,2);assert.equal(bv.localChar,3);assert.equal(av.stage,3);assert.equal(bv.stage,2);assert.equal(av.roomStage,bv.roomStage);assert.equal(av.actor.p.max,5);
  assert(av.actor.p.inv.every(x=>CHAR[2].pool.includes(x)));assert(bv.actor.p.inv.every(x=>CHAR[3].pool.includes(x)));assert(av.queue.every(x=>x===null));assert(bv.queue.every(x=>x===null));assert(!('belief'in av));
