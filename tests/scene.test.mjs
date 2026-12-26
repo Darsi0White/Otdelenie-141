@@ -74,6 +74,7 @@ for(let [id,info] of Object.entries(ITEMS)){
  updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
 }
 for(let i=0;i<5;i++){assert(nextRoomAfterVictory({stage:i,winner:'p'})===(i<4?i+1:null),'next room after win');assert(nextRoomAfterVictory({stage:i,winner:'p',online:true})===null,'online must not advance');assert(nextRoomAfterVictory({stage:i,winner:'e'})===null,'loss must not advance')}
+camera.position.set(3.07,2.28,5.85);settleEntryCamera();assert(camera.position.distanceTo(new T.Vector3(0,2.16,3.04))<.001,'camera must snap directly to seat after entry');
 for(const type of ['entry','exit'])for(let i=0;i<=100;i++){let p=transitionPose(type,i/100);assert([...p.pos.toArray(),...p.look.toArray()].every(Number.isFinite),'transition path')};
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6});
 `;
