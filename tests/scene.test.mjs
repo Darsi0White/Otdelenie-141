@@ -48,11 +48,13 @@ let count=0;
 for(let [id,info] of Object.entries(ITEMS)){
  const side=COMMON.includes(id)?'p':'e';let stage=side==='p'?0:CHAR.findIndex(c=>c.pool.includes(id));s=initial(stage,false);replenish(s);s.turn=side;s.queue=[0,1,1];s.actor.p.know=[null,null,null];s.actor.e.know=[null,null,null];s.actor[side].inv=[id];s.actor[side].slots=[0];s.actor[side].hp=s.actor[side].max-1;s.actor[other(side)].inv=side==='e'?['lens','med']:['burger','burger'];s.actor[other(side)].slots=[1,3];syncScene(s);
  if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [50,400,700]){updateHeld(held.started+t);finite(held.rig)}updateHeld(held.started+950);assert(!held,'cleanup held '+id)}
- if(side==='e'){animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&!a.prop.parent,'enemy item cleanup '+id)}
+ if(side==='e'&&id!=='leyla'){animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&!a.prop.parent,'enemy item cleanup '+id)}
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&f.g.children.length,'missing effect '+id);
+ if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
- updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);count++;console.log('ITEM FX',id,'PASS');
+ updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
 }
+for(const type of ['entry','exit'])for(let i=0;i<=100;i++){let p=transitionPose(type,i/100);assert([...p.pos.toArray(),...p.look.toArray()].every(Number.isFinite),'transition path')};
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6});
 `;
 const fn=new Function('THREE',...Object.keys(rules),code+'\n'+test);

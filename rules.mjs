@@ -45,13 +45,13 @@ function bossDraw(stage,rng){if(stage===1)return rng()<.10?'vape':choice(['hooka
 function initBeliefs(total,hot,hard){const q=[];for(let bits=1;bits<(1<<total)-1;bits++){let a=Array.from({length:total},(_,i)=>(bits>>i)&1),h=a.reduce((s,v)=>s+v,0);if(hard||h===hot)q.push(a)}return q}
 export function replenish(s,rng=Math.random){if(s.winner||s.queue.length)return null;
  const first=s.cycle===0;s.cycle++;s.history=[];
- let min=[4,5,5,6,6][s.stage],total=min+Math.floor(rng()*3),hot=1+Math.floor(rng()*(total-1));
+ let min=[4,5,5,6,6][s.roomStage??s.stage],total=min+Math.floor(rng()*3),hot=1+Math.floor(rng()*(total-1));
  // Avoid lopsided loads in the opening duel, while still varying the mix.
- if(s.stage===0&&total>=5)hot=Math.min(total-2,Math.max(2,hot));
+ if((s.roomStage??s.stage)===0&&total>=5)hot=Math.min(total-2,Math.max(2,hot));
  let blank=total-hot;s.queue=shuffle([...Array(hot).fill(1),...Array(blank).fill(0)],rng);s.initialCounts=[hot,blank];s.belief=initBeliefs(total,hot,s.hard);
  for(let a of ['p','e']){let me=s.actor[a];me.know=s.queue.map(()=>null);
   const n=first?4:(rng()<.5?1:2);
-  for(let i=0;i<n;i++)if(me.inv.length<cap)addItem(me,a==='p'?choice(COMMON,rng):bossDraw(s.stage,rng),rng)
+  for(let i=0;i<n;i++)if(me.inv.length<cap)addItem(me,s.online?bossDraw(s.characters[a],rng):a==='p'?choice(COMMON,rng):bossDraw(s.stage,rng),rng)
  }
  return {hot,blank,total};
 }
@@ -70,10 +70,10 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  function reveal(j){me.know[j]=s.queue[j];reveals.push(s.queue[j]);positions.push(j+1)}
  function give(x){if(addItem(me,x,rng))changed=[x]}
  switch(d.kind){
- case 'scan':reveal(0);msg=a==='p'?'Первый патрон: '+type(reveals[0])+'.':'Соперник проверил первый патрон.';break;
- case 'scan2':for(let j=0;j<Math.min(2,s.queue.length);j++)reveal(j);msg=a==='p'?reveals.map(type).join(' → '):'Соперник проверил два патрона.';break;
- case 'mirror':reveal(s.queue.length-1);msg=a==='p'?'Последний патрон: '+type(reveals[0])+'.':'Соперник посмотрел последний патрон.';break;
- case 'randomScan':reveal(Math.floor(rng()*s.queue.length));msg=a==='p'?'Патрон №'+positions[0]+': '+type(reveals[0])+'.':'Соперник увидел случайный патрон.';break;
+ case 'scan':reveal(0);msg=(a==='p'||s.online)?'Первый патрон: '+type(reveals[0])+'.':'Соперник проверил первый патрон.';break;
+ case 'scan2':for(let j=0;j<Math.min(2,s.queue.length);j++)reveal(j);msg=(a==='p'||s.online)?reveals.map(type).join(' → '):'Соперник проверил два патрона.';break;
+ case 'mirror':reveal(s.queue.length-1);msg=(a==='p'||s.online)?'Последний патрон: '+type(reveals[0])+'.':'Соперник посмотрел последний патрон.';break;
+ case 'randomScan':reveal(Math.floor(rng()*s.queue.length));msg=(a==='p'||s.online)?'Патрон №'+positions[0]+': '+type(reveals[0])+'.':'Соперник увидел случайный патрон.';break;
  case 'boost':me.boost=true;msg='Следующий выстрел ×2.';break;
  case 'block':r.block=true;msg='Следующий ход соперника пропущен.';break;
  case 'heal':me.hp=Math.min(me.max,me.hp+1);msg='+1 сердце.';break;
@@ -85,7 +85,7 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  case 'bag':give(choice(['helmet','candy'],rng));msg='В рюкзаке: '+ITEMS[changed[0]].name+'.';break;
  case 'slots':{let roll=rng();if(roll<.45&&me.hp<me.max){me.hp++;msg='139! +1 сердце.'}else if(roll<.80){give(choice(['plate','mirror','token'],rng));msg='Слоты выдали: '+ITEMS[changed[0]].name+'.'}else msg='Ничего не выпало.';break}
  }
- return{id,msg,changed,reveals:a==='p'?reveals:[],positions:a==='p'?positions:[],empty:!s.queue.length};
+ return{id,msg,changed,reveals:(a==='p'||s.online)?reveals:[],positions:(a==='p'||s.online)?positions:[],empty:!s.queue.length};
 }
 export function shot(s,a,target){if(!s.queue.length||s.winner||s.turn!==a||!s.actor[target]||s.actor[a].block)return null;
  const me=s.actor[a],t=s.actor[target];let v=take(s),power=me.boost?2:1,loss=0,blocked=0,kept=a===target&&!v,skipped=false;
@@ -118,3 +118,10 @@ export function aiItem(s,a,rng=Math.random){let me=s.actor[a],r=s.actor[other(a)
 export function aiTarget(s,a,rng=Math.random,skill=null){let p=odds(s,a),st=skill===null?s.stage:skill,me=s.actor[a],r=s.actor[other(a)];
  if(p===1)return other(a);if(p===0)return a;if(me.hp<=1&&!me.shield)return other(a);if(me.boost&&p>.40)return other(a);if(r.block)return other(a);
  if(a==='e'&&st===0&&rng()<.28)return rng()<.5?a:other(a);let threshold=st<2?.37:st<4?.45:.49;if(me.shield)threshold+=.15;if(r.shield)threshold+=.07;if(r.hp===1)threshold-=.16;return p<threshold?a:other(a)}
+
+export function initialOnline(p,e,rng=Math.random){
+ const s=initial(p,false);
+ s.online=true;s.characters={p,e};s.roomStage=p;
+ for(const a of ['p','e']){s.actor[a].hp=5;s.actor[a].max=5}
+ s.turn=rng()<.5?'p':'e';return s;
+}

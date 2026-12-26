@@ -1,0 +1,91 @@
+import http from 'node:http';
+import {randomBytes} from 'node:crypto';
+import {initialOnline,replenish,usable,item,shot,other,CHAR} from './rules.mjs';
+const token=()=>randomBytes(24).toString('hex');
+const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000;
+const own=(a,seat)=>a==null?null:a===seat?'p':'e';
+export function createServer({rng=Math.random}={}){
+ const sessions=new Map(),matches=new Map(),waiting=[];
+ const playerView=(s,seat)=>({
+  stage:s.characters[other(seat)],roomStage:s.roomStage,localChar:s.characters[seat],online:true,hard:s.hard,cycle:s.cycle,
+  queue:s.queue.map(()=>null),initialCounts:s.initialCounts.slice(),turn:own(s.turn,seat),winner:own(s.winner,seat),
+  actor:{p:{...s.actor[seat],inv:[...s.actor[seat].inv],slots:[...s.actor[seat].slots],know:[...s.actor[seat].know]},
+    e:{...s.actor[other(seat)],inv:[...s.actor[other(seat)].inv],slots:[...s.actor[other(seat)].slots],know:s.queue.map(()=>null)}}
+ });
+ function record(m,kind,actor,result,index){
+  const revision=++m.revision;
+  for(const seat of ['p','e']){
+   let r=structuredClone(result);
+   if(kind==='item'&&actor!==seat&&r.reveals?.length){r.reveals=[];r.positions=[];r.msg='Соперник проверил патрон.'}
+   if(kind==='shot'){r.actor=own(r.actor,seat);r.target=own(r.target,seat);r.winner=own(r.winner,seat)}
+   m.events[seat].push({revision,kind,actor:own(actor,seat),index,result:r,state:playerView(m.s,seat)});
+  }
+ }
+ function close(p,why='opponent-left'){
+  if(!p||p.closed)return;
+  p.closed=true;const m=p.match;
+  if(m&&!m.closed&&!m.s.winner){m.closed=why;m.touched=Date.now()}
+ }
+ function cleanup(){
+  const now=Date.now();
+  for(const [t,p] of sessions){if(now-p.touched>(p.match?TTL:waitingTTL)){close(p,'opponent-left');sessions.delete(t)}}
+  for(let i=waiting.length-1;i>=0;i--)if(waiting[i].closed||!sessions.has(waiting[i].token))waiting.splice(i,1);
+  for(const [id,m] of matches)if(now-m.touched>TTL)matches.delete(id);
+ }
+ function snapshot(p,after=0){
+  if(p.closed)return {status:'closed'};
+  if(!p.match)return {status:'waiting'};
+  const m=p.match;
+  return {status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,events:m.events[p.seat].filter(e=>e.revision>after)};
+ }
+ function handleJoin(char){
+  cleanup();if(sessions.size>=2*matchLimit+30||matches.size>=matchLimit)return null;
+  const p={token:token(),char,touched:Date.now(),closed:false};sessions.set(p.token,p);
+  let rival=waiting.shift();
+  if(!rival){waiting.push(p);return p}
+  const m={id:token(),s:initialOnline(rival.char,p.char,rng),revision:0,events:{p:[],e:[]},touched:Date.now(),closed:null};
+  rival.seat='p';p.seat='e';rival.match=p.match=m;matches.set(m.id,m);
+  record(m,'load',null,replenish(m.s,rng));return p;
+ }
+ const origins=new Set(['https://otdelenie-141.cvote3.workers.dev','http://localhost:8000','http://127.0.0.1:8000']);
+ const server=http.createServer(async(req,res)=>{
+  const origin=req.headers.origin;
+  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
+  if(origin&&origins.has(origin))headers['Access-Control-Allow-Origin']=origin;
+  const send=(status,obj)=>{res.writeHead(status,headers);res.end(JSON.stringify(obj))};
+  if(origin&&!origins.has(origin))return send(403,{error:'origin'});
+  if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
+  const u=new URL(req.url,'http://localhost');
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.2.0'});
+  try{
+   cleanup();let data={};
+   if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
+   if(req.method==='POST'&&u.pathname==='/api/join'){
+    if(!Number.isInteger(data.char)||!CHAR[data.char])return send(400,{error:'character'});
+    const p=handleJoin(data.char);if(!p)return send(503,{error:'capacity'});
+    return send(200,{token:p.token,...snapshot(p)});
+   }
+   const key=(req.headers.authorization||'').replace(/^Bearer /,'');const p=sessions.get(key);
+   if(!p)return send(401,{error:'session'});p.touched=Date.now();
+   if(p.match)p.match.touched=Date.now();
+   if(req.method==='GET'&&u.pathname==='/api/state')return send(200,snapshot(p,Math.max(0,Number(u.searchParams.get('after'))||0)));
+   if(req.method==='POST'&&u.pathname==='/api/leave'){close(p);return send(200,{status:'closed'})}
+   if(req.method!=='POST'||u.pathname!=='/api/action')return send(404,{error:'not-found'});
+   const m=p.match,seat=p.seat;
+   if(!m||m.closed||p.closed)return send(409,{error:'closed'});
+   if(typeof data.actionId!=='string'||data.actionId.length>80||!data.actionId)return send(400,{error:'action-id'});
+   if(p.lastAction===data.actionId)return send(200,snapshot(p,Number(data.revision)||0));
+   if(data.revision!==m.revision||m.s.turn!==seat||m.s.winner)return send(409,{error:'turn',...snapshot(p,Number(data.revision)||0)});
+   if(m.revision>500){m.closed='match-limit';return send(409,{error:'closed'})}
+   let r;
+   if(data.kind==='item'&&Number.isInteger(data.index)&&usable(m.s,seat,data.index))r=item(m.s,seat,data.index,rng);
+   if(data.kind==='shot'&&['p','e'].includes(data.target))r=shot(m.s,seat,data.target==='p'?seat:other(seat));
+   if(!r)return send(422,{error:'invalid-action'});
+   p.lastAction=data.actionId;record(m,data.kind,seat,r,data.kind==='item'?data.index:undefined);
+   if(!m.s.winner&&!m.s.queue.length)record(m,'load',null,replenish(m.s,rng));
+   return send(200,snapshot(p,data.revision));
+  }catch(err){console.error('request error',err.message);return send(500,{error:'server'})}
+ });
+ const timer=setInterval(cleanup,30_000);timer.unref();server.on('close',()=>clearInterval(timer));return server;
+}
+if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1])createServer().listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('141 matchmaking ready'));

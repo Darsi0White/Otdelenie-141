@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {createServer} from '../server.mjs';
+import {initial,replenish,item,shot,CHAR} from '../rules.mjs';
+let n=0;
+for(let stage=0;stage<5;stage++)for(let seed=0;seed<1000;seed++){
+ let x=seed+1,random=()=>((x=(x*1664525+1013904223)>>>0)/4294967296),s=initial(stage,seed%2===0);replenish(s,random);s.actor.p.inv=['lens'];s.actor.p.slots=[0];
+ const r=item(s,'p',0,random);assert.equal(r.reveals[0],s.queue[0]);assert.equal(shot(s,'p',seed%2?'p':'e').v,r.reveals[0]);n++;
+}
+const sr=createServer({rng:()=>.13});await new Promise(r=>sr.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+sr.address().port;
+async function get(path,p,body){let res=await fetch(url+path,{method:body===undefined?'GET':'POST',headers:{...(p?{Authorization:'Bearer '+p}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {statusCode:res.status,...await res.json()}}
+try{
+ let p=await get('/api/join',null,{char:2});assert.equal(p.status,'waiting');let e=await get('/api/join',null,{char:3});assert.equal(e.status,'matched');
+ let a=await get('/api/state?after=0',p.token),b=await get('/api/state?after=0',e.token),av=a.events[0].state,bv=b.events[0].state;
+ assert.equal(a.room,b.room);assert.equal(av.localChar,2);assert.equal(bv.localChar,3);assert.equal(av.stage,3);assert.equal(bv.stage,2);assert.equal(av.roomStage,bv.roomStage);assert.equal(av.actor.p.max,5);
+ assert(av.actor.p.inv.every(x=>CHAR[2].pool.includes(x)));assert(bv.actor.p.inv.every(x=>CHAR[3].pool.includes(x)));assert(av.queue.every(x=>x===null));assert(bv.queue.every(x=>x===null));assert(!('belief'in av));
+ let fail=await get('/api/action',e.token,{kind:'shot',target:'e',revision:1,actionId:'no'});assert.equal(fail.statusCode,409);
+ // Constant RNG gives GPU at Alfredo and first move to Alfredo.
+ assert.equal(av.actor.p.inv[0],'gpu');let req={kind:'item',index:0,revision:1,actionId:'scan'};
+ let first=await get('/api/action',p.token,req);assert.equal(first.statusCode,200);assert(first.events[0].result.reveals.length===2);
+ let remote=await get('/api/state?after=1',e.token);assert.deepEqual(remote.events[0].result.reveals,[]);assert(remote.events[0].state.actor.e.know.every(v=>v===null));
+ let duplicate=await get('/api/action',p.token,req);assert.equal(duplicate.revision,2);
+ let fire=await get('/api/action',p.token,{kind:'shot',target:'e',revision:2,actionId:'shot'});
+ assert.equal(fire.events[0].result.v,first.events[0].result.reveals[0]);assert.equal(fire.events[0].actor,'p');
+ let remoteShot=await get('/api/state?after=2',e.token);assert.equal(remoteShot.events[0].actor,'e');assert.equal(remoteShot.events[0].result.target,'p');assert.equal(remoteShot.events[0].result.v,fire.events[0].result.v);
+ await get('/api/leave',p.token,{});assert.equal((await get('/api/state',e.token)).status,'closed');
+ let q=await get('/api/join',null,{char:0});await get('/api/leave',q.token,{});let q2=await get('/api/join',null,{char:1});assert.equal(q2.status,'waiting');
+ assert.equal((await get('/api/state','bad')).statusCode,401);
+ let forbidden=await fetch(url+'/api/join',{method:'OPTIONS',headers:{Origin:'https://unrelated.example'}});assert.equal(forbidden.status,403);
+ console.log('PASS:',n,'lens/shot checks; real two-client queue, character selection, private scans, turns, idempotency, disconnect, cancel, CORS.');
+}finally{await new Promise(r=>sr.close(r))}
