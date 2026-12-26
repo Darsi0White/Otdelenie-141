@@ -2,7 +2,7 @@ import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {initialOnline,replenish,usable,item,shot,other,CHAR} from './rules.mjs';
 const token=()=>randomBytes(24).toString('hex');
-const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=2*60_000;
+const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000;
 const own=(a,seat)=>a==null?null:a===seat?'p':'e';
 export function createServer({rng=Math.random}={}){
  const sessions=new Map(),matches=new Map(),waiting=[];
@@ -16,7 +16,7 @@ export function createServer({rng=Math.random}={}){
   const revision=++m.revision;
   for(const seat of ['p','e']){
    let r=structuredClone(result);
-   if(kind==='item'&&actor!==seat&&r.reveals?.length){r.reveals=[];r.positions=[];r.msg='Соперник проверил патрон.'}
+   if(kind==='item'&&actor!==seat&&r.reveals?.length){r.reveals=[];r.positions=[];r.changed=[];r.msg='Соперник проверил патрон.'}
    if(kind==='shot'){r.actor=own(r.actor,seat);r.target=own(r.target,seat);r.winner=own(r.winner,seat)}
    m.events[seat].push({revision,kind,actor:own(actor,seat),index,result:r,state:playerView(m.s,seat)});
   }
@@ -36,14 +36,14 @@ export function createServer({rng=Math.random}={}){
   if(p.closed)return {status:'closed'};
   if(!p.match)return {status:'waiting'};
   const m=p.match;
-  return {status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,events:m.events[p.seat].filter(e=>e.revision>after)};
+  return {status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,state:playerView(m.s,p.seat),chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
  }
  function handleJoin(char){
   cleanup();if(sessions.size>=2*matchLimit+30||matches.size>=matchLimit)return null;
   const p={token:token(),char,touched:Date.now(),closed:false};sessions.set(p.token,p);
   let rival=waiting.shift();
   if(!rival){waiting.push(p);return p}
-  const m={id:token(),s:initialOnline(rival.char,p.char,rng),revision:0,events:{p:[],e:[]},touched:Date.now(),closed:null};
+  const m={id:token(),s:initialOnline(rival.char,p.char,rng),revision:0,chat:[],chatSeq:0,events:{p:[],e:[]},touched:Date.now(),closed:null};
   rival.seat='p';p.seat='e';rival.match=p.match=m;matches.set(m.id,m);
   record(m,'load',null,replenish(m.s,rng));return p;
  }
@@ -56,7 +56,7 @@ export function createServer({rng=Math.random}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.2.2'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.3.0'});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
@@ -70,6 +70,14 @@ export function createServer({rng=Math.random}={}){
    if(p.match)p.match.touched=Date.now();
    if(req.method==='GET'&&u.pathname==='/api/state')return send(200,snapshot(p,Math.max(0,Number(u.searchParams.get('after'))||0)));
    if(req.method==='POST'&&u.pathname==='/api/leave'){close(p);return send(200,{status:'closed'})}
+   if(req.method==='POST'&&u.pathname==='/api/chat'){
+    const m=p.match;if(!m||m.closed||p.closed)return send(409,{error:'closed'});
+    const msg=typeof data.text==='string'?data.text.trim().replace(/[\u0000-\u001f\u007f]/g,' '):'';
+    if(!msg||msg.length>240)return send(400,{error:'chat-length'});
+    const now=Date.now();if(now-(p.lastChat||0)<750)return send(429,{error:'slow-down'});
+    p.lastChat=now;m.chat.push({id:++m.chatSeq,side:p.seat,text:msg,ts:now});if(m.chat.length>60)m.chat.shift();
+    return send(200,snapshot(p,Math.max(0,Number(data.after)||0)));
+   }
    if(req.method!=='POST'||u.pathname!=='/api/action')return send(404,{error:'not-found'});
    const m=p.match,seat=p.seat;
    if(!m||m.closed||p.closed)return send(409,{error:'closed'});

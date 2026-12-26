@@ -17,11 +17,14 @@ try{
  // Constant RNG gives GPU at Alfredo and first move to Alfredo.
  assert.equal(av.actor.p.inv[0],'gpu');let req={kind:'item',index:0,revision:1,actionId:'scan'};
  let first=await get('/api/action',p.token,req);assert.equal(first.statusCode,200);assert(first.events[0].result.reveals.length===2);
- let remote=await get('/api/state?after=1',e.token);assert.deepEqual(remote.events[0].result.reveals,[]);assert(remote.events[0].state.actor.e.know.every(v=>v===null));
+ let remote=await get('/api/state?after=1',e.token);assert.deepEqual(remote.events[0].result.reveals,[]);assert(remote.events[0].state.actor.e.know.every(v=>v===null));assert.deepEqual(remote.events[0].result.positions,[]);assert.deepEqual(remote.events[0].result.changed,[]);assert(!remote.events[0].result.msg.includes('БОЕВОЙ'));assert.deepEqual(remote.state.actor.e.know,[...remote.state.queue]);
  let duplicate=await get('/api/action',p.token,req);assert.equal(duplicate.revision,2);
  let fire=await get('/api/action',p.token,{kind:'shot',target:'e',revision:2,actionId:'shot'});
  assert.equal(fire.events[0].result.v,first.events[0].result.reveals[0]);assert.equal(fire.events[0].actor,'p');
  let remoteShot=await get('/api/state?after=2',e.token);assert.equal(remoteShot.events[0].actor,'e');assert.equal(remoteShot.events[0].result.target,'p');assert.equal(remoteShot.events[0].result.v,fire.events[0].result.v);
+ let restored=await get('/api/state?after='+fire.revision,p.token);assert.equal(restored.room,a.room);assert.equal(restored.revision,fire.revision);assert.deepEqual(restored.state,fire.state);assert.deepEqual(restored.events,[]);
+ let chat=await get('/api/chat',p.token,{text:'Привет!',after:restored.revision});assert.equal(chat.statusCode,200);assert.equal(chat.revision,restored.revision);assert.equal(chat.chat[0].side,'p');
+ let peerChat=await get('/api/state?after='+restored.revision,e.token);assert.equal(peerChat.chat[0].side,'e');assert.equal(peerChat.chat[0].text,'Привет!');assert.equal(peerChat.revision,restored.revision);assert.equal((await get('/api/chat',p.token,{text:'спам'})).statusCode,429);assert.equal((await get('/api/chat',e.token,{text:'x'.repeat(241)})).statusCode,400);
  await get('/api/leave',p.token,{});assert.equal((await get('/api/state',e.token)).status,'closed');
  let q=await get('/api/join',null,{char:0});await get('/api/leave',q.token,{});let q2=await get('/api/join',null,{char:1});assert.equal(q2.status,'waiting');
  assert.equal((await get('/api/state','bad')).statusCode,401);
