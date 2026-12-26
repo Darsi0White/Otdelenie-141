@@ -63,11 +63,24 @@ for(let stage=0;stage<5;stage++){
  }
  console.log('Room',stage,'PASS');
 }
+// The next chamber label is independent of historical results and hard mode hides counts.
+for(let hard of [false,true])for(let v of [0,1]){
+ let state=initial(4,hard);state.queue=[v,1-v];state.belief=[state.queue.slice()];state.actor.p.know=[null,null];state.actor.e.know=[null,null];state.actor.p.inv=['lens'];state.actor.p.slots=[0];state.turn='p';
+ assert(currentChamber(state)===null,'uninspected mixed queue must remain unknown');
+ let before=ammoSnapshot(state),r=item(state,'p',0);
+ assert(validInspection(before,state,r,'p'),'valid lens reveal');
+ assert(!validInspection(before,state,{...r,reveals:[v^1]},'p'),'incorrect lens result must be rejected');
+ assert(currentChamber(state)===v,'current chamber must match inspection');
+ assert(currentChamberText(state).endsWith(shellName(v)),'HUD matches the inspected shell');
+ let shotResult=shot(state,'p','p');assert(shotResult.v===v,'shot matches inspected chamber');
+ assert(currentChamber(state)===(hard?null:1-v),'next chamber must not repeat spent shell');
+ assert(shotNotice(shotResult,state).startsWith('ПРОШЛЫЙ ВЫСТРЕЛ:'),'shot history explicitly labeled previous');
+}
 let count=0;
 for(let [id,info] of Object.entries(ITEMS)){
  const side=COMMON.includes(id)?'p':'e';let stage=side==='p'?0:CHAR.findIndex(c=>c.pool.includes(id));s=initial(stage,false);replenish(s);s.turn=side;s.queue=[0,1,1];s.actor.p.know=[null,null,null];s.actor.e.know=[null,null,null];s.actor[side].inv=[id];s.actor[side].slots=[0];s.actor[side].hp=s.actor[side].max-1;s.actor[other(side)].inv=side==='e'?['lens','med']:['burger','burger'];s.actor[other(side)].slots=[1,3];syncScene(s);
  if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [0,50,100,200,300,400,500,600,700,800,899]){updateHeld(held.started+t);finite(held.rig);finite(held.armGroup);for(let a of held.arms){assert(a.a.scale.y===1&&a.upper.scale.y===1,'stretched item arm');assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'item wrist out of reach')}}updateHeld(held.started+950);assert(!held,'cleanup held '+id)}
- if(side==='e'&&id!=='leyla'){animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&!a.prop.parent,'enemy item cleanup '+id)}
+ if(side==='e'&&id!=='leyla'){let source=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===0),tableSize=new T.Box3().setFromObject(source).getSize(new T.Vector3()).length();animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);if(id==='beer'&&a.prop.visible){let size=new T.Box3().setFromObject(a.prop).getSize(new T.Vector3()).length();assert(size<=tableSize*1.25,'beer grew from '+tableSize+' to '+size);assert(!source.visible,'duplicate beer during pickup');assert(Math.abs(a.prop.scale.x)<=source.userData.baseScale+1e-6,'beer animation scale exceeds table scale');}poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&!a.prop.parent,'enemy item cleanup '+id)}
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&f.g.children.length,'missing effect '+id);
  if(info.kind==='heal'){assert(f.g.parent===(side==='p'?viewRig:effectGroup),'heal effect attached to wrong side');}if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
