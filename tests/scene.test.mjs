@@ -16,7 +16,8 @@ function active(){return true}
 renderer={setPixelRatio(){},shadowMap:{},setSize(){},toneMappingExposure:1};scene=new T.Scene();camera=new T.PerspectiveCamera(59,1366/768,.05,50);camera.position.set(0,2.16,2.98);camera.lookAt(0,.82,-3.02);scene.add(camera);setupViewRig();camera.updateMatrixWorld(true);
 const assert=(v,msg)=>{if(!v)throw Error(msg)};
 function finite(o){o.traverse(x=>{assert([...x.position.toArray(),...x.quaternion.toArray(),...x.scale.toArray()].every(Number.isFinite),'invalid transform')})}
-let models=0,poses=0;
+let models=0,poses=0,shots=0;
+assert(reactionAllowed({actor:'e',target:'p',v:1,loss:1}),'boss damage reaction');for(let r of [{actor:'p',target:'p',v:1,loss:1},{actor:'e',target:'e',v:1,loss:1},{actor:'e',target:'p',v:1,loss:0},{actor:'e',target:'p',v:0,loss:0},null])assert(!reactionAllowed(r),'incorrect boss reaction');
 for(let stage=0;stage<5;stage++){
  s=initial(stage,false);replenish(s);syncScene(s);scene.updateMatrixWorld(true);
  assert(itemModels.length===8,'initial item count');
@@ -33,13 +34,13 @@ for(let stage=0;stage<5;stage++){
   for(let o of objects){o.traverse(x=>{if(x.isMesh)assert(x.geometry.attributes.position.array.every(Number.isFinite),'invalid mesh')});models++}
  }
  for(let target of ['p','e']){
-  holdWeapon();updateHeld(held.started+400);aimHeld(target);updateHeld(held.started+500);scene.updateMatrixWorld(true);
+  assert(!readyToShoot(),'shot without pickup');holdWeapon();armed=true;assert(readyToShoot(),'shot after pickup');updateHeld(held.started+450);aimHeld(target);updateHeld(held.started+500);scene.updateMatrixWorld(true);
   let pos=held.rig.position,dir=new T.Vector3(0,0,-1).applyQuaternion(held.rig.quaternion),dest=target==='p'?new T.Vector3():camera.worldToLocal(headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.20,.09)));
   assert(dir.dot(dest.sub(pos).normalize())>.999,'player aim');finite(held.rig);poses++;
-  dropHeld(true);prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
+  for(let live of [0,1]){animateShot('p',target,live);let a=shotAnim;assert(!!a.flash===!!live,'flash on live only');for(let ms of [0,80,330,900]){updateShotFx(a.start+ms);finite(effectGroup);shots++}updateShotFx(a.start+951);assert(!shotAnim&&!a.casing.parent,'shot cleanup')}dropHeld(true);armed=false;prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
   let d=new T.Vector3(0,0,-1).applyQuaternion(weapon.quaternion),expected=(target==='p'?camera.position.clone():headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.22,.02))).sub(weapon.position).normalize();
   assert(d.dot(expected)>.999,'enemy aim');finite(weapon);finite(leftArm.a);finite(rightArm.a);poses++;
-  restoreArm(leftArm,enemyAim.l);restoreArm(rightArm,enemyAim.r);enemyAim=null;weapon.position.set(0,1.17,0);weapon.rotation.set(0,-.12,0);
+  restoreArm(leftArm,enemyAim.l);restoreArm(rightArm,enemyAim.r);enemyAim=null;weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,-.12,0);
  }
  console.log('Room',stage,'PASS');
 }
@@ -47,11 +48,12 @@ let count=0;
 for(let [id,info] of Object.entries(ITEMS)){
  const side=COMMON.includes(id)?'p':'e';let stage=side==='p'?0:CHAR.findIndex(c=>c.pool.includes(id));s=initial(stage,false);replenish(s);s.turn=side;s.queue=[0,1,1];s.actor.p.know=[null,null,null];s.actor.e.know=[null,null,null];s.actor[side].inv=[id];s.actor[side].slots=[0];s.actor[side].hp=s.actor[side].max-1;s.actor[other(side)].inv=side==='e'?['lens','med']:['burger','burger'];s.actor[other(side)].slots=[1,3];syncScene(s);
  if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [50,400,700]){updateHeld(held.started+t);finite(held.rig)}updateHeld(held.started+950);assert(!held,'cleanup held '+id)}
+ if(side==='e'){animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&!a.prop.parent,'enemy item cleanup '+id)}
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&f.g.children.length,'missing effect '+id);
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
  updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);count++;console.log('ITEM FX',id,'PASS');
 }
-console.log({models,poses,items:count});
+console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6});
 `;
 const fn=new Function('THREE',...Object.keys(rules),code+'\n'+test);
 fn(THREE,...Object.values(rules));
