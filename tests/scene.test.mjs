@@ -24,6 +24,13 @@ for(let stage=0;stage<5;stage++){
  assert(itemModels.length===8,'initial item count');
  assert(targetModels.length===0,'round targets should not exist');
  assert(weaponKind===['pump','sniper','rifle','cannon','shotgun'][stage],'weapon mismatch');
+ const signMesh=room.getObjectByName('RoomSign');assert(signMesh?.material.map.image.width===2048&&signMesh.material.isMeshBasicMaterial,'sharp room sign');
+ const chair=opponentChair;assert(chair.parent===room&&!opponent.getObjectByName('StationaryChair'),'stationary chair');
+ let chairMatrix=chair.matrixWorld.clone();transitionAnim={type:'fall',start:0,duration:1250};tickTransition(650,new T.Vector3(),new T.Vector3());scene.updateMatrixWorld(true);assert(chair.matrixWorld.equals(chairMatrix),'chair moved during fall');transitionAnim=null;opponent.position.set(0,1.10,-1.87);opponent.rotation.set(0,0,0);scene.updateMatrixWorld(true);
+ const lights=[];room.traverse(o=>{if(o.isPointLight||o.isSpotLight)lights.push(o)});const key=lights.find(o=>o.isSpotLight);assert(key.position.x===0,'asymmetric key');
+ for(const l of lights){let pos=l.getWorldPosition(new T.Vector3());if(Math.abs(pos.x)>.05)assert(lights.some(q=>{let b=q.getWorldPosition(new T.Vector3());return Math.abs(pos.x+b.x)<.06&&Math.abs(pos.z-b.z)<.06&&Math.abs(pos.y-b.y)<.06&&l.color.equals(q.color)&&l.intensity===q.intensity}),'asymmetric fixture')}
+ if(stage===4){s.actor.e.shield=1;s.actor.e.armorId='helmet';updateEquipment(s);scene.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(equipped.helmet);assert(bb.getSize(new T.Vector3()).x>.68&&bb.getSize(new T.Vector3()).x<.95,'wearable helmet size');assert(equipped.helmet.parent===headPivot,'helmet on head');s.actor.e.shield=0;updateEquipment(s);assert(!equipped.helmet,'helmet removed');
+ let r={actor:'p',target:'e',v:1,power:2,loss:2};assert(beginBossReaction(4,r,100)>0,'Gleb double hit animation');let anim=bossReaction;for(let dt of [0,400,900,1500,2000]){tickBossReaction(100+dt);finite(anim.launcher);finite(leftArm.a);finite(rightArm.a)}tickBossReaction(3000);assert(!bossReaction&&!anim.launcher.parent,'launcher cleanup');assert(!beginBossReaction(4,{...r,power:1},100),'no launcher on normal hit');}
  const monitor=monitorRig.getWorldPosition(new T.Vector3());assert(monitor.x>2.8&&monitor.x<3.2&&monitorRig.userData.wallMount==='right','TV must be mounted on right wall');assert(leftArm.h.userData.thumbSide===1&&rightArm.h.userData.thumbSide===-1,'thumbs point inward');
  const screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);assert(screen,'CRT screen mesh');const savedAspect=camera.aspect;camera.aspect=1.46;camera.updateProjectionMatrix();for(let x of [-.405,.405]){let edge=monitorRig.localToWorld(new T.Vector3(x,0,.209)).project(camera);assert(Math.abs(edge.x)<1.02,'TV out of centered frame')}camera.aspect=savedAspect;camera.updateProjectionMatrix();let origin=monitorRig.localToWorld(new T.Vector3(0,.01,2));let dst=screen.getWorldPosition(new T.Vector3());let hits=new T.Raycaster(origin,dst.clone().sub(origin).normalize()).intersectObject(monitorRig,true);assert(hits[0]?.object===screen,'CRT screen occluded');
  for(let rep=0;rep<12;rep++){
@@ -31,6 +38,7 @@ for(let stage=0;stage<5;stage++){
   s.actor.e.inv=Array.from({length:5},(_,i)=>CHAR[stage].pool[(rep+i)%CHAR[stage].pool.length]);s.actor.e.slots=[0,1,2,3,4,5].filter(n=>n!==(rep+2)%6);
   syncScene(s);scene.updateMatrixWorld(true);
   let objects=[...itemModels,weapon],boxes=objects.map(o=>new T.Box3().setFromObject(o));
+  for(const a of [leftArm,rightArm]){let hand=new T.Box3().setFromObject(a.h);for(let o of itemModels.filter(o=>o.userData.interaction.side==='e'))assert(!hand.intersectsBox(new T.Box3().setFromObject(o)),'idle hand intersects '+o.userData.interaction.id+' room '+stage)}
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++)assert(!boxes[i].intersectsBox(boxes[j]),'overlap room '+stage+' '+objects[i].userData.interaction.id+' '+objects[j].userData.interaction.id);
   for(let o of objects){o.traverse(x=>{if(x.isMesh)assert(x.geometry.attributes.position.array.every(Number.isFinite),'invalid mesh')});models++}
  }
