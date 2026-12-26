@@ -1,0 +1,56 @@
+import * as THREE from '../lib/three.module.mjs';
+import * as rules from '../rules.mjs';
+import {createRequire} from 'node:module';
+import fs from 'node:fs';
+const require=createRequire(import.meta.url);
+const {createCanvas}=require('@napi-rs/canvas');
+const els=new Map();
+const get=id=>{if(!els.has(id))els.set(id,{clientWidth:1366,clientHeight:768,style:{},classList:{toggle(){}}});return els.get(id)};
+globalThis.document={createElement(){return createCanvas(256,256)},getElementById:get};
+globalThis.window={devicePixelRatio:1};
+THREE.TextureLoader.prototype.load=function(url){let tex=new THREE.Texture();tex.userData.file=url;return tex};
+const code=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8').split('const game=$(\'game\')')[0].replace(/^import .*$/gm,'');
+const test=`
+const settings={quality:'medium',brightness:1.04,motion:true,grain:true,tooltip:true};const game={classList:{toggle(){}}};let s=null,armed=false,mode='play',busy=false;
+function active(){return true}
+renderer={setPixelRatio(){},shadowMap:{},setSize(){},toneMappingExposure:1};scene=new T.Scene();camera=new T.PerspectiveCamera(59,1366/768,.05,50);camera.position.set(0,2.16,2.98);camera.lookAt(0,.82,-3.02);scene.add(camera);setupViewRig();camera.updateMatrixWorld(true);
+const assert=(v,msg)=>{if(!v)throw Error(msg)};
+function finite(o){o.traverse(x=>{assert([...x.position.toArray(),...x.quaternion.toArray(),...x.scale.toArray()].every(Number.isFinite),'invalid transform')})}
+let models=0,poses=0;
+for(let stage=0;stage<5;stage++){
+ s=initial(stage,false);replenish(s);syncScene(s);scene.updateMatrixWorld(true);
+ assert(itemModels.length===8,'initial item count');
+ assert(targetModels.length===0,'round targets should not exist');
+ assert(weaponKind===['pump','sniper','rifle','cannon','shotgun'][stage],'weapon mismatch');
+ const monitor=monitorRig.getWorldPosition(new T.Vector3()).project(camera);assert(Math.abs(monitor.x)<1&&Math.abs(monitor.y)<1,'TV off-camera');
+ for(let rep=0;rep<12;rep++){
+  s.actor.p.inv=Array.from({length:5},(_,i)=>COMMON[(rep+i)%COMMON.length]);s.actor.p.slots=[0,1,2,3,4,5].filter(n=>n!==rep%6);
+  s.actor.e.inv=Array.from({length:5},(_,i)=>CHAR[stage].pool[(rep+i)%CHAR[stage].pool.length]);s.actor.e.slots=[0,1,2,3,4,5].filter(n=>n!==(rep+2)%6);
+  syncScene(s);scene.updateMatrixWorld(true);
+  let objects=[...itemModels,weapon],boxes=objects.map(o=>new T.Box3().setFromObject(o));
+  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++)assert(!boxes[i].intersectsBox(boxes[j]),'overlap room '+stage+' '+objects[i].userData.interaction.id+' '+objects[j].userData.interaction.id);
+  for(let o of objects){o.traverse(x=>{if(x.isMesh)assert(x.geometry.attributes.position.array.every(Number.isFinite),'invalid mesh')});models++}
+ }
+ for(let target of ['p','e']){
+  holdWeapon();updateHeld(held.started+400);aimHeld(target);updateHeld(held.started+500);scene.updateMatrixWorld(true);
+  let pos=held.rig.position,dir=new T.Vector3(0,0,-1).applyQuaternion(held.rig.quaternion),dest=target==='p'?new T.Vector3():camera.worldToLocal(headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.20,.09)));
+  assert(dir.dot(dest.sub(pos).normalize())>.999,'player aim');finite(held.rig);poses++;
+  dropHeld(true);prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
+  let d=new T.Vector3(0,0,-1).applyQuaternion(weapon.quaternion),expected=(target==='p'?camera.position.clone():headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.22,.02))).sub(weapon.position).normalize();
+  assert(d.dot(expected)>.999,'enemy aim');finite(weapon);finite(leftArm.a);finite(rightArm.a);poses++;
+  restoreArm(leftArm,enemyAim.l);restoreArm(rightArm,enemyAim.r);enemyAim=null;weapon.position.set(0,1.17,0);weapon.rotation.set(0,-.12,0);
+ }
+ console.log('Room',stage,'PASS');
+}
+let count=0;
+for(let [id,info] of Object.entries(ITEMS)){
+ const side=COMMON.includes(id)?'p':'e';let stage=side==='p'?0:CHAR.findIndex(c=>c.pool.includes(id));s=initial(stage,false);replenish(s);s.turn=side;s.queue=[0,1,1];s.actor.p.know=[null,null,null];s.actor.e.know=[null,null,null];s.actor[side].inv=[id];s.actor[side].slots=[0];s.actor[side].hp=s.actor[side].max-1;s.actor[other(side)].inv=side==='e'?['lens','med']:['burger','burger'];s.actor[other(side)].slots=[1,3];syncScene(s);
+ if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [50,400,700]){updateHeld(held.started+t);finite(held.rig)}updateHeld(held.started+950);assert(!held,'cleanup held '+id)}
+ let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&f.g.children.length,'missing effect '+id);
+ for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
+ updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);count++;console.log('ITEM FX',id,'PASS');
+}
+console.log({models,poses,items:count});
+`;
+const fn=new Function('THREE',...Object.keys(rules),code+'\n'+test);
+fn(THREE,...Object.values(rules));
