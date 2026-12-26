@@ -17,9 +17,9 @@ export const ITEMS={
  plate:{name:'Бронепластина',desc:'Блокирует один пункт следующего полученного урона.',kind:'armor'},
  token:{name:'Жетон',desc:'Извлекает первый патрон без выстрела.',kind:'eject'},
  burger:{name:'Бургер',desc:'Восстанавливает одно сердце.',kind:'heal'},
- hookah:{name:'Кальян',desc:'Рассеивает последний патрон и раскрывает его тип.',kind:'last'},
+ hookah:{name:'Калик',desc:'Рассеивает последний патрон и раскрывает его тип.',kind:'last'},
  doll:{name:'Лялька',desc:'Меняет местами первый и последний патроны.',kind:'swap'},
- cookie:{name:'Печенька',desc:'Восстанавливает одно сердце.',kind:'heal'},
+ cookie:{name:'Хрумка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  vape:{name:'Вейп',desc:'Показывает случайную позицию в очереди и тип её патрона. Очередь не меняется.',kind:'randomScan'},
  slots:{name:'Слоты 139',desc:'45% — сердце, 35% — бронепластина, зеркало или жетон, 20% — пусто. При полном здоровье шанс предмета 80%.',kind:'slots'},
  gpu:{name:'Видеокарта',desc:'Показывает два следующих патрона.',kind:'scan2'},
@@ -88,12 +88,12 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  return{id,msg,changed,reveals:(a==='p'||s.online)?reveals:[],positions:(a==='p'||s.online)?positions:[],empty:!s.queue.length};
 }
 export function shot(s,a,target){if(!s.queue.length||s.winner||s.turn!==a||!s.actor[target]||s.actor[a].block)return null;
- const me=s.actor[a],t=s.actor[target];let v=take(s),power=me.boost?2:1,loss=0,blocked=0,kept=a===target&&!v,skipped=false;
+ const me=s.actor[a],t=s.actor[target];const hpBefore=t.hp;let v=take(s),power=me.boost?2:1,loss=0,blocked=0,kept=a===target&&v===0,skipped=false;
  if(!kept)me.boost=false;
- if(v){blocked=t.shield?1:0;t.shield-=blocked;if(!t.shield)t.armorId=null;loss=Math.min(t.hp,power-blocked);t.hp=Math.max(0,t.hp-loss)}
+ if(v===1){blocked=t.shield?1:0;t.shield-=blocked;if(!t.shield)t.armorId=null;loss=Math.min(t.hp,power-blocked);t.hp=hpBefore-loss}
  s.history.push({v,kind:'shot',actor:a,target});if(a==='p')s.shots++;if(t.hp<=0)s.winner=other(target);
  if(!s.winner&&!kept){let next=other(a);if(s.actor[next].block){s.actor[next].block=false;s.actor[next].usedItem=false;skipped=true;s.turn=a}else s.turn=next;s.actor[s.turn].usedItem=false}
- return{v,power,loss,blocked,target,actor:a,kept,skipped,winner:s.winner,empty:!s.queue.length};
+ return{v,power,loss,blocked,hpBefore,hpAfter:t.hp,target,actor:a,kept,skipped,winner:s.winner,empty:!s.queue.length};
 }
 export function aiItem(s,a,rng=Math.random){let me=s.actor[a],r=s.actor[other(a)],p=odds(s,a),last=odds(s,a,s.queue.length-1),best=-1,score=3;
  for(let i=0;i<me.inv.length;i++){if(!usable(s,a,i))continue;let d=ITEMS[me.inv[i]],w=0;

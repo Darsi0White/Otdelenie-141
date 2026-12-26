@@ -20,6 +20,15 @@ check(()=>{for(let value of [.0,.44,.45,.79,.80,.99])for(let full of [true,false
 check(()=>{for(let v of [0,.9]){let s=fixture('e',['bag'],[1,0],4);let r=item(s,'e',0,()=>v);assert(['helmet','candy'].includes(r.changed[0]));assert.equal(s.actor.e.inv.length,1)}});
 check(()=>{let s=initial(0);replenish(s,rng(733));assert.equal(s.actor.p.hp,5);assert.equal(s.actor.e.hp,3);assert.equal(s.actor.p.inv.length,4);assert.deepEqual(s.actor.e.inv,['burger','burger','burger','burger']);assert.equal(new Set(s.actor.e.slots).size,4)});
 check(()=>{let s=initial(2,true);replenish(s,rng(7));assert(s.belief.length>1);assert(s.belief.some(q=>q.reduce((a,b)=>a+b,0)!==s.initialCounts[0]));assert.equal(s.actor.p.max,CHAR[2].p);});
+// Regression: Narek's blank cannot remove a heart. A subsequent live self-shot must.
+check(()=>{let s=fixture('e',[],[0,1,0],3);s.actor.p.hp=1;let r=shot(s,'e','p');assert.equal(r.v,0);assert.equal(r.loss,0);assert.equal(s.actor.p.hp,1);assert.equal(s.turn,'p');r=shot(s,'p','p');assert.equal(r.v,1);assert.equal(r.loss,1);assert.equal(s.actor.p.hp,0);assert.equal(s.winner,'e')});
+for(let stage=0;stage<5;stage++)for(let actor of ['p','e'])for(let target of ['p','e'])for(let v of [0,1])for(let hp=1;hp<=CHAR[stage][target==='p'?'p':'hp'];hp++)for(let shield of [0,1])for(let boost of [false,true])check(()=>{
+ let s=fixture(actor,[],[v,1-v],stage);s.actor[target].hp=hp;s.actor[target].shield=shield;s.actor[actor].boost=boost;
+ let r=shot(s,actor,target),expected=v===1?Math.min(hp,(boost?2:1)-shield):0;
+ assert.equal(r.v,v);assert.equal(r.loss,expected);assert.equal(s.actor[target].hp,hp-expected);assert.equal(r.hpBefore,hp);assert.equal(r.hpAfter,hp-expected);
+ assert.equal(s.actor[target].shield,v===1?0:shield);assert.equal(r.blocked,v===1?shield:0);assert.equal(r.winner,hp===expected?(target==='p'?'e':'p'):null);
+});
+assert.equal(ITEMS.hookah.name,'Калик');assert.equal(ITEMS.cookie.name,'Хрумка');
 let wins=Array.from({length:5},()=>[0,0,0]),actions=0,loads=0,allFinish=0,distribution=[0,0,0],vape=0,rostikDraws=0,uniqueStarts=new Set();
 for(let stage=0;stage<5;stage++)for(let n=0;n<1500;n++){
  const rand=rng(stage*100000+n+17),s=initial(stage,n%2===1);replenish(s,rand);uniqueStarts.add(JSON.stringify([stage,s.actor.p.inv,s.actor.p.slots,s.actor.e.inv,s.actor.e.slots]));
