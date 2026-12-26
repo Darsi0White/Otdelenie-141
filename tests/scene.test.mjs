@@ -23,6 +23,7 @@ for(let stage=0;stage<5;stage++){
  assert(targetModels.length===0,'round targets should not exist');
  assert(weaponKind===['pump','sniper','rifle','cannon','shotgun'][stage],'weapon mismatch');
  const monitor=monitorRig.getWorldPosition(new T.Vector3()).project(camera);assert(Math.abs(monitor.x)<1&&Math.abs(monitor.y)<1,'TV off-camera');
+ const screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);assert(screen,'CRT screen mesh');let origin=monitorRig.localToWorld(new T.Vector3(0,.01,2));let dst=screen.getWorldPosition(new T.Vector3());let hits=new T.Raycaster(origin,dst.clone().sub(origin).normalize()).intersectObject(monitorRig,true);assert(hits[0]?.object===screen,'CRT screen occluded');
  for(let rep=0;rep<12;rep++){
   s.actor.p.inv=Array.from({length:5},(_,i)=>COMMON[(rep+i)%COMMON.length]);s.actor.p.slots=[0,1,2,3,4,5].filter(n=>n!==rep%6);
   s.actor.e.inv=Array.from({length:5},(_,i)=>CHAR[stage].pool[(rep+i)%CHAR[stage].pool.length]);s.actor.e.slots=[0,1,2,3,4,5].filter(n=>n!==(rep+2)%6);
