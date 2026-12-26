@@ -73,8 +73,15 @@ for(let hard of [false,true])for(let v of [0,1]){
  assert(currentChamber(state)===v,'current chamber must match inspection');
  assert(currentChamberText(state).endsWith(shellName(v)),'HUD matches the inspected shell');
  let shotResult=shot(state,'p','p');assert(shotResult.v===v,'shot matches inspected chamber');
- assert(currentChamber(state)===(hard?null:1-v),'next chamber must not repeat spent shell');
+ assert(currentChamber(state)===null,'next chamber must not be automatically revealed or repeat spent shell');
  assert(shotNotice(shotResult,state).startsWith('ПРОШЛЫЙ ВЫСТРЕЛ:'),'shot history explicitly labeled previous');
+}
+// Ejecting the only live round must not automatically reveal three unknown blanks.
+for(const v of [0,1])for(const hard of [false,true]){
+ let state=initial(4,hard);state.queue=[v,1-v,1-v,1-v];state.belief=[state.queue.slice()];state.actor.p.know=[null,null,null,null];state.actor.e.know=[null,null,null,null];state.actor.p.inv=['token'];state.actor.p.slots=[0];state.turn='p';
+ let r=item(state,'p',0);assert(r.changed[0]===v,'eject must remove exactly first cartridge');assert(state.queue.length===3,'eject must leave three cartridges');
+ assert(currentChamber(state)===null,'remaining same-type cartridges must not be automatically identified');
+ for(let i=0;i<3;i++){state.turn='p';const result=shot(state,'p','e');assert(result?.v===1-v,'remaining cartridge type');assert(currentChamber(state)===null,'no repeated automatic next-cartridge label');}
 }
 let count=0;
 for(let [id,info] of Object.entries(ITEMS)){
