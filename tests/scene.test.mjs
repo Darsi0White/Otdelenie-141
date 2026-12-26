@@ -24,8 +24,8 @@ for(let stage=0;stage<5;stage++){
  assert(itemModels.length===8,'initial item count');
  assert(targetModels.length===0,'round targets should not exist');
  assert(weaponKind===['pump','sniper','rifle','cannon','shotgun'][stage],'weapon mismatch');
- const monitor=monitorRig.getWorldPosition(new T.Vector3());assert(monitor.x>4&&monitor.x<4.4&&monitorRig.userData.wallMount==='right','TV must be mounted on right wall');assert(leftArm.h.userData.thumbSide===1&&rightArm.h.userData.thumbSide===-1,'thumbs point inward');
- const screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);assert(screen,'CRT screen mesh');let origin=monitorRig.localToWorld(new T.Vector3(0,.01,2));let dst=screen.getWorldPosition(new T.Vector3());let hits=new T.Raycaster(origin,dst.clone().sub(origin).normalize()).intersectObject(monitorRig,true);assert(hits[0]?.object===screen,'CRT screen occluded');
+ const monitor=monitorRig.getWorldPosition(new T.Vector3());assert(monitor.x>2.8&&monitor.x<3.2&&monitorRig.userData.wallMount==='right','TV must be mounted on right wall');assert(leftArm.h.userData.thumbSide===1&&rightArm.h.userData.thumbSide===-1,'thumbs point inward');
+ const screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);assert(screen,'CRT screen mesh');const savedAspect=camera.aspect;camera.aspect=1.46;camera.updateProjectionMatrix();for(let x of [-.405,.405]){let edge=monitorRig.localToWorld(new T.Vector3(x,0,.209)).project(camera);assert(Math.abs(edge.x)<1.02,'TV out of centered frame')}camera.aspect=savedAspect;camera.updateProjectionMatrix();let origin=monitorRig.localToWorld(new T.Vector3(0,.01,2));let dst=screen.getWorldPosition(new T.Vector3());let hits=new T.Raycaster(origin,dst.clone().sub(origin).normalize()).intersectObject(monitorRig,true);assert(hits[0]?.object===screen,'CRT screen occluded');
  for(let rep=0;rep<12;rep++){
   s.actor.p.inv=Array.from({length:5},(_,i)=>COMMON[(rep+i)%COMMON.length]);s.actor.p.slots=[0,1,2,3,4,5].filter(n=>n!==rep%6);
   s.actor.e.inv=Array.from({length:5},(_,i)=>CHAR[stage].pool[(rep+i)%CHAR[stage].pool.length]);s.actor.e.slots=[0,1,2,3,4,5].filter(n=>n!==(rep+2)%6);

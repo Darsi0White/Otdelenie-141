@@ -110,9 +110,9 @@ function buildRoom(i,enemyIndex=i){leylaPet=null;clearBossReaction();for(let g o
  box(room,6.8,4.2,.18,wall,-1.08,2.05,4.36);box(room,.71,4.2,.18,wall,4.15,2.05,4.36);box(room,1.42,1.45,.18,wall,3.07,3.47,4.36);
  box(room,9,.12,3,floor,0,-.07,5.75);box(room,9,4.2,.18,wall,0,2.05,6.7);for(let x of [-4.47,4.47])box(room,.18,4.2,2.45,wall,x,2.05,5.55);box(room,9,.15,2.45,beam,0,4.2,5.55);
  
- sign(room,d.sign,2.88,.34,0,3.77,-4.61,{bg:'#231d1c',fg:'#c0a08a',size:42,emit:.16});
+ sign(room,d.sign,2.88,.30,0,3.84,-4.61,{bg:'#231d1c',fg:'#c0a08a',size:42,emit:.16});
  fixture(room,-4.06,3.28,-4.53,d.light);fixture(room,4.06,3.28,-4.53,d.light);
- cable(room,[[-4.3,3.89,-4.45],[-2.8,3.96,-4.4],[-1.3,3.97,-4.43],[.8,3.97,-4.45],[3.1,3.92,-4.42]],0x231e1f,.03);
+ cable(room,[[-4.3,3.96,-4.45],[-2.8,4.06,-4.4],[-1.3,4.08,-4.43],[.8,4.08,-4.45],[3.1,4.06,-4.42]],0x231e1f,.03);
  if(i===2){let cab=cabinet(room,0,-4.1,3.3);screenProp(room,-.6,1.48,-4.12,.98,.67,'ПОСТ 139');pc(room,.78,1.04,-4.08,0x63dc55);let s=shelf(room,-3.08,-4.15);for(let a=0;a<3;a++)crate(s,-.5+a*.48,.94,0,.36,.28,.39);for(let xx of [-1.46,1.5]){box(room,.18,.35,.17,glow(0x71ed5b,1.2),xx,1.32,-3.92);let l=new T.PointLight(0x66ee58,2.6,3);l.position.set(xx,1.48,-3.8);room.add(l)}}
  else if(i===3){cabinet(room,0,-4.1,3.0);for(let a=0;a<6;a++){let x=-3.9+(a%2)*.47,y=1.72+Math.floor(a/2)*.49;let panel=cyl(room,.28,.28,.055,glow(0x8959e9,1.7),x,y,-4.5,Math.PI/2,0,Math.PI/6,6);panel.rotation.z=Math.PI/6;}screenProp(room,.52,1.46,-4.13,.77,.53,'АРЕНА');let trophy=makeProp('king');trophy.scale.setScalar(1.4);trophy.position.set(-1.05,1.06,-4.0);room.add(trophy)}
  else if(i===1){let s=shelf(room,-2.95,-4.17);for(let j=0;j<3;j++){let prop=makeProp('hookah');prop.scale.setScalar(.85);prop.position.set(-.45+j*.45,.93+j*.04,0);s.add(prop)}cabinet(room,.15,-4.1,2.5);screenProp(room,.64,1.36,-4.05,.63,.45,'NO SIGNAL');let doll=makeProp('doll');doll.position.set(-.4,1.07,-4.0);room.add(doll)}
@@ -134,7 +134,7 @@ function buildRoom(i,enemyIndex=i){leylaPet=null;clearBossReaction();for(let g o
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
 }
-function monitor(p,accent){let g=monitorRig=group(p,4.05,2.14,-1.30);g.rotation.y=-Math.PI/2+.37;g.scale.setScalar(1.79);g.userData.wallMount='right';monitorSignature='';let m=mat(0x40322d,.77,.48,'metal');bevel(g,.99,.71,.30,.045,m);bevel(g,.88,.57,.035,.022,BLACK(),0,.01,.163);monitorCanvas=document.createElement('canvas');monitorCanvas.width=768;monitorCanvas.height=470;monitorTexture=new T.CanvasTexture(monitorCanvas);monitorTexture.colorSpace=T.SRGBColorSpace;let screen=new T.MeshBasicMaterial({map:monitorTexture});mesh(g,new T.PlaneGeometry(.81,.51),screen,0,.01,.209);for(let xx of [-.44,.44])for(let yy of [-.29,.29])screw(g,xx,yy,.177,Math.PI/2);box(g,.48,.42,.09,METAL(),0,0,-.19);for(let x of [-.19,.19])box(g,.055,.52,.11,RUST(),x,0,-.17);cable(p,[[4.30,1.50,-1.30],[4.32,.48,-1.30],[4.32,.48,-3.85]],0x191718,.025)}
+function monitor(p,accent){let g=monitorRig=group(p,2.96,2.14,-1.72);g.rotation.y=-.75;g.scale.setScalar(1.68);g.userData.wallMount='right';monitorSignature='';let m=mat(0x40322d,.77,.48,'metal');bevel(g,.99,.71,.30,.045,m);bevel(g,.88,.57,.035,.022,BLACK(),0,.01,.163);monitorCanvas=document.createElement('canvas');monitorCanvas.width=768;monitorCanvas.height=470;monitorTexture=new T.CanvasTexture(monitorCanvas);monitorTexture.colorSpace=T.SRGBColorSpace;let screen=new T.MeshBasicMaterial({map:monitorTexture});mesh(g,new T.PlaneGeometry(.81,.51),screen,0,.01,.209);for(let xx of [-.44,.44])for(let yy of [-.29,.29])screw(g,xx,yy,.177,Math.PI/2);box(g,.48,.42,.09,METAL(),0,0,-.19);for(let x of [-.19,.19])box(g,.055,.52,.11,RUST(),x,0,-.17);box(p,.13,.47,.42,METAL(),4.25,2.14,-1.72);link(p,[4.18,2.14,-1.72],[3.64,2.14,-1.93],.065,.065,RUST(),12);link(p,[3.64,2.14,-1.93],[3.14,2.14,-1.94],.056,.065,METAL(),12);cable(p,[[3.14,1.85,-1.94],[4.28,1.85,-1.72],[4.32,.48,-1.72],[4.32,.48,-3.85]],0x191718,.025)}
 function shotNotice(r,state,compact=false){
  const name=r.target==='p'?(state.localChar==null?'ИГРОК':CHAR[state.localChar].name):CHAR[state.stage].name;
  const type=r.v===1?'БОЕВОЙ':'ХОЛОСТОЙ',delta=r.loss?'−'+r.loss+' HP':r.blocked?'ЩИТ · 0 HP':'0 HP';
@@ -1075,7 +1075,7 @@ function log(msg){$('log').textContent=msg}
 function active(){return mode==='play'&&!busy&&s&&!s.winner&&s.turn==='p'&&(!s.online||!!online?.matched)}
 function render(){if(!s)return;const chatEnabled=mode==='play'&&s.online&&!!online?.matched;$('chat-toggle').hidden=!chatEnabled;if(!chatEnabled)$('online-chat').hidden=true;game.classList.toggle('show-shortcuts',settings.shortcuts);game.classList.toggle('armed',armed);game.classList.toggle('busy',busy);let p=s.actor.p,e=s.actor.e,c=CHAR[s.stage],ready=active(),rd=ROOMDATA[s.roomStage??s.stage];
  if(renderer)syncScene(s);
- $('game-title').textContent=rd.sub;$('room-label').textContent=s.online?'ОНЛАЙН · '+rd.sub.toUpperCase():String(s.stage+1).padStart(2,'0')+' / 05 · '+rd.sub.toUpperCase();$('progress').innerHTML=s.online?'':CHAR.map((x,j)=>'<i title="'+x.title+'" class="'+(j<s.stage?'done':j===s.stage?'current':'')+'"></i>').join('');
+ $('game-title').textContent=rd.sub;$('room-label').textContent=s.online?'ОНЛАЙН · '+rd.sub.toUpperCase():String(s.stage+1).padStart(2,'0')+' / 05';$('progress').innerHTML=s.online?'':CHAR.map((x,j)=>'<i title="'+x.title+'" class="'+(j<s.stage?'done':j===s.stage?'current':'')+'"></i>').join('');
  $('health').textContent='Игрок '+p.hp+' из '+p.max+'; '+c.name+' '+e.hp+' из '+e.max;
  $('hud').textContent='';
  $('turn').textContent=s.winner?(s.winner==='p'?'ПОБЕДА':'ПОРАЖЕНИЕ'):busy?(s.turn==='p'?'ОЖИДАЙТЕ':'ХОД · '+c.name):(s.turn==='p'?'ВАШ ХОД':'ХОД · '+c.name);$('turn').classList.toggle('enemy',s.turn==='e');
