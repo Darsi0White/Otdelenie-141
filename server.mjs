@@ -2,7 +2,7 @@ import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {initialOnline,replenish,usable,item,shot,other,CHAR} from './rules.mjs';
 const token=()=>randomBytes(24).toString('hex');
-const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000;
+const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=2*60_000;
 const own=(a,seat)=>a==null?null:a===seat?'p':'e';
 export function createServer({rng=Math.random}={}){
  const sessions=new Map(),matches=new Map(),waiting=[];
@@ -28,7 +28,7 @@ export function createServer({rng=Math.random}={}){
  }
  function cleanup(){
   const now=Date.now();
-  for(const [t,p] of sessions){if(now-p.touched>(p.match?TTL:waitingTTL)){close(p,'opponent-left');sessions.delete(t)}}
+  for(const [t,p] of sessions){if(now-p.touched>(p.match?matchHeartbeat:waitingTTL)){close(p,'opponent-left');sessions.delete(t)}}
   for(let i=waiting.length-1;i>=0;i--)if(waiting[i].closed||!sessions.has(waiting[i].token))waiting.splice(i,1);
   for(const [id,m] of matches)if(now-m.touched>TTL)matches.delete(id);
  }
@@ -56,7 +56,7 @@ export function createServer({rng=Math.random}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.2.0'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.2.1'});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
