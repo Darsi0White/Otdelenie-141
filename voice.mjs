@@ -17,23 +17,46 @@ export function vityaVoiceCue(state,event,side,id){
  return null;
 }
 
-export function createVoicePlayer(makeAudio=url=>new Audio(url)){
+// Keep speech much clearer than the soundtrack without changing the saved volume.
+export function voiceMusicVolume(master,music,speaking){
+ return Math.max(0,Math.min(1,master*music*(speaking ? .25 : 1)));
+}
+
+export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{}){
  const clips={};
- for(const [key,file] of Object.entries(FILES)){
-  try{const a=makeAudio('./assets/'+file+'?v=7.4.12');a.preload='auto';clips[key]=a;}catch{}
+ let active=null,volume=1,terminalPlayed=false,speaking=false,serial=0;
+ function setSpeaking(next){if(speaking!==next){speaking=next;onSpeaking(next)}}
+ function halt(restore=true){
+  ++serial;
+  const previous=active;active=null;
+  if(previous){try{previous.pause();previous.currentTime=0;}catch{}}
+  if(restore)setSpeaking(false);
  }
- let active=null,volume=1,terminalPlayed=false;
- function halt(){if(active){try{active.pause();active.currentTime=0;}catch{}active=null;}}
+ for(const [key,file] of Object.entries(FILES)){
+  try{
+   const a=makeAudio('./assets/'+file+'?v=7.4.13');a.preload='auto';clips[key]=a;
+   const finish=()=>{if(active===a){++serial;active=null;setSpeaking(false)}};
+   a.addEventListener('ended',finish);
+   a.addEventListener('error',finish);
+   a.addEventListener('pause',()=>{if(a.paused)finish()});
+  }catch{}
+ }
  return {
-  setVolume(value){volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;for(const a of Object.values(clips))a.volume=volume;},
+  setVolume(value){
+   volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
+   for(const a of Object.values(clips))a.volume=volume;
+   if(volume===0)halt();
+  },
   play(key){
    const a=Object.hasOwn(clips,key)?clips[key]:null;
    if(!a||terminalPlayed)return false;
    if(key==='win'||key==='loss')terminalPlayed=true;
-   halt();
+   halt(volume===0);
    if(volume===0)return false;
-   active=a;
-   try{a.currentTime=0;a.volume=volume;const promise=a.play();if(promise)promise.catch(()=>{});}catch{return false;}
+   active=a;const attempt=serial;
+   const failed=()=>{if(active===a&&serial===attempt)halt()};
+   setSpeaking(true);
+   try{a.currentTime=0;a.volume=volume;const promise=a.play();if(promise)promise.catch(failed);}catch{failed();return false;}
    return true;
   },
   reset(){halt();terminalPlayed=false;}

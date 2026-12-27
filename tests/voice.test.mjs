@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -15,21 +15,40 @@ for(let stage=1;stage<5;stage++){
  assert.equal(cue({stage,winner:'p'},'outcome'),null);
 }
 assert.equal(cue({stage:0,online:true,localChar:0,winner:'p'},'outcome'),'loss');
-const clips=[];
+const clips=[],speaking=[];
+let rejectNext=false;
 const player=createVoicePlayer(url=>{
  const file=url.split('?')[0];assert(fs.statSync(new URL('../'+file,import.meta.url)).size>1000);
- const audio={url,plays:0,pauses:0,volume:0,currentTime:0,play(){this.plays++;return Promise.resolve()},pause(){this.pauses++}};
+ const handlers={};
+ const audio={url,plays:0,pauses:0,volume:0,currentTime:0,paused:true,
+  addEventListener(type,fn){(handlers[type]??=[]).push(fn)},
+  emit(type){for(const fn of handlers[type]||[])fn()},
+  play(){this.plays++;this.paused=false;if(rejectNext){rejectNext=false;return Promise.reject(Error('Blocked audio'))}return Promise.resolve()},
+  pause(){this.pauses++;this.paused=true;this.emit('pause')}
+ };
  clips.push(audio);return audio;
-});
+},value=>speaking.push(value));
 assert.equal(clips.length,5);
 player.setVolume(.85*.8);
-assert(clips.every(a=>a.volume===.68||Math.abs(a.volume-.68)<1e-10));
-assert(player.play('entry'));assert(player.play('burger'));assert.equal(clips[0].pauses,1);
+assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
+assert(player.play('entry'));assert.deepEqual(speaking,[true]);
+assert(player.play('burger'));assert.equal(clips[0].pauses,1);assert.deepEqual(speaking,[true]);
+clips[0].emit('ended');assert.deepEqual(speaking,[true]); // Old clip must not release the duck.
 assert(player.play('loss'));assert.equal(clips[1].pauses,1);
 assert.equal(player.play('win'),false);assert.equal(player.play('chipmunk'),false);
-player.reset();assert.equal(clips[3].pauses,1);player.setVolume(0);assert.equal(player.play('burger'),false);
+clips[3].emit('ended');assert.deepEqual(speaking,[true,false]);
+player.reset();player.setVolume(0);assert.equal(player.play('burger'),false);assert.deepEqual(speaking,[true,false]);
 player.setVolume(.5);assert(player.play('chipmunk'));assert.equal(clips[2].volume,.5);
 assert(!player.play('invalid'));assert(!player.play('toString'));
+player.setVolume(0);assert.deepEqual(speaking,[true,false,true,false]); // Mute restores music.
+player.setVolume(.5);assert(player.play('entry'));clips[0].emit('error');assert.equal(speaking.at(-1),false);
+assert(player.play('entry'));player.reset();assert.equal(speaking.at(-1),false);
+rejectNext=true;assert(player.play('burger'));await Promise.resolve();assert.equal(speaking.at(-1),false);
+assert(player.play('chipmunk'));clips[2].pause();assert.equal(speaking.at(-1),false);
+assert.equal(voiceMusicVolume(.85,.5,false),.425);
+assert.equal(voiceMusicVolume(.85,.5,true),.10625);
+assert.equal(voiceMusicVolume(.85,0,true),0);
+assert.equal(voiceMusicVolume(0,.5,false),0);
 const code=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
 assert.match(code,/voices:\.80/);
 assert.match(code,/\['voices','Реплики','Голос персонажей'\]/);
@@ -39,4 +58,7 @@ assert.match(code,/s=ev.state;playVitya\('item',side,r.id\)/);
 assert.match(code,/function finish\(\).*playVitya\('outcome'\)/);
 assert.match(code,/if\(r.winner\)\{playVitya\('outcome'\)/);
 assert.match(code,/leaveOnline\(true\);opponentFallen=won/);
-console.log('PASS: Vitya cues, valid events, online sides, outcomes, priority, volume, reset, all 5 audio assets and integration.');
+assert.match(code,/const voices=createVoicePlayer\(undefined,speaking=>\{musicDucked=speaking;applyMusicLevel\(\)\}/);
+assert.match(code,/musicGain.gain.value=musicLevel\(\)/);
+assert.match(code,/musicFallback.volume=musicLevel\(\)/);
+console.log('PASS: ducking and restoration including mute, rejected playback, errors and reset; Vitya cues, valid events, online sides, outcomes, priority, volume, reset, all 5 audio assets and integration.');
