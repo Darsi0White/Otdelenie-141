@@ -701,25 +701,59 @@ function makeSixSevenView(f){
  }
  rig.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false}});
 }
+// The hand mesh has fingers in +Z and the palm on -Y. Build a frame along
+// the forearm, then supinate the WHOLE forearm rather than twisting the wrist.
+function gestureFrame(forward,roll=0){
+ const z=forward.clone().normalize(),y=new T.Vector3(0,1,0);
+ y.addScaledVector(z,-y.dot(z)).normalize().applyAxisAngle(z,roll);
+ const x=y.clone().cross(z).normalize();
+ return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
+}
+function gestureIK(shoulder,wrist,L1,L2,pole){
+ const d=wrist.clone().sub(shoulder),l=T.MathUtils.clamp(d.length(),Math.abs(L1-L2)+.002,L1+L2-.002),dir=d.normalize();
+ const along=(L1*L1-L2*L2+l*l)/(2*l),height=Math.sqrt(Math.max(0,L1*L1-along*along));
+ const bend=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize();
+ const elbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(bend,height),end=shoulder.clone().addScaledVector(dir,l);
+ return {elbow,end,forward:end.clone().sub(elbow).normalize()};
+}
+function poseSixSevenArm(arm,side,lift,roll,wave){
+ const base=arm.rest,S=base.p,upper=arm.elbow.position,lower=arm.h.position;
+ const E=S.clone().add(upper.clone().applyQuaternion(base.a));
+ const W=E.clone().add(lower.clone().applyQuaternion(base.a.clone().multiply(base.elbow)));
+ const target=new T.Vector3(side*.53,.35-side*.105*wave,.54);
+ // Lift first, supinate second; reverse that order when lowering the hands.
+ const pole=E.clone().sub(S).lerp(new T.Vector3(side*.36,-1,-.10),lift);
+ const wrist=W.clone().lerp(target,lift),localFrame=gestureFrame(lower);
+ for(let pass=0;pass<5;pass++){
+  const pose=gestureIK(S,wrist,upper.length(),lower.length(),pole);
+  const q1=new T.Quaternion().setFromUnitVectors(upper.clone().normalize(),pose.elbow.clone().sub(S).normalize());
+  const forearmFrame=gestureFrame(pose.forward,side*Math.PI*roll);
+  arm.a.quaternion.copy(q1);
+  arm.elbow.quaternion.copy(q1.clone().invert().multiply(forearmFrame).multiply(localFrame.clone().invert()));
+  // This local rotation is small: the wrist never needs a half-turn.
+  arm.h.quaternion.copy(base.h).slerp(localFrame,lift);
+  setHandGrip(arm.h,.08*lift);
+  torso.updateWorldMatrix(true,true);
+  const bb=new T.Box3().setFromObject(arm.h,true);
+  if(bb.max.z< -1.78||bb.min.z>1.78)break;
+  const top=bb.min.z< -1.67||bb.max.z>1.67?1.222:1.123;
+  if(bb.min.y>=top)break;
+  // Clearance within the same forearm IK, never the generic wrist solver.
+  const actual=arm.h.getWorldPosition(new T.Vector3());actual.y+=top-bb.min.y+.008;
+  wrist.copy(torso.worldToLocal(actual));
+ }
+}
 function tickSixSeven(f,t){
- // Alternating palms-up "weighing" gesture: left rises on six, right on seven.
- const sm=T.MathUtils.smoothstep,amount=sm(t,0,.14)*(1-sm(t,.82,1)),wave=Math.sin((t-.08)*Math.PI*4.4);
+ const sm=T.MathUtils.smoothstep,amount=sm(t,0,.13)*(1-sm(t,.87,1)),roll=sm(t,.06,.22)*(1-sm(t,.78,.94)),wave=Math.sin((t-.12)*Math.PI*4.4);
  if(f.side==='e'){
   if(!leftArm||!rightArm||opponentFallen)return;
-  for(const [arm,side] of [[leftArm,-1],[rightArm,1]]){
-   const wrist=new T.Vector3(side*.46,.38-side*.14*wave,.45+.035*wave*side);
-   const palm=new T.Quaternion().setFromEuler(new T.Euler(-.10,side*.11,side*(Math.PI-.14)));
-   solveClapArm(arm,arm.rest,side,wrist,amount,palm,0);
-  }
-  headPivot.rotation.z+=.05*wave*amount;
+  for(const [arm,side] of [[leftArm,-1],[rightArm,1]])poseSixSevenArm(arm,side,amount,roll,wave);
+  headPivot.rotation.z+=.025*wave*amount;
  }else if(f.gestureRig){
   for(const {side,h,a,b,shoulder} of f.gestureArms){
-   const wrist=new T.Vector3(side*.28,-.35-side*.10*wave,-.65).lerp(new T.Vector3(side*.42,-.75,-.30),1-amount);
-   const d=wrist.clone().sub(shoulder),l=T.MathUtils.clamp(d.length(),.04,.861),dir=d.normalize();
-   const along=(.43*.43-.44*.44+l*l)/(2*l),height=Math.sqrt(Math.max(0,.43*.43-along*along));
-   const pole=new T.Vector3(side*.65,-1,.18);pole.addScaledVector(dir,-pole.dot(dir)).normalize();
-   const elbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(pole,height),end=shoulder.clone().addScaledVector(dir,l);
-   h.position.copy(end);h.rotation.set(-.12,Math.PI-side*.13,side*(Math.PI-.12));
+   const wrist=new T.Vector3(side*.32,-.38-side*.075*wave,-.78).lerp(new T.Vector3(side*.36,-.76,-.38),1-amount);
+   const {elbow,end,forward}=gestureIK(shoulder,wrist,.43,.44,new T.Vector3(side*.85,-.28,.04));
+   h.position.copy(end);h.quaternion.copy(gestureFrame(forward,Math.PI));setHandGrip(h,.08);
    for(const [m,p,q] of [[a,shoulder,elbow],[b,elbow,end]]){m.position.copy(p).lerp(q,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),q.clone().sub(p).normalize())}
   }
  }
@@ -1617,7 +1651,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.14</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.15</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
 function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));if($('online-btn'))$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 

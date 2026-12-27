@@ -142,9 +142,28 @@ for(let [id,info] of Object.entries(ITEMS)){
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&(f.g.children.length||f.cameraHeld),'missing effect '+id);if(id==='mirror'){assert(f.cameraHeld===held&&f.tool===held.obj,'camera must remain in hand');assert(f.video.v===result.reveals[0]&&f.video.pos===s.queue.length,'only validated last shell on LCD');assert(!f.shell&&!f.shells,'no floating duplicate shell');updateHeld(f.start+450);assert(f.video.texture.version>1,'camera screen renders updated texture');}
  if(id==='chipmunk'){
   assert(f.sixSeven&&ms>=2770,'gesture lasts through SIX SEVEN line');
-  const heights=[];
-  for(let k=0;k<40;k++){updateObjectFx(f.start+ms*k/40);ensureHandClearance();scene.updateMatrixWorld(true);
+  const heights=[],previous=new Map();
+  for(let k=0;k<=100;k++){
+   const t=Math.min(.999,k/100);
+   // Match the actual frame loop, including neutral pose and table clearance.
+   restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);
+   updateObjectFx(f.start+ms*t);ensureHandClearance();scene.updateMatrixWorld(true);
    finite(leftArm.h);finite(rightArm.h);heights.push(leftArm.h.getWorldPosition(new T.Vector3()).y-rightArm.h.getWorldPosition(new T.Vector3()).y);
+   for(const [arm,side] of [[leftArm,-1],[rightArm,1]]){
+    const wrist=torso.worldToLocal(arm.h.getWorldPosition(new T.Vector3())),elbow=torso.worldToLocal(arm.elbow.getWorldPosition(new T.Vector3()));
+    const q=arm.a.quaternion.clone().multiply(arm.elbow.quaternion).multiply(arm.h.quaternion);
+    const forward=new T.Vector3(0,0,1).applyQuaternion(q),palm=new T.Vector3(0,-1,0).applyQuaternion(q),thumb=new T.Vector3(-side,0,0).applyQuaternion(q);
+    assert(arm.h.quaternion.angleTo(arm.rest.h)<.85,'SIX SEVEN wrist must not twist '+t+' '+side+' '+arm.h.quaternion.angleTo(arm.rest.h));
+    if(previous.has(side))assert(q.angleTo(previous.get(side))<.38,'SIX SEVEN hand must rotate continuously');
+    previous.set(side,q);
+    if(t>=.22&&t<=.77){
+     assert(palm.y>.77,'SIX SEVEN palm faces upward');
+     assert(thumb.x*side>.65,'SIX SEVEN thumb stays outward, no inverted hands');
+     assert(forward.dot(wrist.clone().sub(elbow).normalize())>.96,'SIX SEVEN straight wrist follows forearm');
+     assert(wrist.x*side>.35&&elbow.y<wrist.y+.13,'SIX SEVEN elbows lowered');
+     assert(new T.Box3().setFromObject(arm.h,true).min.y>1.22,'raised hands clear tabletop');
+    }
+   }
   }
   assert(Math.max(...heights)>.10&&Math.min(...heights)<-.10,'both palms alternate height');
  }
@@ -172,7 +191,14 @@ s=initial(0,false);syncScene(s);
  const ms=objectFx('p',{id:'chipmunk',changed:[0,'lens']}),f=secondaryFx.at(-1),rig=f.gestureRig;
  assert(rig?.parent===viewRig&&f.gestureArms.length===2,'first-person gesture rig');
  let h=[];
- for(let i=0;i<30;i++){updateObjectFx(f.start+ms*i/30);finite(rig);h.push(f.gestureArms[0].h.position.y-f.gestureArms[1].h.position.y)}
+ for(let i=0;i<100;i++){
+  const t=i/100;updateObjectFx(f.start+ms*t);finite(rig);h.push(f.gestureArms[0].h.position.y-f.gestureArms[1].h.position.y);
+  for(const {side,h,b} of f.gestureArms){
+   const palm=new T.Vector3(0,-1,0).applyQuaternion(h.quaternion),dir=new T.Vector3(0,0,1).applyQuaternion(h.quaternion),forearm=new T.Vector3(0,1,0).applyQuaternion(b.quaternion),thumb=new T.Vector3(side,0,0).applyQuaternion(h.quaternion);
+   assert(dir.dot(forearm)>.999,'local wrist aligned to forearm');
+   if(t>=.22&&t<=.77){assert(palm.y>.77,'local SIX SEVEN palms up '+t+' '+side+' '+palm.y);assert(thumb.x*side>.65,'local thumb outward '+t+' '+side+' '+thumb.x);}
+  }
+ }
  assert(Math.max(...h)>.08&&Math.min(...h)<-.08,'alternating local hands');
  updateObjectFx(f.start+ms+1);assert(!rig.parent&&!f.g.parent,'gesture cleanup');
 }
