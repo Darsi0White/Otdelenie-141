@@ -14,5 +14,16 @@ toggleChat(true);assert.equal(ctx.chatUnread,0);assert(!get('chat-toggle').class
 messages.push({id:4,side:'e',text:'Открыт чат'});renderChat(ctx,messages);assert.equal(ctx.chatUnread,0);
 toggleChat(false);messages.push({id:5,side:'p',text:'Моё сообщение'});renderChat(ctx,messages);assert.equal(ctx.chatUnread,0);
 messages.push({id:6,side:'e',text:'Новое'});renderChat(ctx,messages);assert.equal(ctx.chatUnread,1);
-assert.match(code,/const defaults=\{master:\.85,music:\.50/);assert.match(code,/Object\.assign\(settings,JSON\.parse\(localStorage\.getItem\('141-v4-settings'\)/);
+assert.match(code,/const defaults=\{master:\.50,music:\.50/);assert.match(code,/Object\.assign\(settings,JSON\.parse\(localStorage\.getItem\('141-v4-settings'\)/);
 console.log('PASS: closed chat, incoming only, deduplicated unread, opening/closing, music default and persistent settings.');
+
+// Actual menu markup is identical for fresh and returning players, with no secret input.
+const markupSrc=code.slice(code.indexOf('function menuMarkup('),code.indexOf('function showMenu('));
+const markup=new Function('hard','checkpoint','CHAR','ROOMDATA','campaignCleared','ASSETS',markupSrc+'\nreturn menuMarkup')(false,null,[{id:'vitya',name:'Витя'}],[{label:'ПОМПА'}],[],{vitya:'./assets/vitya.webp'});
+for(const paused of [false,true]){const html=markup(paused);assert.equal((html.match(/id="online-btn"/g)||[]).length,1);assert(html.indexOf('id="online-btn"')<html.indexOf('class="roster"'))}
+assert(!/onlineUnlocked|secretDigits|141-online-unlocked|2361/.test(code));assert.match(code,/\$\('online-btn'\)\.onclick=onlineMenu/);
+// Execute the exact settings initialization with no saved values, or a saved custom volume.
+const settingsSrc=code.slice(code.indexOf('const defaults='),code.indexOf('let s=null,busy=false'));
+const loadSettings=stored=>new Function('localStorage',settingsSrc+'\nreturn settings')({getItem:()=>stored});
+assert.equal(loadSettings(null).master,.5);assert.equal(loadSettings('{"master":0.24}').master,.24);assert.equal(loadSettings('{"master":0}').master,0);assert.equal(loadSettings('{"music":0.1}').master,.5);
+console.log('PASS: always-visible online button; default master volume 50%, saved choices including mute preserved.');

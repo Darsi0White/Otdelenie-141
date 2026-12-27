@@ -67,6 +67,16 @@ for(let stage=0;stage<5;stage++){
 
  if(stage===0){const buffet=room.getObjectByName('VityaBakeryBuffet'),counter=room.getObjectByName('VityaBreadCounter');assert(buffet&&counter,'full bakery buffet');let n=0;room.traverse(o=>{if(o.name==='BakeryPastry')n++});assert(n===48,'48 decorative pastries '+n)}
  if(stage===3){for(let name of ['ArenaBannerBlue','ArenaBannerRed','ArenaMiniature','ArenaCardCollection','ArenaChest','ArenaTrophy','ArenaElixir0','ArenaElixir1','ArenaElixir2'])assert(room.getObjectByName(name),'missing arena decor '+name);let towers=0;room.traverse(o=>{if(o.name==='ArenaTower')towers++});assert(towers===4,'arena towers');}
+ if(stage===3){
+  // Sight lines to the title and every card corner must not hit a wall beam or pipe.
+  for(const name of ['ArenaCardTitle',...Array.from({length:6},(_,n)=>'ArenaCardFace'+n)]){
+   let face=room.getObjectByName(name);assert(face,'missing readable face '+name);const dims=face.geometry.parameters;
+   for(const seat of [[0,2.16,3.04],[0,2.36,3.75],[.008,2.16,3.20]])for(const x of [-dims.width*.45,0,dims.width*.45])for(const y of [-dims.height*.45,0,dims.height*.45]){
+    let origin=new T.Vector3(...seat),dest=face.localToWorld(new T.Vector3(x,y,0));let hit=new T.Raycaster(origin,dest.clone().sub(origin).normalize()).intersectObjects(room.children,true).find(h=>h.object.visible);
+    assert(hit?.object===face,'card board occluded '+name+' '+seat+' '+x+','+y+' by '+hit?.object?.name+' '+hit?.object?.parent?.name+' at '+hit?.point?.toArray());
+   }
+  }
+ }
  if(stage===1){
  const decor=room.getObjectByName('RostikInterior');assert(decor,'Rostik room missing');
  for(const [name,point] of [['RostikPoster',[-2.37,3.02,-4.31]],['RostikSofa',[-1.99,1.63,-3.77]],['RostikBookshelf',[-3.19,2.10,-2.16]],['RostikPlush',[1.58,1.63,-3.23]]]){
@@ -93,8 +103,24 @@ for(let stage=0;stage<5;stage++){
   assert(!bb.containsPoint(pose),'victory path intersects TV '+stage+' '+t+' '+pose.toArray());
  }
  assert(playerSeat.matrixWorld.equals(base),'player chair must stay put');assert(monitorRig.position.distanceTo(monitorMount.park)<.001,'monitor parked');setMonitorPark(0);transitionAnim=null;scene.updateMatrixWorld(true);
- const monitor=monitorRig.getWorldPosition(new T.Vector3());assert((stage===1?monitor.x>1.8&&monitor.x<2.4&&monitor.y>3.1&&monitor.z< -4:monitor.x>2.8&&monitor.x<3.2)&&monitorRig.userData.wallMount==='right','TV must be mounted on right wall');assert(leftArm.h.userData.thumbSide===1&&rightArm.h.userData.thumbSide===-1,'thumbs point inward');
+ const monitor=monitorRig.getWorldPosition(new T.Vector3());assert((stage===1?monitor.x>1.8&&monitor.x<2.4&&monitor.y>2.7&&monitor.y<3.12&&monitor.z< -4:monitor.x>2.8&&monitor.x<3.2)&&monitorRig.userData.wallMount==='right','TV must be mounted on right wall');assert(leftArm.h.userData.thumbSide===1&&rightArm.h.userData.thumbSide===-1,'thumbs point inward');
  const screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);assert(screen,'CRT screen mesh');const savedAspect=camera.aspect;camera.aspect=1.46;camera.updateProjectionMatrix();for(let x of [-.405,.405]){let edge=monitorRig.localToWorld(new T.Vector3(x,0,.209)).project(camera);assert(Math.abs(edge.x)<1.02,'TV out of centered frame')}camera.aspect=savedAspect;camera.updateProjectionMatrix();let origin=monitorRig.localToWorld(new T.Vector3(0,.01,2));let dst=screen.getWorldPosition(new T.Vector3());let hits=new T.Raycaster(origin,dst.clone().sub(origin).normalize()).intersectObject(monitorRig,true);assert(hits[0]?.object===screen,'CRT screen occluded');
+ if(stage===1){
+  // Test actual seated viewpoints and every part of the screen, including the player name at top.
+  const old=camera.clone(),savedFov=camera.fov;
+  for(const aspect of [1.777,1.46,1.15,.75]){
+   const narrow=aspect<.85,z=narrow?3.75:aspect<1.25?3.45:aspect<1.65?3.20:3.04,y=narrow?2.36:2.16;
+   camera.aspect=aspect;camera.fov=narrow?82:aspect<1.3?68:59;camera.position.set(0,y,z);camera.lookAt(0,y-1.28,z-6);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+   for(const xx of [-.40,-.26,0,.26,.40])for(const yy of [-.25,-.16,0,.16,.25]){
+    const dest=screen.localToWorld(new T.Vector3(xx,yy,0)),ndc=dest.clone().project(camera);
+    assert(Math.abs(ndc.x)<1.02&&Math.abs(ndc.y)<1.02,'TV clipped from seat '+aspect+' '+ndc.toArray());
+    const hit=new T.Raycaster(camera.position,dest.clone().sub(camera.position).normalize()).intersectObjects(room.children,true).find(h=>h.object.visible);
+    assert(hit?.object===screen,'Rostik monitor blocked '+aspect+' '+xx+','+yy+' by '+hit?.object?.name+' '+hit?.object?.parent?.name+' '+hit?.point?.toArray());
+   }
+  }
+  camera.copy(old);camera.fov=savedFov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+ }
+
  for(let rep=0;rep<12;rep++){
   s.actor.p.inv=Array.from({length:5},(_,i)=>COMMON[(rep+i)%COMMON.length]);s.actor.p.slots=[0,1,2,3,4,5].filter(n=>n!==rep%6);
   s.actor.e.inv=Array.from({length:5},(_,i)=>CHAR[stage].pool[(rep+i)%CHAR[stage].pool.length]);s.actor.e.slots=[0,1,2,3,4,5].filter(n=>n!==(rep+2)%6);
