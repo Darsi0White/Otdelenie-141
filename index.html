@@ -59,11 +59,64 @@
 
 .online-profile{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:12px}.online-profile[hidden],.invite-box[hidden]{display:none}.online-profile input,.online-profile select{background:#12100e;border:1px solid #6d5947;color:var(--cream);padding:10px 12px;max-width:100%;border-radius:0}.online-profile input:focus,.online-profile select:focus{outline:1px solid var(--accent)}.online-error{color:#e58166;font-size:12px}.online-error:empty{display:none}.invite-box{padding:18px;border:1px solid #8a674e;background:#211610;display:flex;flex-direction:column;align-items:center;gap:10px;margin:12px 0}.invite-box strong{font-size:32px;letter-spacing:.25em;color:var(--cream);user-select:all}.invite-box>span{font-size:11px;color:var(--muted)}.stats-scroll{overflow:auto;max-height:300px;border:1px solid #503c2f}.stats-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}.stats-table th,.stats-table td{padding:9px 10px;border-bottom:1px solid #3c3028}.stats-table th{color:#b79c84;background:#211914;position:sticky;top:0}.stats-table td:not(:first-child){color:#e5c4a4}.stats-table td:first-child{color:#c0a88c}.ranking-scroll{max-height:240px}.stats-table tr:last-child td{border-bottom:0}.online-modes .btn{flex:1}
 @media(max-width:700px){.stats-table th,.stats-table td{padding:7px 5px;font-size:10px}.online-modes .btn{min-width:30%}.invite-box strong{font-size:26px}}
+
+.build-label{display:block;color:#a89c87;background:none;border:0;padding:4px 0;font:inherit;font-size:11px;letter-spacing:.15em;text-align:left;cursor:pointer}
+.stream-code-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;padding:10px;border:1px solid #554638;color:#c7ae93;font-size:12px}
+.stream-code-box[hidden]{display:none}.stream-code-box input{width:85px;min-height:32px;background:#171311;border:1px solid #77634c;color:#eee0c7;font:inherit;text-align:center;letter-spacing:5px}
+.test-prologue{border-color:#ad7b4b!important;color:#ffd2a1!important;background:#3a261c!important}
+#stream-overlay{position:absolute;inset:clamp(20px,6vh,60px) 0 clamp(104px,19vh,166px);z-index:1;pointer-events:none;color:#eee0c9;font-family:Arial,sans-serif;transition:opacity .15s}
+#stream-overlay[hidden],#stream-chat-box[hidden],#stream-selection[hidden]{display:none}
+.stream-live{position:absolute;top:14px;left:clamp(14px,3vw,40px);display:flex;align-items:center;gap:8px;padding:8px 13px;background:#141110e8;border:1px solid #987250;color:#efe0cf;font-size:12px;letter-spacing:.10em;font-weight:700}
+.stream-live i{width:8px;height:8px;border-radius:50%;background:#df5949;box-shadow:0 0 7px #ec654c}.stream-live small{font-weight:500;color:#b8a797;letter-spacing:0;border-left:1px solid #675344;padding-left:9px}
+#stream-capture{display:none;position:absolute;top:55px;bottom:0;left:clamp(12px,4vw,48px);right:clamp(230px,29vw,420px);border:1px solid #755b46;background:radial-gradient(ellipse at 48% 0%,#51362b 0%,#211814 48%,#100e0d 100%);box-shadow:0 8px 30px #000b;padding:clamp(12px,3vw,35px);overflow:hidden}
+#stream-overlay[data-phase=capture] #stream-capture,#stream-overlay[data-phase=selected] #stream-capture{display:flex;flex-direction:column;justify-content:center;gap:clamp(5px,1.5vh,16px)}
+.stream-capture-label{font-size:10px;letter-spacing:.15em;color:#bb987a}
+.stream-title{font:900 clamp(26px,4.4vw,68px)/.95 monospace;letter-spacing:-.07em;margin:0;color:#e3c9a9;text-shadow:0 3px 8px #000}
+.stream-roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-width:680px}
+.stream-roster div{display:flex;flex-direction:column;align-items:center;background:#110d0b;border:1px solid #6a4637;min-width:0;overflow:hidden}
+.stream-roster img{width:100%;height:clamp(40px,12vh,116px);object-fit:cover;object-position:50% 12%;display:block}
+.stream-roster small{font-size:clamp(7px,.9vw,11px);font-weight:700;color:#e1c4a8;padding:5px 0}
+.stream-rules{font-size:clamp(11px,1.3vw,16px);line-height:1.35;color:#dbc1a7;max-width:500px;margin:0}
+.stream-start-word{font:700 clamp(12px,1.6vw,19px) monospace;color:#ffe1a3}
+#stream-chat-box{position:absolute;right:clamp(12px,3vw,40px);top:clamp(47px,9vh,74px);bottom:auto;width:clamp(205px,24vw,350px);padding:11px;background:#12100fe8;border:1px solid #735842;box-shadow:0 8px 22px #0008;overflow:hidden}
+#stream-chat-title{font-size:11px;font-weight:700;letter-spacing:.10em;color:#dec6aa;padding:0 0 8px;border-bottom:1px solid #634a37}
+#stream-chat-list{display:flex;flex-direction:column;gap:7px;margin-top:8px}.stream-msg{font-size:clamp(10px,1.15vw,14px);line-height:1.24;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:3px 6px}.stream-msg b{font-weight:700}.stream-msg span{color:#e0d6cb}
+#stream-selection{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(86%,390px);background:#120f0eeb;border:1px solid #c5a36d;box-shadow:0 10px 38px #000e;padding:22px;text-align:center}
+#stream-status{font:700 12px monospace;letter-spacing:.11em;color:#e9b46d}#stream-selected-name{display:block;font:800 clamp(23px,3vw,37px) monospace;color:#fff4d8;margin:10px 0 3px;overflow-wrap:anywhere}#stream-selection.connected{border-color:#92c08d}#stream-selection.connected #stream-status{color:#a9d8a2}
+#stream-overlay[data-glitch=true] #stream-capture{filter:contrast(1.25) saturate(.55);transform:translateX(4px)}
+@media(max-width:780px){
+ #stream-overlay{inset:28px 0 115px}.stream-live{top:7px;left:11px;font-size:10px;padding:6px 9px}
+ #stream-capture{top:45px;left:12px;right:12px;bottom:44%;padding:12px;gap:8px}
+ .stream-title{font-size:clamp(25px,7vw,46px)}.stream-roster img{height:clamp(30px,8vh,64px)}.stream-roster small{font-size:8px;padding:3px 0}
+ #stream-chat-box{width: min(81%,320px);right:12px;top:auto;bottom:8px;padding:9px}
+ #stream-overlay[data-phase=host] #stream-chat-box{width: min(72%,270px);max-height:39%;overflow:hidden}
+ #stream-overlay[data-phase=capture] #stream-chat-box,#stream-overlay[data-phase=selected] #stream-chat-box{left:12px;right:12px;width:auto;max-height:42%;overflow:hidden}
+ .stream-msg{font-size:11px;gap:3px 5px}#stream-chat-list{gap:4px}#stream-selection{top:48%;padding:16px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #stream-overlay{inset:19px 0 76px}.stream-live{top:3px;padding:5px 9px}#stream-capture{top:36px;padding:10px}.stream-roster img{height:38px}.stream-title{font-size:27px}.stream-rules{font-size:10px}#stream-chat-box{top:36px;padding:8px}#stream-chat-list{gap:4px}
+}
 </style></head>
 <body><main id="game" class="game"><canvas id="viewport" aria-label="Трёхмерная игровая комната"></canvas><div class="edge"></div><div id="grain" class="grain"></div>
 <div class="topbar"><div><div class="title"><span id="game-title">ОТДЕЛЕНИЕ 141</span><small id="room-label">ПОСЛЕДНИЙ СТОЛ</small></div><div id="progress" class="progress"></div></div><div class="tools"><button id="chat-toggle" class="btn" aria-expanded="false" hidden>Чат</button><button id="settings-btn" class="btn">⚙ Настройки</button><button id="look-reset" class="btn" title="Вернуться к прямому виду">Центр</button><button id="help" class="btn">?</button><button id="menu" class="btn">Меню</button></div></div>
 <aside id="hud" hidden></aside><aside id="online-chat" class="online-chat" hidden><div class="chat-head"><b>ЧАТ ДУЭЛИ</b><button id="chat-close" class="btn" aria-label="Закрыть чат">×</button></div><div id="chat-log" role="log" aria-live="polite"></div><form id="chat-form"><input id="chat-input" maxlength="240" autocomplete="off" placeholder="Сообщение…" aria-label="Сообщение"><button class="btn primary" type="submit">→</button></form><small id="chat-note" aria-live="polite"></small></aside>
 <aside id="health" class="sr-only" aria-live="polite"></aside><div class="mid"><span id="turn" class="turn">ОЖИДАНИЕ</span><div id="ammo-status" class="ammo-status" hidden></div><div id="next-shell" class="ammo-status chamber-status" hidden></div><div id="log" class="log" aria-live="polite"></div></div>
 <div class="deck"><div class="actionbar"><button id="self" class="btn" disabled>В СЕБЯ</button><button id="weapon" class="btn" hidden disabled>ОРУЖИЕ</button><button id="rival" class="btn" disabled>В СОПЕРНИКА</button></div><div id="items" class="itembar"></div></div><div class="foot">ПОТЯНИТЕ СЦЕНУ — ОСМОТР · F — ПРИМЕНИТЬ · R — ЦЕНТР · ESC — МЕНЮ</div><div id="hint" class="hint" hidden></div><div id="hoverlabel" class="hoverlabel" hidden></div>
-<div id="cinema" class="cinema"><div id="cinema-body" class="cinema-content"></div></div><div id="story-glare"></div><div id="cut-fade"></div><div id="story-ui" hidden><div id="story-subtitle" aria-live="polite"></div><button id="story-skip" class="btn" aria-label="Пропустить катсцену">ПРОПУСТИТЬ · ESC</button></div><div id="flash" class="flash"></div><div id="overlay" class="overlay"><div id="panel" class="panel"><div class="eyebrow">ЗАГРУЗКА 3D</div><h2>Отделение 141</h2><p>Подготовка комнаты…</p></div></div><div id="fatal" class="fatal" hidden></div></main>
-<script type="module" src="./game.mjs?v=7.5.7"></script></body></html>
+<div id="cinema" class="cinema"><div id="cinema-body" class="cinema-content"></div></div><div id="story-glare"></div><div id="cut-fade"></div><div id="story-ui" hidden><div id="stream-overlay" hidden>
+ <div class="stream-live"><i></i>ЭФИР <small>Глеб</small></div>
+ <div id="stream-capture">
+  <div class="stream-capture-label">ДЕМОНСТРАЦИЯ ИГРЫ</div><div class="stream-title">ОТДЕЛЕНИЕ<br>141</div>
+  <div class="stream-roster">
+   <div><img src="./assets/vitya.webp" alt=""><small>ВИТЯ</small></div>
+   <div><img src="./assets/rostik.webp" alt=""><small>РОСТИК</small></div>
+   <div><img src="./assets/helin.webp" alt=""><small>АЛЬФРЕДО</small></div>
+   <div><img src="./assets/narek.webp" alt=""><small>НАРЕК</small></div>
+   <div><img src="./assets/gleb.webp" alt=""><small>ГЛЕБ</small></div>
+  </div>
+  <p class="stream-rules">Пять комнат · предметы · боевые и холостые патроны.</p>
+  <div id="stream-start-word" class="stream-start-word" hidden>Для участия напишите: СТАРТ</div>
+ </div>
+ <div id="stream-chat-box" hidden><div id="stream-chat-title">ЧАТ ТРАНСЛЯЦИИ</div><div id="stream-chat-list"></div></div>
+ <div id="stream-selection" hidden><div id="stream-status"></div><strong id="stream-selected-name"></strong></div>
+</div><div id="story-subtitle" aria-live="polite"></div><button id="story-skip" class="btn" aria-label="Пропустить катсцену">ПРОПУСТИТЬ · ESC</button></div><div id="flash" class="flash"></div><div id="overlay" class="overlay"><div id="panel" class="panel"><div class="eyebrow">ЗАГРУЗКА 3D</div><h2>Отделение 141</h2><p>Подготовка комнаты…</p></div></div><div id="fatal" class="fatal" hidden></div></main>
+<script type="module" src="./game.mjs?v=7.5.8"></script></body></html>

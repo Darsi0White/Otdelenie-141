@@ -144,3 +144,136 @@ export function freedomPose(t,seatZ,seatY,exitPose){
  if(t<=.53)return exitPose('exit',t/.53,seatZ,seatY);
  return blendFrames(t,[[.53,[3.07,2.25,-4.95],[3.07,1.75,-6.2]],[.66,[3.18,1.86,-7.0],[3.30,2.12,-13.6]],[.82,[3.40,1.77,-9.6],[2.65,2.65,-19.2]],[1,[3.48,1.74,-11.6],[3.1,3.15,-24.5]]]);
 }
+
+// Experimental prologue: a fictional live broadcast, followed by a first-person escort.
+// The chat is narrative data, never a connection to a real streaming service.
+export const STREAM_TEST_CODE='2361';
+export function advanceStreamCode(previous,key){
+ if(!/^\d$/.test(key))return {buffer:'',unlocked:false};
+ const buffer=(String(previous)+key).slice(-STREAM_TEST_CODE.length);
+ return {buffer,unlocked:buffer===STREAM_TEST_CODE};
+}
+export const STREAM_PROLOGUE_DURATION=48600;
+export const STREAM_CHAT=Object.freeze([
+ {at:4400,name:'tanki_141',text:'Здарова, Глеб!'},
+ {at:7200,name:'nightowl',text:'Опять новая игра?'},
+ {at:10300,name:'vaflya',text:'А с телефона работает?'},
+ {at:13700,name:'pixel_fox',text:'Давай показывай правила'},
+ {at:16900,name:'tankist_141',text:'СТАРТ'},
+ {at:18100,name:'nightowl',text:'старт'},
+ {at:18900,name:'shum',text:'А если проиграю?'},
+ {at:20100,name:'vaflya',text:'СТАРТ'},
+ {at:21100,name:'pixel_fox',text:'СТАРТ'},
+ {at:22200,name:'tanki_141',text:'СТАРТ'},
+ {at:23100,name:'shum',text:'старт'},
+ {at:24700,name:'nightowl',text:'Кого выберет?'},
+ {at:26400,name:'pixel_fox',text:'О, кого-то нашло!'}
+]);
+export const STREAM_START_WORD='СТАРТ';
+export function chooseStreamViewer(chat,rng=Math.random){
+ const eligible=[...new Set(chat.filter(m=>m.text.trim().toUpperCase()===STREAM_START_WORD).map(m=>m.name))];
+ return eligible.length?eligible[Math.min(eligible.length-1,Math.max(0,Math.floor(rng()*eligible.length)))]:null;
+}
+export const STREAM_LINES=Object.freeze([
+ {start:700,end:3400,text:'Глеб: Здарова, чат! Смотрите, что я сегодня принёс.'},
+ {start:3500,end:8700,text:'Глеб: С помощью ИИ сделал ещё одну рофло-игру. Первый тест проведём прямо на стриме.'},
+ {start:8900,end:14900,text:'Глеб: Вот меню. Тут пять соперников. Побеждаем за столом, используем предметы и следим за патронами.'},
+ {start:15200,end:21600,text:'Глеб: Хотите попробовать? Напишите в чат слово СТАРТ. Игра сама выберет одного из вас.'},
+ {start:26000,end:28500,text:'Глеб: О, есть игрок! Подключаем.'},
+ {start:32000,end:35000,text:'Огнев, Райзен, тащите его сюда.'},
+ {start:42000,end:45200,text:'Крупье: Проходи. Тебя уже ждут.'}
+]);
+const lineAt=ms=>STREAM_LINES.find(l=>ms>=l.start&&ms<l.end)?.text||'';
+function plaque(g,w,h,x,y,z,label){
+ const c=document.createElement('canvas');c.width=768;c.height=192;let ctx=c.getContext('2d');ctx.fillStyle='#241b17';ctx.fillRect(0,0,768,192);ctx.strokeStyle='#7d6a53';ctx.lineWidth=7;ctx.strokeRect(7,7,754,178);ctx.fillStyle='#d5c2a4';ctx.font='bold 67px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,96,704);
+ const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;return mesh(g,new T.PlaneGeometry(w,h),basic(0xffffff,{map:tx,toneMapped:false}),x,y,z);
+}
+function streamStudio(aspect,host,selected){
+ const sc=new T.Scene();sc.background=new T.Color(0x0d0a09);sc.fog=new T.FogExp2(0x0d0a09,.052);const cam=cameraFor(aspect);
+ const wall=std(0xffffff,.94,0,tex('#3d312a','wall',330)),wood=std(0xffffff,.88,0,tex('#594130','wood',735)),dark=std(0x171719,.94),metal=std(0x393336,.58,.48),foam=std(0x252326,.95),warm=basic(0xf6b477,{toneMapped:false}),red=basic(0xe65c40,{toneMapped:false});
+ box(sc,8,.12,8,wood,0,-.06,0);box(sc,8,4.2,.18,wall,0,2.1,-3.15);for(let x of [-3.92,3.92])box(sc,.16,4.2,8,wall,x,2.1,0);box(sc,8,.15,8,dark,0,4.2,0);
+ // Acoustic panels, cable raceways and accent fixtures behind the broadcaster.
+ for(let col=0;col<5;col++)for(let row=0;row<3;row++){
+  let x=-2.83+col*.54,y=2.25+row*.43;box(sc,.49,.39,.09,foam,x,y,-3.02);
+  for(let n=0;n<6;n++)box(sc,.041,.37,.025,n%2?dark:metal,x-.195+n*.077,y,-2.962);
+ }
+ for(let x of [-3.35,2.92]){box(sc,.16,1.30,.13,metal,x,2.52,-2.96);box(sc,.09,1.16,.035,warm,x,2.52,-2.875);point(sc,0xffac68,4.2,4.5,x,2.50,-2.73)}
+ // Shelves, speaker, compact PC and streaming peripherals.
+ for(let y of [1.32,2.14,2.96]){box(sc,1.22,.10,.46,wood,2.57,y,-2.76);for(let x of [2.01,3.12])box(sc,.08,.28,.14,metal,x,y-.12,-2.72)}
+ for(let i=0;i<5;i++){let b=box(sc,.11,.29+.055*(i%3),.25,std([0x4c3730,0x423e38,0x625043][i%3]),2.18+i*.16,2.35,-2.75);b.rotation.z=(i-2)*.035}
+ let speaker=group(sc,2.68,1.62,-2.72);box(speaker,.33,.41,.30,dark);for(let y of [-.09,.095]){let d=cyl(speaker,.088,.088,.014,metal,0,y,.155,16);d.rotation.x=Math.PI/2}
+ // Studio desk at the same reference height as the main cutscene actor's hands.
+ box(sc,4.58,.14,1.60,wood,0,1.105,-.54);for(let x of [-2.10,2.10])box(sc,.12,1.06,1.18,dark,x,.53,-.54);
+ const rig=host.root;sc.add(rig);rig.position.set(-.58,1.10,-1.87);if(host.chair){sc.add(host.chair);host.chair.position.x=-.58}
+ // Physical monitor angled inwards, displaying the in-game title and a live status line.
+ let mon=group(sc,1.22,1.83,-.80,'StreamMonitor');mon.rotation.y=-.16;box(mon,1.48,.91,.11,metal);box(mon,1.40,.83,.03,dark,0,0,.063);box(mon,.11,.27,.11,dark,0,-.56,-.01);box(mon,.52,.06,.33,metal,0,-.66,-.01);
+ let screen=group(mon,0,-.01,.087);plaque(screen,1.34,.77,0,0,0,'ОТДЕЛЕНИЕ 141');box(mon,.035,.025,.02,red,.65,-.42,.067);
+ const keyboard=group(sc,.68,1.198,-.15);keyboard.rotation.y=-.13;box(keyboard,.90,.045,.30,dark);for(let row=0;row<4;row++)for(let col=0;col<13;col++)box(keyboard,.054,.024,.051,metal,-.388+col*.064,.032,-.103+row*.068);
+ ball(sc,blackMaterial(),1.35,1.20,.04,.077,.055,.12);let cup=std(0x927c62,.8);cyl(sc,.099,.085,.19,cup,-1.76,1.27,-.32,16);let handle=mesh(sc,new T.TorusGeometry(.065,.018,8,16),cup,-1.63,1.27,-.32);
+ let pc=group(sc,2.00,1.52,-1.0);box(pc,.32,.67,.47,dark);box(pc,.27,.50,.023,metal,0,.02,.245);for(let y of [-.207,.207])box(pc,.17,.028,.029,red,0,y,.261);
+ // A boom microphone is visibly positioned beside the host, never through his face.
+ const mount=V(-2.01,1.19,-.84),hinge=V(-1.77,2.12,-.72),tip=V(-1.13,2.24,-.63);rod(sc,mount.toArray(),hinge.toArray(),.025,.025,metal);rod(sc,hinge.toArray(),tip.toArray(),.027,.027,metal);let mic=cyl(sc,.072,.077,.24,dark,tip.x,tip.y,tip.z,16);mic.rotation.z=-.66;ball(sc,foam,tip.x+.061,tip.y+.09,tip.z,.081,.099,.078,14);pipe(sc,[mount.toArray(),hinge.toArray(),tip.toArray()],dark,.012);
+ sc.add(new T.HemisphereLight(0xe1bb9e,0x352922,.82));point(sc,0xffd5a5,11,7,-.9,3.1,2.0);point(sc,0xd66c45,5.6,5,-1.7,2.4,-2.64);point(sc,0x819eb5,3.6,5,1.7,2.9,-1.05);
+ function sample(ms,aspect,motion){
+  setAspect(cam,aspect);const t=ms/1000,narrow=aspect<.85;const push=sm(t,0,9),showMenu=sm(t,7.8,9.3),back=sm(t,24.5,26.0);
+  const x=narrow?-.58:-.11,y=2.48-.10*push,z=(narrow?4.18:4.65)-.64*push;
+  const pos=V(x,y,z),look=V(narrow?-.58:-.18,1.94,-1.52);
+  // Very slight camera drift and a deliberate pan to the monitor before the capture overlay.
+  pos.x+=.30*showMenu*(1-back);look.x+=.53*showMenu*(1-back);if(motion){pos.x+=.018*Math.sin(t*.6);pos.y+=.009*Math.sin(t*1.1)}
+  applyPose(cam,{pos,look});host.sample?.(t,motion);
+  const phase=ms>=26000?'selected':ms>=8500?'capture':'host';
+  const chat=STREAM_CHAT.filter(m=>m.at<=ms);
+  return {scene:sc,camera:cam,fade:Math.max(1-sm(t,0,.7),sm(t,28.2,29.3)),glare:0,subtitle:lineAt(ms),stream:{phase,chat,selected:ms>=26000?selected:null,invited:ms>=15200,connected:ms>=27300,glitch:ms>=28300},cue:ms>=28300?4:ms>=27300?3:ms>=26000?2:ms>=8500?1:0};
+ }
+ function dispose(){host.dispose?.();disposeTree(sc)}
+ return {scene:sc,camera:cam,host,monitor:mon,sample,dispose};
+}
+const blackMaterial=()=>std(0x161516,.95);
+function streamEscort(aspect){
+ const sc=new T.Scene();sc.background=new T.Color(0x0b0908);sc.fog=new T.FogExp2(0x0b0908,.060);const cam=cameraFor(aspect);
+ const wall=std(0xffffff,.98,0,tex('#47372f','wall',909)),floor=std(0xffffff,.91,0,tex('#514138','wall',443)),metal=std(0x39312d,.78,.28),wood=std(0xffffff,.92,0,tex('#382c24','wood',763)),dark=std(0x171416,.92),coat=std(0xffffff,.96,0,tex('#2b292a','cloth',879)),coat2=std(0xffffff,.96,0,tex('#38312f','cloth',891)),pants=std(0x1d1b1b),skin=std(0x685448),mask=basic(0x080606);
+ box(sc,5.6,.14,21,floor,0,-.07,-5.7);box(sc,5.6,.14,21,dark,0,3.45,-5.7);for(let x of [-2.78,2.78]){box(sc,.16,3.45,21,wall,x,1.725,-5.7);for(let z=3;z>=-14;z-=2.7){box(sc,.22,3.45,.16,metal,x*.94,1.725,z);box(sc,.12,.12,2.55,metal,x*.94,.57,z-1.28)}}
+ box(sc,5.6,3.45,.18,wall,0,1.725,-14.08);box(sc,5.6,3.45,.18,dark,0,1.725,4.78);
+ for(let z of [1.2,-2.7,-6.8,-11.0]){
+  box(sc,5.36,.19,.24,metal,0,3.24,z);box(sc,.72,.10,.25,dark,0,3.07,z);box(sc,.58,.025,.15,basic(z<-8?0xc6a06c:0x9b8067,{toneMapped:false}),0,3.012,z);point(sc,z<-8?0xe8a76a:0xb78d6a,z<-8?5.8:3.1,5.6,0,2.93,z);
+ }
+ for(let x of [-2.58,2.58])pipe(sc,[[x,2.86,3.8],[x,2.86,-3.5],[x,2.86,-13.7]],metal,.038);
+ for(let z of [-3.7,-8.7])for(let x of [-2.62,2.62]){box(sc,.09,1.94,1.12,dark,x,1.07,z);box(sc,.12,.33,.06,metal,x*.96,1.06,z+.42)}
+ const door=group(sc,.68,0,-13.88,'EscortDoor');box(door,1.75,2.63,.12,wood,0,1.31,0);for(let x of [-.93,.93])box(door,.13,2.73,.19,metal,x,1.365,.04);box(door,1.99,.14,.19,metal,0,2.74,.04);box(door,.11,.13,.06,metal,.65,1.16,.10);box(door,.20,.042,.08,metal,.60,1.16,.16);plaque(door,1.42,.31,0,2.99,.125,'БУФЕТ • 01');
+ point(sc,0xbb5a38,2.6,3.7,.67,2.99,-13.50);
+ sc.add(new T.HemisphereLight(0xc3b3a5,0x242221,.43));
+ const guards=[guard(sc,-1,coat,pants,dark,skin,mask),guard(sc,1,coat2,pants,dark,skin,mask)];guards[0].root.name='Ognev';guards[1].root.name='Raizen';
+ const dealer=guard(sc,-1,std(0x171515,.93),pants,dark,skin,mask);dealer.root.name='Dealer';dealer.root.position.set(-.86,0,-12.1);
+ // A dark formal jacket and hooded shadow keep the dealer distinct from the escorts.
+ box(dealer.body,.14,.46,.025,std(0x6a5a4a,.94),0,1.40,.217);
+ for(let side of [-1,1]){let lapel=box(dealer.body,.11,.37,.028,std(0x2a2523,.91),side*.11,1.50,.24);lapel.rotation.z=side*.19}
+ dealer.root.scale.setScalar(1.055);dealer.root.rotation.y=.14;
+ function sample(ms,aspect,motion){
+  setAspect(cam,aspect);const t=(ms-29400)/1000,approach=sm(t,.75,4.2),rise=sm(t,3.2,5.0),escort=sm(t,5.1,11.9),turn=sm(t,4.3,5.3),depart=sm(t,13.8,17.1),reachDoor=sm(t,16.0,19.1);
+  const seatZ=2.68,camZ=seatZ-11.82*escort-2.60*reachDoor;
+  const sway=motion?Math.sin(t*8)*.026*Math.sin(Math.PI*escort):0;
+  cam.position.set(.03+sway+.54*reachDoor,.44+1.30*rise+(motion?.026*Math.abs(Math.sin(t*8))*Math.sin(Math.PI*escort):0),camZ);
+  let look=V(.0,1.50,-1.8-11.0*escort);look.x=-.61*sm(t,10.7,12.4)*(1-reachDoor)+.68*reachDoor;look.y=1.56+.25*rise;cam.lookAt(look);if(motion)cam.rotateZ(.025*(1-rise));
+  for(let d of guards){
+   const side=d.side;const z=-4.6+5.25*approach-10.95*escort;
+   d.root.position.set(side*(1.60-.65*approach+.72*escort+.53*depart),0,z+4.4*depart);
+   d.root.rotation.y=side*.10*(1-turn)+Math.PI*turn*(1-depart);
+   const walk=(Math.sin(Math.PI*approach)+Math.sin(Math.PI*escort)+Math.sin(Math.PI*depart)),step=Math.sin(t*7.2+side*.8)*walk;
+   d.legs[0].rotation.x=step*.42;d.legs[1].rotation.x=-step*.42;d.arms[1].arm.rotation.x=-step*.28;
+   if(side===-1)d.arms[0].arm.rotation.x=step*.28;d.body.rotation.x=.09*(1-rise)*approach;
+   if(d.lamp){d.lamp.visible=turn<.9;d.arms[0].arm.rotation.x=-1.05*(1-turn);d.arms[0].elbow.rotation.x=-.85*(1-turn);sc.updateMatrixWorld(true);if(turn<.9)d.lamp.lookAt(cam.position)}
+  }
+  const gesture=sm(t,12.5,13.25)*(1-sm(t,15.2,16.5));dealer.arms[1].arm.rotation.z=1.20*gesture;dealer.arms[1].arm.rotation.x=.38*gesture;dealer.arms[1].elbow.rotation.x=-.35*gesture;dealer.body.rotation.y=.19*gesture;
+  // A warm doorway, not a second opening animation; the live room entry opens it next.
+  return {scene:sc,camera:cam,fade:Math.max(1-sm(t,0,.8),sm(t,18.3,19.15)),glare:(motion?.48:.12)*sm(t,2.1,3.0)*(1-sm(t,3.6,4.4)),subtitle:lineAt(ms),stream:null,cue:ms>=47800?8:ms>=43500?7:ms>=34500?6:5};
+ }
+ return {scene:sc,camera:cam,guards,dealer,door,sample,dispose(){disposeTree(sc)}};
+}
+export function createStreamPrologue(aspect,host,rng=Math.random){
+ const selected=chooseStreamViewer(STREAM_CHAT.filter(m=>m.at<26000),rng);
+ const studio=streamStudio(aspect,host,selected),hall=streamEscort(aspect);
+ return {duration:STREAM_PROLOGUE_DURATION,studio,hall,sample(ms,aspect,motion=true){
+  ms=Math.max(0,Math.min(STREAM_PROLOGUE_DURATION,ms));
+  return ms<29400?studio.sample(ms,aspect,motion):hall.sample(ms,aspect,motion);
+ },dispose(){studio.dispose();hall.dispose()}};
+}

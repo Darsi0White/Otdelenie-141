@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.mjs';
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION} from '../story.mjs';
+import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
@@ -51,3 +51,38 @@ assert.match(code,/\$\('start'\)\.onclick=\(\)=>start\(0,false,true\)/);assert.m
 assert.match(code,/s\.stage===CHAR\.length-1&&!s\.online\).*runTransition\('freedom',finishResults\)/);
 assert.match(code,/if\(transitionAnim!==a\)return/);assert.match(code,/if\(skipStory\(\)\)/);
 console.log('PASS:',samples,'prologue samples, both hands, pull, guards, exact subtitle, glare, forest path, cleanup and campaign/online gating.');
+
+let buffer='';
+for (const key of '1236') {const a=advanceStreamCode(buffer,key);buffer=a.buffer;assert(!a.unlocked)}
+assert(advanceStreamCode(buffer,'1').unlocked);
+assert.equal(advanceStreamCode('236','x').buffer,'');
+assert.equal(chooseStreamViewer(STREAM_CHAT,()=>0),'tankist_141');
+assert.equal(chooseStreamViewer(STREAM_CHAT,()=>.999),'shum');
+assert.equal(chooseStreamViewer([{name:'x',text:'Hi'}]),null);
+let hostDisposed=false;
+const stream=createStreamPrologue(16/9,{root:new T.Group(),chair:new T.Group(),sample(){},dispose(){hostDisposed=true}},()=>.999);
+let streamSamples=0;
+for(const aspect of [9/16,4/3,16/9,21/9])for(const motion of [true,false]){
+ for(let ms=0;ms<=STREAM_PROLOGUE_DURATION;ms+=200){
+  const shot=stream.sample(ms,aspect,motion);
+  finite(shot.scene);finite(shot.camera);
+  assert(shot.fade>=0&&shot.fade<=1);assert(shot.glare>=0&&shot.glare<=1);
+  if(ms>=29400){assert(Math.abs(shot.camera.position.x)<2.5&&shot.camera.position.z>-13.88);assert.equal(shot.stream,null)}
+  else{assert(shot.stream.chat.every(m=>m.at<=ms));assert.equal(shot.stream.invited,ms>=15200)}
+  streamSamples++;
+ }
+}
+assert.equal(stream.sample(1000,16/9).stream.phase,'host');
+assert.equal(stream.sample(10000,16/9).stream.phase,'capture');
+assert.equal(stream.sample(26000,16/9).stream.selected,'shum');
+assert.equal(stream.sample(26000,16/9).stream.connected,false);
+assert.equal(stream.sample(28000,16/9).stream.connected,true);
+stream.sample(29800,16/9);const initialGuardZ=stream.hall.guards.map(g=>g.root.position.z);
+const command=stream.sample(33300,16/9);assert.equal(command.subtitle,'Огнев, Райзен, тащите его сюда.');
+assert(stream.hall.guards.every((g,i)=>g.root.position.z>initialGuardZ[i]+3));
+const dealer=stream.sample(43200,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
+assert(stream.hall.dealer.arms[1].arm.rotation.z>1);
+assert(stream.sample(STREAM_PROLOGUE_DURATION,16/9).fade>.99);
+stream.dispose();assert(hostDisposed);
+assert.match(code,/withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked/);
+console.log('PASS:',streamSamples,'stream frames, code, simulated chat participant selection, exact lines, escort, safe camera, dealer, cleanup, separate demo.');

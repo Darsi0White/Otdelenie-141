@@ -12,7 +12,9 @@ const get=id=>{if(!els.has(id))els.set(id,{clientWidth:1366,clientHeight:768,sty
 globalThis.document={createElement(){return createCanvas(256,256)},getElementById:get};
 globalThis.window={devicePixelRatio:1};
 THREE.TextureLoader.prototype.load=function(url){let tex=new THREE.Texture();tex.userData.file=url;return tex};
-const code=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8').split('const game=$(\'game\')')[0].replace(/^import .*$/gm,'');
+const fullCode=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
+const hostSrc=fullCode.slice(fullCode.indexOf('function makeStreamHost('),fullCode.indexOf('let streamOverlaySignature='));
+const code=fullCode.split('const game=$(\'game\')')[0].replace(/^import .*$/gm,'');
 const test=`
 const settings={quality:'medium',brightness:1.04,motion:true,grain:true,tooltip:true};const game={classList:{toggle(){}}};let s=null,armed=false,mode='play',busy=false;
 function active(){return true}
@@ -322,7 +324,15 @@ for(const depth of [3.04,3.45,3.75])for(let n=0;n<=200;n++){
  if(pose.pos.z< -4.58&&pose.pos.z> -4.84)assert(Math.abs(pose.pos.x-3.07)<.36,'camera must pass through doorway');
 }
 setMonitorPark(0);exitDoor.rotation.y=0;
+const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;
+const host=makeStreamHost();
+assert(host.root.userData.character==='gleb','intro host is Gleb');
+assert(room===oldRoom&&torso===oldTorso&&headPivot===oldHead&&opponentChair===oldChair&&leftArm===oldLeft&&rightArm===oldRight,'story host must not replace live rig');
+for(let t=0;t<29;t+=.1){host.sample(t,true);finite(host.root)}
+let hostGeo;host.root.traverse(o=>{if(o.isMesh&&!hostGeo)hostGeo=o.geometry});
+let liveDisposed=false,hostDisposed=false;oldTorso.traverse(o=>{if(o.isMesh)o.geometry.addEventListener('dispose',()=>liveDisposed=true)});
+hostGeo.addEventListener('dispose',()=>hostDisposed=true);host.dispose();assert(hostDisposed&&!liveDisposed,'story actor disposes its own geometry only');
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6,freedomPathChecks:603});
 `;
-const fn=new Function('THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS',...Object.keys(rules),code+'\n'+test);
+const fn=new Function('THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS',...Object.keys(rules),code+'\n'+hostSrc+'\n'+test);
 fn(THREE,BEER_DATA,freedomPose,characterVoiceCue,ROSTIK_PHONE_INTRO_MS,...Object.values(rules));
