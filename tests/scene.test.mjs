@@ -64,6 +64,9 @@ for(let stage=0;stage<5;stage++){
  let chairMatrix=chair.matrixWorld.clone();transitionAnim={type:'fall',start:0,duration:1250};tickTransition(650,new T.Vector3(),new T.Vector3());scene.updateMatrixWorld(true);assert(chair.matrixWorld.equals(chairMatrix),'chair moved during fall');transitionAnim=null;opponent.position.set(0,1.10,-1.87);opponent.rotation.set(0,0,0);scene.updateMatrixWorld(true);
  const lights=[];room.traverse(o=>{if(o.isPointLight||o.isSpotLight)lights.push(o)});const key=lights.find(o=>o.isSpotLight);assert(key.position.x===0,'asymmetric key');
  for(const l of lights){let pos=l.getWorldPosition(new T.Vector3());if(Math.abs(pos.x)>.05)assert(lights.some(q=>{let b=q.getWorldPosition(new T.Vector3());return Math.abs(pos.x+b.x)<.06&&Math.abs(pos.z-b.z)<.06&&Math.abs(pos.y-b.y)<.06&&l.color.equals(q.color)&&l.intensity===q.intensity}),'asymmetric fixture')}
+
+ if(stage===0){const buffet=room.getObjectByName('VityaBakeryBuffet'),counter=room.getObjectByName('VityaBreadCounter');assert(buffet&&counter,'full bakery buffet');let n=0;room.traverse(o=>{if(o.name==='BakeryPastry')n++});assert(n===48,'48 decorative pastries '+n)}
+ if(stage===3){for(let name of ['ArenaBannerBlue','ArenaBannerRed','ArenaMiniature','ArenaCardCollection','ArenaChest','ArenaTrophy','ArenaElixir0','ArenaElixir1','ArenaElixir2'])assert(room.getObjectByName(name),'missing arena decor '+name);let towers=0;room.traverse(o=>{if(o.name==='ArenaTower')towers++});assert(towers===4,'arena towers');}
  if(stage===1){
  const decor=room.getObjectByName('RostikInterior');assert(decor,'Rostik room missing');
  for(const [name,point] of [['RostikPoster',[-2.37,3.02,-4.31]],['RostikSofa',[-1.99,1.63,-3.77]],['RostikBookshelf',[-3.19,2.10,-2.16]],['RostikPlush',[1.58,1.63,-3.23]]]){

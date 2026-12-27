@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -79,3 +79,20 @@ phone.setVolume(0);assert(!phone.play('text'));phone.reset();
 assert.match(code,/speakPhone\(side,r\)/);assert.match(code,/sound\(r.id==='vape'\?'phone':'item'\)/);
 assert(fs.statSync(new URL('../assets/phone-ring.wav',import.meta.url)).size>1000);
 console.log('PASS: all 16 private phone lines, opponent redaction, speech volume and ducking lifecycle.');
+
+const recs=[],recStates=[];
+const recorded=createPhoneSpeaker(api,v=>recStates.push(v),text=>({text}),url=>{
+ const file=url.split('?')[0];assert(fs.statSync(new URL('../'+file,import.meta.url)).size>1000);
+ const a={url,paused:true,volume:0,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};recs.push(a);return a;
+});
+assert.equal(recs.length,18);
+recorded.setVolume(.57);
+for(let pos=1;pos<=8;pos++)for(let v of [0,1]){
+ const r={id:'vape',positions:[pos],reveals:[v]};
+ const text=phoneCallText('p',r);assert.equal(phoneClip(text),'phone-'+pos+'-'+v+'.mp3');
+ assert(recorded.play(text));const a=recs.find(a=>!a.paused);assert(a.url.includes('/phone-'+pos+'-'+v+'.mp3'));assert.equal(a.volume,.57);a.onended();assert.equal(recStates.at(-1),false);
+ assert.equal(phoneClip(phoneCallText('e',r)),'phone-remote.mp3');
+}
+assert(recorded.play(phoneCallText('e',{id:'vape',positions:[8],reveals:[1]})));assert(recs.find(a=>!a.paused).url.includes('phone-remote.mp3'));
+recorded.setVolume(0);assert(recs.every(a=>a.paused));assert.equal(recStates.at(-1),false);assert.equal(phoneClip('Патрон номер 9. Боевой.'),null);
+console.log('PASS: all 16 recorded hints map to validated number/type; opponent receives only neutral clip; 18 files, mute and ducking.');

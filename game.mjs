@@ -1,7 +1,7 @@
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
 import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION} from "./story.mjs?v=7.4.11";
-import {createVoicePlayer,vityaVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText} from "./voice.mjs?v=7.4.17";
+import {createVoicePlayer,vityaVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText} from "./voice.mjs?v=7.4.18";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.10';
@@ -17,7 +17,7 @@ let prologue=null,forest=null,freedomComplete=false;
 let interact=[],itemModels=[],targetModels=[],effectGroup,monitorRig,monitorMount,monitorSignature='',lastShotVisual=null,sceneMode='idle',actorAnim=null,shotAnim=null,loadAnim=null,hoverObject=null,chosenObject=null,mouse=new T.Vector2(),raycaster=new T.Raycaster(),clock=new T.Clock(),pointer={x:0,y:0},visible=true,frameCount=0,animTime=0;
 const ROOMDATA=[
  {accent:0xb9844d,wall:0x503a2c,light:0xffba78,sign:'БУФЕТ • 01',weapon:'pump',label:'ПОМПА',sub:'БУФЕТ',floor:0x403930},
- {accent:0xc87851,wall:0x432622,light:0xff8278,sign:'ГАЗЯВА • 02',weapon:'sniper',label:'СНАЙПЕРСКОЕ РУЖЬЁ',sub:'ГАЗЯВА',floor:0x35312d},
+ {accent:0xc87851,wall:0x695048,light:0xd98677,sign:'ГАЗЯВА • 02',weapon:'sniper',label:'СНАЙПЕРСКОЕ РУЖЬЁ',sub:'ГАЗЯВА',floor:0x35312d},
  {accent:0x4ea950,wall:0x263e27,light:0x76f36a,sign:'ПОСТ 139 • 03',weapon:'rifle',label:'КАЛАШ',sub:'ПОСТ 139',floor:0x303d31},
  {accent:0x815bda,wall:0x332445,light:0x9861ff,sign:'АРЕНА • 04',weapon:'cannon',label:'ПУШКА',sub:'АРЕНА',floor:0x383044},
  {accent:0xce4b39,wall:0x3e2824,light:0xff7255,sign:'ОТДЕЛЕНИЕ 141 • 05',weapon:'shotgun',label:'ДРОБОВИК',sub:'ОТДЕЛЕНИЕ 141',floor:0x332a28}
@@ -89,6 +89,9 @@ function tableSurface(stage){
  let base=noiseTexture('wood',stage===0?0x79604a:0x49302e).image;
  for(let x=0;x<cn.width;x+=384)for(let y=0;y<cn.height;y+=384)ctx.drawImage(base,x,y,384,384);
  for(let i=0;i<1800;i++){let x=rng()*cn.width,y=rng()*cn.height;ctx.fillStyle=rng()<.5?'rgba(26,13,9,.16)':'rgba(220,180,144,.11)';ctx.fillRect(x,y,1+rng()*3,3+rng()*45)}
+ if(stage===1){
+  ctx.strokeStyle='rgba(201,154,132,.57)';ctx.lineWidth=3;for(let x=0;x<=6;x++){let xx=cn.width*x/6;ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,cn.height);ctx.stroke();}for(let y=0;y<=4;y++){let yy=cn.height*y/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(cn.width,yy);ctx.stroke();}
+ }
  if(stage===0){
   // Rough hand-scrawled numbers, paint smears and tally marks; original artwork.
   const marks=[[.15,.22,-.23,170],[.51,.27,.12,245],[.81,.20,-.18,205],[.24,.70,.19,220],[.60,.79,-.08,240],[.88,.80,.24,100],[.48,.57,.11,89],[.12,.91,-.12,102]];
@@ -108,8 +111,8 @@ function makeTable(p,accent,stage){let g=group(p,0,0,0);let wood=mat(0x46352c,.9
  for(let z of [-1.73,1.73]){bevel(g,4.75,.15,.1,.02,trim,0,1.14,z);for(let x of [-2.15,-.7,.7,2.15])screw(g,x,1.23,z)}
  for(let x of [-2.05,2.05])for(let z of [-1.40,1.4]){box(g,.15,1,.15,frame,x,.5,z);box(g,.24,.055,.23,frame,x,.025,z)}
  // recessed inlays distinguish each player's strip
- for(let z of [-.97,.97]){mark(g,4.17,.012,0xbb8b69,0,z,1.123);mark(g,4.17,.013,0xbb8b69,0,z+(z>0?.51:-.51),1.123)}
- for(let x of [-1.95,-.85,.85,1.95]){mark(g,.012,1.1,0xa18b70,x,.99,1.123);mark(g,.012,1.1,0xa18b70,x,-.99,1.123)}
+ if(stage!==1)for(let z of [-.97,.97]){mark(g,4.17,.012,0xbb8b69,0,z,1.123);mark(g,4.17,.013,0xbb8b69,0,z+(z>0?.51:-.51),1.123)}
+ if(stage!==1)for(let x of [-1.95,-.85,.85,1.95]){mark(g,.012,1.1,0xa18b70,x,.99,1.123);mark(g,.012,1.1,0xa18b70,x,-.99,1.123)}
  return g}
 function fixture(p,x,y,z,col){
  const g=group(p,x,y,z);g.name='WallLantern';g.userData.lantern=true;
@@ -139,7 +142,14 @@ function roomWallMaterial(color,distressed=false){
  const im=ctx.createImageData(size,size);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){let q=(y*size+x)*4,v=sample(octaves[0],x,y)*13+sample(octaves[1],x,y)*13+sample(octaves[2],x,y)*15+sample(octaves[3],x,y)*9+(rng()-.5)*12;for(let j=0;j<3;j++)im.data[q+j]=rgb[j]+v;im.data[q+3]=255}
  ctx.putImageData(im,0,0);
- if(distressed)for(let k=0;k<14;k++){let x=rng()*size,y=rng()*size,r=12+rng()*42;ctx.beginPath();for(let j=0;j<20;j++){let a=j*6.283/20,v=r*(.55+rng()*.45),xx=x+Math.cos(a)*v,yy=y+Math.sin(a)*v*.72;j?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.closePath();ctx.fillStyle='rgba(20,12,11,.16)';ctx.fill()}
+ if(distressed){
+  // Irregular old plaster loss, exposed brown undercoat, scratches and damp streaks.
+  for(let k=0;k<22;k++){let x=rng()*size,y=rng()*size,r=15+rng()*70,aspect=.5+rng()*1.25;
+   for(let layer=0;layer<3;layer++){ctx.beginPath();for(let j=0;j<26;j++){let a=j*6.283/26,v=r*(1-layer*.12)*(.53+rng()*.47),xx=x+Math.cos(a)*v,yy=y+Math.sin(a)*v*aspect;j?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.closePath();ctx.fillStyle=['rgba(205,167,142,.15)','rgba(55,31,26,.42)','rgba(40,23,22,.20)'][layer];ctx.fill()}
+   for(let j=0;j<8;j++){ctx.fillStyle='rgba(65,32,28,.15)';ctx.fillRect(x+(rng()-.5)*r,y+rng()*r,1+rng()*4,rng()*r*1.1)}
+  }
+  ctx.strokeStyle='rgba(47,25,24,.25)';for(let j=0;j<23;j++){let x=rng()*size,y=rng()*size;ctx.beginPath();ctx.moveTo(x,y);for(let n=0;n<6;n++){x+=(rng()-.5)*22;y+=rng()*17;ctx.lineTo(x,y)}ctx.lineWidth=1+rng()*1.7;ctx.stroke()}
+ }
  const tx=new T.CanvasTexture(cn);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;tx.wrapS=tx.wrapT=T.RepeatWrapping;
  return matCache[key]=new T.MeshStandardMaterial({map:tx,bumpMap:tx,bumpScale:.014,roughness:.96,metalness:0});
 }
@@ -169,12 +179,48 @@ function roomPanels(p,i,wall,beam){
 function wallArt(p,txt,w,h,x,y,z,angle=0,opts={}){
  let g=group(p,x,y,z);g.rotation.z=angle;bevel(g,w+.075,h+.075,.065,.016,WOOD());let a=sign(g,txt,w,h,0,0,.042,{w:1024,h:512,size:116,crisp:true,...opts});a.name='DecorativeArtwork';return g
 }
+// Decorative bakery stock is independent of the interactive inventory.
+function bakeryPastry(p,x,y,z,type,seed){
+ let g=group(p,x,y,z),rng=srand(seed),crust=mat(0xc08a42,.91,0,'wood'),gold=mat(0xe4b46a,.87),toast=mat(0x87502b,.95),flour=mat(0xe8cda3,.96),jam=mat(0x7b3022,.67);
+ g.name='BakeryPastry';g.rotation.y=(rng()-.5)*.8;
+ if(type===0){ // Round glazed buns, seeds and a scored top.
+  ell(g,0,.065,0,.135,.077,.122,crust,12,8);ell(g,0,.101,0,.122,.066,.108,gold,12,8);
+  for(let k=0;k<7;k++){let a=rng()*6.28,r=.073*Math.sqrt(rng());let q=ell(g,r*Math.cos(a),.148+rng()*.004,r*Math.sin(a),.014,.004,.006,flour,6,4);q.rotation.y=a}
+ }else if(type===1){ // Oval pinched hand pies.
+  ell(g,0,.063,0,.18,.071,.104,crust,14,8);ell(g,0,.092,0,.164,.055,.092,gold,12,8);
+  for(let k=0;k<9;k++){let x=(k-4)*.035;ell(g,x,.125- Math.abs(x)*.12,.025*Math.sin(k*1.2),.027,.013,.022,toast,6,4)}
+ }else if(type===2){ // Layered crescent pastries.
+  for(let k=0;k<7;k++){let a=-1.03+k*.343,r=.107;let v=1-Math.abs(k-3)*.10;let q=ell(g,Math.sin(a)*r,.062,Math.cos(a)*r-.08,.063*v,.064*v,.074*v,k%2?gold:crust,10,7);q.rotation.y=a}
+ }else{ // Small jam tarts.
+  cyl(g,.117,.090,.065,crust,0,.034,0,0,0,0,12);cyl(g,.083,.086,.02,jam,0,.078,0,0,0,0,12);
+  for(let k=0;k<3;k++)box(g,.025,.014,.15,gold,(k-1)*.056,.095,0,0,.18,0);box(g,.16,.014,.022,gold,0,.106,0,0,.18,0)
+ }
+ return g
+}
 function buffetDecor(p){
- let sh=shelf(p,-2.78,-4.16);for(let j=0;j<2;j++)for(let k=0;k<2;k++)crate(sh,-.43+k*.83,.20+j*.75,0,.56,.27,.43);
- let photo=wallArt(sh,'141',.35,.44,-.45,2.00,.04,-.10,{w:512,h:640,size:125,bg:'#514034',fg:'#d4b895'});photo.rotation.x=-.14;
- let pet=makeProp('chipmunk');pet.scale.setScalar(1.5);pet.position.set(.35,1.74,.02);sh.add(pet);
+ let buffet=group(p,-2.62,0,-4.08);buffet.name='VityaBakeryBuffet';
+ let dark=mat(0x553624,.84,0,'wood'),trim=mat(0x956637,.85,0,'wood'),tray=mat(0x3c3028,.73,.28,'metal'),back=mat(0x413128,.95,0,'wood');
+ bevel(buffet,2.50,.96,.80,.045,dark,0,.49,0);bevel(buffet,2.64,.10,.91,.022,trim,0,1.00,0);
+ for(let x of [-.80,0,.80]){bevel(buffet,.74,.66,.05,.024,back,x,.48,.42);bevel(buffet,.58,.49,.032,.016,dark,x,.48,.45);box(buffet,.19,.035,.065,BRASS(),x,.68,.49)}
+ // Open, lit pastry case, two shelves with individual trays and baked goods.
+ box(buffet,2.42,1.53,.08,back,0,1.83,-.35);for(let x of [-1.22,1.22])box(buffet,.095,1.58,.79,trim,x,1.84,0);
+ for(let y of [1.12,1.73,2.35]){
+  bevel(buffet,2.45,.075,.80,.018,trim,0,y,0);
+  for(let side of [-1,1]){let t=group(buffet,side*.62,y+.052,.055);bevel(t,1.12,.027,.61,.009,tray);for(let x of [-.49,.49])box(t,.04,.05,.59,tray,x,.03,0);for(let z of [-.28,.28])box(t,1,.05,.035,tray,0,.03,z);
+   for(let n=0;n<6;n++)bakeryPastry(t,(n%3-1)*.32,.035,(Math.floor(n/3)-.5)*.235,(Math.round(y*3)+(side>0?1:0))%4,701+n+Math.round(y*9));}
+  box(buffet,2.19,.028,.05,glow(0xffcc88,.85),0,y+.031,.36);
+ }
+ bevel(buffet,2.62,.105,.85,.025,trim,0,2.71,0);
+ sign(buffet,'СВЕЖАЯ ВЫПЕЧКА',2.10,.28,0,2.91,.37,{bg:'#32241b',fg:'#e2bc84',size:64,w:1024,h:160,crisp:true});
+ for(let [x,label] of [[-.61,'БУЛОЧКИ'],[.61,'ПИРОЖКИ']])sign(buffet,label,.85,.11,x,1.69,.418,{bg:'#3d2c20',fg:'#e6c8a5',size:48,crisp:true});
+ // Side display with wicker bread baskets, paper bags, and the original mascot.
+ let side=group(p,-4.02,0,-.72);side.rotation.y=Math.PI/2;side.name='VityaBreadCounter';
+ bevel(side,1.83,.92,.57,.035,dark,0,.46,0);bevel(side,1.97,.085,.67,.023,trim,0,.96,0);
+ for(let x of [-.49,.49]){let basket=group(side,x,1.02,0),woven=mat(0x9b7041,.96,0,'wood');cyl(basket,.33,.23,.17,woven,0,.085,0,0,0,0,16);ring(basket,.315,.026,trim,0,.17,0,Math.PI/2);for(let k=0;k<6;k++)bakeryPastry(basket,Math.cos(k*1.05)*.19,.17,Math.sin(k*1.05)*.17,(k+x>2?1:2),921+k);}
+ wallArt(side,'БУФЕТ 141',1.64,.48,0,2.50,-.05,-.015,{bg:'#4a3022',fg:'#ebc58b',size:95,emit:.2});
+ let pet=makeProp('chipmunk');pet.scale.setScalar(1.05);pet.position.set(.9,2.77,-.03);buffet.add(pet);
  // Full-sized worn framed mirror, leaning against the left wall.
- let mirror=group(p,-3.93,0,-2.8);mirror.rotation.y=Math.PI/2-.36;mirror.rotation.x=.025;
+ let mirror=group(p,-3.93,0,-2.93);mirror.rotation.y=Math.PI/2-.36;mirror.rotation.x=.025;
  bevel(mirror,.95,2.43,.115,.045,WOOD(),0,1.25,0);
  bevel(mirror,.73,1.83,.038,.045,mat(0x564f49,.48,.48,'metal'),0,1.43,.075);
  bevel(mirror,.73,.23,.04,.027,mat(0x51392b,.9,.03,'wood'),0,.39,.082);
@@ -187,9 +233,9 @@ function rostikDecor(p){
  // This backdrop is built as a real separate living room, not a texture overlay.
  let g=group(p);g.name='RostikInterior';
  let sofa=group(g,-.63,0,-3.69);sofa.name='RostikSofa';
- let fabric=mat(0x51383a,.98,0,'wall'),seat=mat(0x80504e,.94,0,'wall'),seam=mat(0xa47770,.95);
+ let fabric=mat(0x3c302b,.98,0,'wall'),seat=mat(0x59403a,.94,0,'wall'),seam=mat(0x89695b,.95);
  bevel(sofa,5.08,.54,1.08,.10,fabric,0,.78,0);
- bevel(sofa,4.87,1.27,.36,.12,fabric,0,1.57,-.39);
+ bevel(sofa,4.87,1.27,.39,.12,fabric,0,1.57,-.39);
  for(let x of [-1.57,0,1.57]){bevel(sofa,1.5,.27,.87,.10,seat,x,1.10,.04);bevel(sofa,1.52,1.0,.37,.11,seat,x,1.72,-.27);box(sofa,1.37,.014,.026,seam,x,1.22,.47)}
  for(let x of [-2.4,2.4]){bevel(sofa,.42,.76,1.08,.095,fabric,x,1.15,.04);bevel(sofa,.39,.105,.95,.048,seat,x,1.52,.04)}
  for(let x of [-2.15,2.15])for(let z of [-.38,.33])box(sofa,.14,.24,.14,WOOD(),x,.39,z);
@@ -203,16 +249,16 @@ function rostikDecor(p){
   for(let yy of [-.28,.28])box(q,.54,.021,.015,cream,0,yy,.146);
   return q;
  }
- let a=cushion(-1.72,1.72,.24,-.14,red,'helin');a.name='RostikPortraitLeft';
- let b=cushion(-.90,1.74,.22,.11,cream,'narek');b.name='RostikPortraitRight';
- for(let x of [-1.65,-.87]){let q=bevel(sofa,.83,.26,.56,.11,cream,x,2.29,-.29);q.rotation.z=x< -1.5?-.08:.07}
+ let a=cushion(-1.72,1.66,.35,-.10,cream,'helin');a.name='RostikPortraitLeft';
+ let b=cushion(-.90,1.66,.34,.09,cream,'narek');b.name='RostikPortraitRight';
+ for(let x of [-1.65,-.76]){let q=group(sofa,x,2.31,-.27);q.rotation.z=x< -1.5?-.08:.07;ell(q,0,0,0,.48,.137,.29,cream,16,10);for(let t of [-1,1])ell(q,t*.37,-.014,0,.105,.064,.23,cream,10,6)}
  // Curled original fox-shaped plush on the right seat.
- let plush=group(sofa,2.01,1.62,.25);plush.name='RostikPlush';
+ let plush=group(sofa,2.01,1.47,.31);plush.name='RostikPlush';
  const fur=mat(0xb27b43,.91,0,'wall'),dark=mat(0x58402d,.95,0,'wall'),ivory=mat(0xd7b494,.95,0,'wall');
  ell(plush,-.13,.05,0,.37,.20,.25,fur,16,10);ell(plush,.22,.02,.08,.19,.16,.17,fur,12,8);ell(plush,.31,-.02,.16,.13,.087,.10,ivory,12,8);ell(plush,.39,.01,.222,.045,.032,.035,dark);
  for(let q of [-1,1]){let ear=ell(plush,.23+q*.10,.16,.025,.064,.11,.045,fur,8,6);ear.rotation.z=-q*.35;ell(plush,.28+q*.07,.05,.22,.029,.012,.014,dark,8,6)}
  for(let j=0;j<7;j++){let t=j/6;ell(plush,-.30+.48*t,.015,.22+.08*Math.sin(t*Math.PI),.105,.075,.096,j===6?ivory:fur,12,8)}
- let sh=shelf(g,-3.51,-2.16,true);sh.name='RostikBookshelf';sh.scale.set(1.13,1.25,1.1);let bookColors=[0x6a3833,0x92725a,0x42565b,0x30292b];
+ let sh=shelf(g,-3.51,-2.16,true);sh.name='RostikBookshelf';sh.scale.set(1.27,1.25,1.1);let bookColors=[0x6a3833,0x92725a,0x42565b,0x30292b];for(let x of [-.8,.8])box(sh,.075,2.8,.68,mat(0x573a30,.91,0,'wood'),x,1.4,0);box(sh,1.64,2.8,.055,mat(0x372b29,.95,0,'wood'),0,1.4,-.31);
  for(let j of [0,1,3])for(let k=0;k<6;k++){let x=-.61+k*.2,height=.26+(k%3)*.06;let y=.2+j*.76+height/2;box(sh,.15,height,.31,mat(bookColors[(j+k)%4],.94,0,'wall'),x,y,.06,0,0,(k===3?.12:0));for(let n of [-1,1])box(sh,.12,.018,.012,seam,x,y+n*height*.3,.222);}
  let bear=group(sh,-.37,1.74,.18),bearFur=mat(0x6f4840,.99,0,'wall'),snout=mat(0xc09b7e,.92);
  ell(bear,0,.20,0,.14,.20,.10,bearFur,10,7);ell(bear,0,.43,.01,.16,.14,.13,bearFur,12,8);
@@ -220,25 +266,79 @@ function rostikDecor(p){
  ell(bear,0,.39,.132,.068,.043,.027,snout,10,6);ell(bear,0,.405,.156,.024,.016,.012,BLACK(),8,6);
  let figurine=makeProp('doll');figurine.scale.setScalar(.85);figurine.position.set(.36,1.72,.15);sh.add(figurine);
  // Hand-drawn original graphic, deliberately distinct from the reference artwork.
- let poster=group(g,-2.37,3.02,-4.40);poster.name='RostikPoster';poster.rotation.z=-.12;
+ let poster=group(g,-2.37,3.02,-4.40);poster.name='RostikPoster';poster.rotation.z=.10;
  bevel(poster,1.83,1.16,.06,.021,mat(0x312526,.82,0,'wood'));
  let cn=document.createElement('canvas');cn.width=1024;cn.height=640;let c=cn.getContext('2d');
- c.fillStyle='#181216';c.fillRect(0,0,1024,640);c.strokeStyle='#b1776c';c.lineWidth=7;c.strokeRect(23,23,978,594);
+ c.fillStyle='#181216';c.fillRect(0,0,1024,640);
  c.strokeStyle='#d3a18a';c.lineWidth=17;c.lineJoin='round';c.beginPath();c.moveTo(379,230);c.lineTo(356,105);c.lineTo(445,166);c.lineTo(512,64);c.lineTo(580,166);c.lineTo(668,105);c.lineTo(645,230);c.closePath();c.stroke();
- c.fillStyle='#d7a499';c.font='bold 176px sans-serif';c.textAlign='center';c.fillText('ROSTIK',512,441,923);c.font='bold 44px monospace';c.fillText('ГАЗЯВА  •  02',512,535);
+ c.fillStyle='#d7a499';c.font='italic bold 188px sans-serif';c.textAlign='center';c.fillText('ROSTIK',512,471,923);let pr=srand(119);for(let n=0;n<220;n++){c.fillStyle='rgba(24,18,22,.21)';c.fillRect(pr()*1024,pr()*640,2+pr()*13,1+pr()*7)}
  let tex=new T.CanvasTexture(cn);tex.colorSpace=T.SRGBColorSpace;mesh(poster,new T.PlaneGeometry(1.77,1.10),new T.MeshBasicMaterial({map:tex,toneMapped:false}),0,0,.037);
- let artwork=wallArt(g,'NO SIGNAL',.82,.64,-.82,3.03,-4.40,.14,{bg:'#34272a',fg:'#ae8d8a',size:82});artwork.name='RostikPicture';
+ let artwork=group(g,-.72,3.04,-4.40);artwork.rotation.z=-.14;artwork.name='RostikPicture';
+ bevel(artwork,.91,.68,.075,.019,mat(0x8c6e57,.88,0,'wood'));
+ let img=portraitTextures.rostik??=new T.TextureLoader().load(ASSETS.rostik);img.colorSpace=T.SRGBColorSpace;
+ mesh(artwork,new T.PlaneGeometry(.79,.56),new T.MeshStandardMaterial({map:img,color:0x7d6a64,roughness:.8}),0,0,.046);
+ // Old black sunburst wall clock and a dim red strip beside the bookcase.
+ let clock=group(g,.56,3.38,-4.39);clock.name='RostikWallClock';let metal=mat(0x262021,.9,.2);
+ cyl(clock,.15,.15,.05,metal,0,0,0,Math.PI/2,0,0,20);
+ for(let n=0;n<12;n++){let a=n*Math.PI/6;link(clock,[Math.cos(a)*.12,Math.sin(a)*.12,.01],[Math.cos(a)*(.25+(n%2)*.08),Math.sin(a)*(.25+(n%2)*.08),.01],.008,.022,metal,6)}
+ for(let [a,len] of [[1.14,.095],[2.65,.066]])link(clock,[0,0,.04],[Math.cos(a)*len,Math.sin(a)*len,.04],.008,.009,BRASS(),6);
  // Right-hand window and heavy blackout curtains have real fabric folds and depth.
  let window=group(g,4.17,0,-2.98);window.rotation.y=-Math.PI/2;window.name='RostikCurtains';
  bevel(window,2.18,2.76,.10,.045,WOOD(),0,2.10,0);box(window,1.95,2.53,.025,glow(0x222836,.3),0,2.10,.062);
  for(let y of [1.50,2.70])box(window,2.0,.063,.055,WOOD(),0,y,.10);box(window,.055,2.53,.055,WOOD(),0,2.10,.10);
- let cloth=mat(0x32262d,.99,0,'wall');for(let side of [-1,1])for(let k=0;k<8;k++){let x=side*(.52+k*.10);bevel(window,.135,3.23,.10+(k%2)*.10,.036,cloth,x,1.90,.17)}
+ let cloth=mat(0x201c21,.99,0,'wall');for(let side of [-1,1])for(let k=0;k<8;k++){let x=side*(.52+k*.10);bevel(window,.135,3.23,.10+(k%2)*.10,.036,cloth,x,1.90,.17)}
  link(window,[-1.40,3.58,.15],[1.40,3.58,.15],.035,.035,METAL(),12);
- for(let x of [-2.4,2.4]){let l=new T.PointLight(0xff7770,6.8,5.5,1.6);l.position.set(x,2.42,-2.85);g.add(l)}
+ for(let x of [-2.4,2.4]){let l=new T.PointLight(0xe94b3b,7.8,5.5,1.6);l.position.set(x,2.42,-2.85);g.add(l)}
  // Batch each model on its own so named groups remain intact for visibility checks.
  for(let obj of [...sofa.children.filter(o=>o.isGroup),...sh.children.filter(o=>o.isGroup)])mergeGeometryUnder(obj,true);
  for(let obj of [sofa,sh,window])mergeGeometryUnder(obj,false);
  return g;
+}
+function arenaDecor(p){
+ const g=group(p);g.name='NarekArenaDecor';
+ const slate=mat(0x696171,.92,0,'wall'),stone=mat(0x85808c,.93,0,'wall'),blue=mat(0x263e72,.89,0,'wall'),red=mat(0x76343f,.89,0,'wall'),gold=mat(0xc39a4e,.55,.44),dark=mat(0x352c40,.92,0,'wood');
+ // Heraldic fabric pennants, crown motifs, mounted behind the miniature arena.
+ function banner(x,y,z,mt,side){
+  let b=group(g,x,y,z);b.name='ArenaBanner'+side;
+  link(b,[-.57,.54,0],[.57,.54,0],.035,.035,gold,10);
+  let shape=new T.Shape();shape.moveTo(-.45,.47);shape.lineTo(.45,.47);shape.lineTo(.45,-.58);shape.lineTo(0,-.84);shape.lineTo(-.45,-.58);shape.closePath();
+  mesh(b,new T.ExtrudeGeometry(shape,{depth:.045,bevelEnabled:false}),mt);
+  for(let x of [-.41,.41])box(b,.025,.99,.025,gold,x,-.03,.057);
+  sign(b,'♛',.59,.48,0,.03,.065,{bg:side==='Blue'?'#263e72':'#76343f',fg:'#daba71',border:side==='Blue'?'#263e72':'#76343f',size:210,w:384,h:384,crisp:true});
+ }
+ banner(-3.10,2.91,-4.40,blue,'Blue');banner(1.46,2.91,-4.40,red,'Red');
+ let shelf=group(g,-2.03,0,-4.02);shelf.name='ArenaMiniature';
+ bevel(shelf,3.20,.94,.87,.045,dark,0,.47,0);bevel(shelf,3.27,.09,.93,.025,WOOD(),0,.98,0);
+ let arena=group(shelf,0,1.04,0);bevel(arena,2.95,.075,.74,.022,slate);
+ box(arena,2.85,.024,.20,mat(0x355d7a,.55,.15),0,.052,0);
+ for(let x of [-.78,.78]){box(arena,.31,.06,.36,WOOD(),x,.09,0);for(let z of [-.18,.18])box(arena,.34,.07,.032,gold,x,.115,z)}
+ function tower(x,z,team,h){
+  let t=group(arena,x,.08,z);t.name='ArenaTower';let base=team?red:blue;t.rotation.y=.08;
+  bevel(t,.41,h,.40,.028,stone,0,h/2,0);
+  for(let y of [.11,.24,.37])if(y<h-.07)box(t,.42,.015,.42,slate,0,y,0);
+  bevel(t,.49,.14,.49,.02,base,0,h,0);
+  for(let xx of [-.18,.18])for(let zz of [-.18,.18])box(t,.12,.17,.12,stone,xx,h+.105,zz);
+  bevel(t,.12,.18,.025,.018,BLACK(),0,h*.6,.209);
+  link(t,[0,h+.1,0],[0,h+.35,0],.015,.014,gold,8);box(t,.18,.10,.022,base,.09,h+.29,.01);
+ }
+ for(let side of [-1,1]){tower(side*1.14,-.27,side===1,.55);tower(side*.47,-.25,side===1,.34)}
+ // Loot chest with gold hardware and purple glass elixir on top of rear cabinet.
+ let chest=group(g,.75,1.02,-4.16);chest.name='ArenaChest';
+ bevel(chest,.79,.43,.53,.06,dark,0,.24,0);bevel(chest,.81,.19,.56,.07,blue,0,.49,0);
+ for(let x of [-.27,.27]){box(chest,.065,.51,.047,gold,x,.30,.29);box(chest,.065,.055,.49,gold,x,.59,0)}
+ bevel(chest,.18,.16,.055,.018,gold,0,.34,.303);box(chest,.035,.055,.02,BLACK(),0,.34,.339);
+ cabinet(g,1.12,-4.08,1.62);
+ for(let n=0;n<3;n++){let q=group(g,1.30+n*.19,1.05,-3.95);q.name='ArenaElixir'+n;ell(q,0,.15,0,.10,.14,.09,mat(0xaf6ed0,.43,.13),12,8);cyl(q,.04,.057,.12,mat(0x815b99,.36,.3),0,.285,0);cyl(q,.052,.052,.04,gold,0,.36,0);ell(q,-.031,.20,.075,.018,.048,.01,glow(0xedbcff,.4),8,5)}
+ // Side-wall original collectible cards and a ranking medal display.
+ let board=group(g,-4.25,2.13,-1.72);board.rotation.y=Math.PI/2;board.name='ArenaCardCollection';
+ bevel(board,1.86,1.49,.095,.03,dark);sign(board,'КОЛОДА',1.45,.22,0,.56,.065,{bg:'#302639',fg:'#ddc28f',size:72,crisp:true});
+ const symbols=['♜','⚔','♛','◆','✦','♞'];
+ for(let n=0;n<6;n++){let x=(n%3-1)*.53,y=.11-Math.floor(n/3)*.60,card=group(board,x,y,.08);bevel(card,.43,.51,.037,.014,gold);sign(card,symbols[n],.37,.43,0,0,.029,{bg:n%2?'#663743':'#294571',fg:'#e7d29d',size:152,w:256,h:320,crisp:true});}
+ let trophy=group(g,-3.36,.98,-3.10);trophy.name='ArenaTrophy';
+ bevel(trophy,.44,.085,.38,.017,dark,0,.05,0);cyl(trophy,.095,.16,.06,gold,0,.12,0);cyl(trophy,.045,.045,.19,gold,0,.24,0);cyl(trophy,.19,.075,.24,gold,0,.43,0);ring(trophy,.18,.020,gold,0,.56,0,Math.PI/2);
+ for(let x of [-1,1])ring(trophy,.11,.025,gold,x*.18,.45,0,0,0,0,16);
+ let podium=group(g,-3.36,0,-3.10);bevel(podium,.55,.94,.54,.035,dark,0,.49,0);sign(podium,'I',.28,.26,0,.56,.29,{fg:'#e2bd76',size:100,crisp:true});
+ return g
 }
 function buildRoom(i,enemyIndex=i){leylaPet=null;clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);let d=ROOMDATA[i];scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
  let wall=roomWallMaterial(d.wall,i===1),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
@@ -268,9 +368,9 @@ function buildRoom(i,enemyIndex=i){leylaPet=null;clearBossReaction();for(let g o
  fixture(room,-4.06,3.28,-4.43,d.light);fixture(room,4.06,3.28,-4.43,d.light);
  cable(room,[[-4.3,3.96,-4.45],[-2.8,4.06,-4.4],[-1.3,4.08,-4.43],[.8,4.08,-4.45],[3.1,4.06,-4.42]],0x231e1f,.03);
  if(i===2){let cab=cabinet(room,0,-4.1,3.3);screenProp(room,-.6,1.48,-4.12,.98,.67,'ПОСТ 139');pc(room,.78,1.04,-4.08,0x63dc55);let s=shelf(room,-3.08,-4.15);for(let a=0;a<3;a++)crate(s,-.5+a*.48,.94,0,.36,.28,.39);for(let xx of [-1.46,1.5]){box(room,.18,.35,.17,glow(0x71ed5b,1.2),xx,1.32,-3.92);let l=new T.PointLight(0x66ee58,2.6,3);l.position.set(xx,1.48,-3.8);room.add(l)}}
- else if(i===3){cabinet(room,0,-4.1,3.0);for(let a=0;a<6;a++){let x=-3.9+(a%2)*.47,y=1.72+Math.floor(a/2)*.49;let panel=cyl(room,.28,.28,.055,glow(0x8959e9,1.7),x,y,-4.5,Math.PI/2,0,Math.PI/6,6);panel.rotation.z=Math.PI/6;}screenProp(room,.52,1.46,-4.13,.77,.53,'АРЕНА');let trophy=makeProp('king');trophy.scale.setScalar(1.4);trophy.position.set(-1.05,1.06,-4.0);room.add(trophy)}
+ else if(i===3){/* custom scene after common batching */}
  else if(i===1){/* Scene attached after common room batching. */}
- else if(i===0){buffetDecor(room)}
+ else if(i===0){/* custom scene after common batching */}
  else{let s=shelf(room,-2.9,-4.18);for(let j=0;j<3;j++)crate(s,-.35+j*.38,1.72,0,.32,.29,.43);cabinet(room,0,-4.1,2.6);screenProp(room,.1,1.46,-4.1,.92,.65,'141');let bag=makeProp('bag');bag.position.set(-.8,1.08,-3.95);room.add(bag);sign(room,'ВЫХОД ЗАПЕРТ',1.25,.25,3.03,2.89,-4.48,{fg:'#f35e45',emit:.65,size:40})}
  // rails, vent and floor grime
  box(room,.94,.46,.075,BLACK(),-2.8,.46,-4.52);for(let j=0;j<7;j++)box(room,.83,.023,.04,RUST(),-2.8,.28+j*.06,-4.46);
@@ -283,7 +383,7 @@ function buildRoom(i,enemyIndex=i){leylaPet=null;clearBossReaction();for(let g o
   let lamp=group(room,sx*4.22,3.28,3.55);lamp.rotation.y=-sx*Math.PI/2;fixture(lamp,0,0,0,d.light);
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
- makeTable(room,d.accent,i);roomLights(d);mergeGeometryUnder(room,true);if(i===1)rostikDecor(room);room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
+ makeTable(room,d.accent,i);roomLights(d);mergeGeometryUnder(room,true);if(i===1)rostikDecor(room);if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
  monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
@@ -1762,7 +1862,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.17</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.18</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
 function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));if($('online-btn'))$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 

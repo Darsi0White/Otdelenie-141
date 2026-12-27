@@ -73,31 +73,53 @@ export function phoneCallText(side,result){
   ? 'Патрон номер '+pos+'. '+(v===1?'Боевой.':'Холостой.')
   : 'Не удалось получить ответ.';
 }
-// Dynamic spoken lines use the device's Russian text-to-speech voice.
-// Captions are always available, including devices without speech synthesis.
-export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=>{},makeUtterance=text=>new SpeechSynthesisUtterance(text)){
- let active=null,volume=1,timer=null,speaking=false;
+// A recorded original fictional caller. Only a strictly validated caption maps to a clip.
+export function phoneClip(text){
+ const m=/^Патрон номер ([1-8])\. (Боевой|Холостой)\.$/.exec(text);
+ if(m)return 'phone-'+m[1]+'-'+(m[2]==='Боевой'?1:0)+'.mp3';
+ if(text==='Связь установлена. Ответ получен.')return 'phone-remote.mp3';
+ if(text==='Не удалось получить ответ.')return 'phone-unavailable.mp3';
+ return null;
+}
+export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=>{},makeUtterance=text=>new SpeechSynthesisUtterance(text),makeAudio=typeof globalThis.Audio==='function'?url=>new Audio(url):null){
+ let active=null,volume=1,timer=null,speaking=false,serial=0;
+ const clips=new Map();
  function setSpeaking(v){if(speaking!==v){speaking=v;onSpeaking(v)}}
  function reset(){
-  if(timer!==null){clearTimeout(timer);timer=null}
+  ++serial;if(timer!==null){clearTimeout(timer);timer=null}
   const prev=active;active=null;
-  if(prev)try{api.cancel()}catch{}
+  if(prev)try{if(prev.audio){prev.audio.pause();prev.audio.currentTime=0}else api?.cancel()}catch{}
   setSpeaking(false);
  }
+ function systemSpeak(text){
+  if(!api||!text||volume===0)return false;
+  try{
+   const u=makeUtterance(text),voices=api.getVoices?.()||[];
+   const russian=voices.filter(v=>/^ru(?:[-_]|$)/i.test(v.lang));
+   const voice=russian.find(v=>v.localService)||russian[0];
+   if(voices.length&&!voice)return false;
+   if(voice)u.voice=voice;u.lang='ru-RU';u.rate=1.04;u.pitch=.33;u.volume=volume;
+   const a=active={u};const finish=()=>{if(active===a)reset()};
+   u.onstart=()=>{if(active===a)setSpeaking(true)};u.onend=finish;u.onerror=finish;
+   timer=setTimeout(finish,3500);api.speak(u);return true;
+  }catch{reset();return false}
+ }
+ if(makeAudio){
+  const files=['phone-remote.mp3','phone-unavailable.mp3'];
+  for(let n=1;n<=8;n++)for(const type of [0,1])files.push('phone-'+n+'-'+type+'.mp3');
+  for(const file of files)try{const a=makeAudio('./assets/'+file+'?v=7.4.18');a.preload='auto';clips.set(file,a)}catch{}
+ }
  return {
-  setVolume(v){volume=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;if(volume===0)reset()},
+  setVolume(v){volume=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;if(active?.audio)active.audio.volume=volume;if(volume===0)reset()},
   play(text){
-   reset();if(!api||!text||volume===0)return false;
-   try{
-    const u=makeUtterance(text),voices=api.getVoices?.()||[];
-    const russian=voices.filter(v=>/^ru(?:[-_]|$)/i.test(v.lang));
-    const voice=russian.find(v=>v.localService)||russian[0];
-    if(voices.length&&!voice)return false;
-    if(voice)u.voice=voice;u.lang='ru-RU';u.rate=1.13;u.pitch=.83;u.volume=volume;
-    active=u;const finish=()=>{if(active===u)reset()};
-    u.onstart=()=>{if(active===u)setSpeaking(true)};u.onend=finish;u.onerror=finish;
-    timer=setTimeout(finish,3750);api.speak(u);return true;
-   }catch{reset();return false}
+   reset();const file=phoneClip(text);if(!file||volume===0)return false;
+   const audio=clips.get(file);if(!audio)return systemSpeak(text);
+   const started=Date.now(),a=active={audio},token=serial;
+   function finish(){if(active===a&&serial===token)reset()}
+   function failed(){if(active!==a||serial!==token)return;reset();if(Date.now()-started<350)systemSpeak(text)}
+   audio.onended=finish;audio.onerror=failed;
+   setSpeaking(true);timer=setTimeout(finish,3590);
+   try{audio.currentTime=0;audio.volume=volume;const promise=audio.play();if(promise)promise.catch(failed);return true}catch{failed();return !!active}
   },
   reset
  };
