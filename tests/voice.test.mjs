@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue,rostikVoiceCue,ROSTIK_PHONE_INTRO_MS} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue,rostikVoiceCue,ROSTIK_PHONE_INTRO_MS,glebVoiceCue} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,17);
+assert.equal(clips.length,25);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -154,3 +154,33 @@ assert(recorded.play(hint,true));const stale=intro.onended;recorded.reset();stal
 assert(ROSTIK_PHONE_INTRO_MS>=3031);
 assert.match(code,/phoneSpeaker\.play\(phoneCallText\(side,r\),!!phoneIntroOffset\(side\)\)/);
 console.log('PASS: seven Rostik cues, actual damage, outcome priority, sequential phone greeting and private response, continuous ducking, cancellation.');
+
+// Gleb: two independently eligible beer variants, character ownership, actual applause.
+const gb={stage:4},localGb={stage:2,online:true,localChar:4};
+assert.equal(glebVoiceCue(gb,'entry'),'gleb-entry');
+assert.equal(glebVoiceCue(localGb,'entry'),null);
+for(const [state,side] of [[gb,'e'],[localGb,'p']]){
+ for(const item of ['candy','med']){
+  assert.equal(glebVoiceCue(state,'item',side,item),'gleb-'+item);
+  assert.equal(characterVoiceCue(state,'item',side,item),'gleb-'+item);
+  assert.equal(glebVoiceCue(state,'item',side==='e'?'p':'e',item),null);
+ }
+ let counts={'gleb-beer-compote':0,'gleb-beer-pour':0};
+ for(let i=0;i<1000;i++)counts[characterVoiceCue(state,'item',side,'beer',null,()=>(i+.5)/1000)]++;
+ assert.deepEqual(counts,{'gleb-beer-compote':500,'gleb-beer-pour':500});
+ assert.equal(glebVoiceCue(state,'item',side==='e'?'p':'e','beer'),null);
+ assert.equal(glebVoiceCue({...state,winner:side},'outcome'),'gleb-win');
+ assert.equal(glebVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome'),'gleb-loss');
+}
+assert.equal(characterVoiceCue({stage:4,online:true,localChar:0,winner:'p'},'outcome'),'gleb-loss');
+assert.equal(characterVoiceCue({stage:4,online:true,localChar:4,winner:'e'},'outcome'),'gleb-win');
+assert.equal(characterVoiceCue({stage:0,online:true,localChar:4,winner:'e'},'outcome'),'win');
+const gHit={actor:'e',target:'p',v:1,loss:1};
+assert.equal(glebVoiceCue(gb,'emotion','e',null,gHit),'gleb-emotion');
+for(const r of [{...gHit,v:0,loss:0},{...gHit,loss:0},{...gHit,target:'e'},{...gHit,actor:'p'},{...gHit,winner:'e'}])assert.equal(glebVoiceCue(gb,'emotion','e',null,r),null);
+assert.equal(glebVoiceCue(gb,'damage','e',null,gHit),null);
+assert.equal(glebVoiceCue({stage:3},'emotion','e',null,gHit),null);
+player.reset();player.setVolume(.5);assert(player.play('gleb-emotion'));assert(player.play('gleb-loss'));assert(!player.play('gleb-win'));assert(!player.play('gleb-med'));player.reset();
+assert.match(code,/if\(ms>0\)playCharacterVoice\('emotion','e',null,r\)/);
+assert.match(code,/if\(ms\)\{playCharacterVoice\('emotion','e',null,r\);await wait/);
+console.log('PASS: eight Gleb recordings; 50/50 beer phrases; correct entry, heal, applause, outcomes, online actors and terminal priority.');

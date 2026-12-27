@@ -5,7 +5,10 @@ const FILES=Object.freeze({
  'alfredo-entry':'alfredo-entry.mp3','alfredo-leyla':'alfredo-leyla.mp3','alfredo-slots':'alfredo-slots.mp3',
  'alfredo-loss':'alfredo-loss.mp3','alfredo-win':'alfredo-win.mp3','alfredo-damage':'alfredo-damage.mp3',
  'rostik-cookie':'rostik-cookie.mp3','rostik-hookah':'rostik-hookah.mp3','rostik-doll':'rostik-doll.mp3',
- 'rostik-damage':'rostik-damage.mp3','rostik-loss':'rostik-loss.mp3','rostik-win':'rostik-win.mp3'
+ 'rostik-damage':'rostik-damage.mp3','rostik-loss':'rostik-loss.mp3','rostik-win':'rostik-win.mp3',
+ 'gleb-candy':'gleb-candy.mp3','gleb-beer-compote':'gleb-beer-compote.mp3','gleb-beer-pour':'gleb-beer-pour.mp3',
+ 'gleb-win':'gleb-win.mp3','gleb-med':'gleb-med.mp3','gleb-loss':'gleb-loss.mp3',
+ 'gleb-entry':'gleb-entry.mp3','gleb-emotion':'gleb-emotion.mp3'
 });
 
 export function vityaVoiceCue(state,event,side,id){
@@ -51,10 +54,29 @@ export function rostikVoiceCue(state,event,side,id,result){
  }
  return null;
 }
-export function characterVoiceCue(state,event,side,id,result){
+// Gleb uses one randomly selected beer recording per confirmed item use.
+// The applause cue is triggered by the actual opponent reaction animation.
+export function glebVoiceCue(state,event,side,id,result,rng=Math.random){
+ if(!state)return null;
+ const opponent=state.stage===4,local=!!state.online&&state.localChar===4;
+ if(event==='entry')return opponent?'gleb-entry':null;
+ const actorIsGleb=(side==='e'&&opponent)||(side==='p'&&local);
+ if(event==='item'&&actorIsGleb){
+  if(id==='beer')return rng()<.5?'gleb-beer-compote':'gleb-beer-pour';
+  if(id==='candy'||id==='med')return 'gleb-'+id;
+ }
+ if(event==='emotion')return opponent&&side==='e'&&result?.actor==='e'&&result.target==='p'&&result.v===1&&result.loss>0&&!result.winner?'gleb-emotion':null;
+ if(event==='outcome'&&['p','e'].includes(state.winner)){
+  if(opponent)return state.winner==='e'?'gleb-win':'gleb-loss';
+  if(local)return state.winner==='p'?'gleb-win':'gleb-loss';
+ }
+ return null;
+}
+export function characterVoiceCue(state,event,side,id,result,rng=Math.random){
  if(event==='outcome'&&state?.stage===1)return rostikVoiceCue(state,event,side,id,result);
  if(event==='outcome'&&state?.stage===2)return alfredoVoiceCue(state,event,side,id,result);
- return vityaVoiceCue(state,event,side,id,result)||alfredoVoiceCue(state,event,side,id,result)||rostikVoiceCue(state,event,side,id,result);
+ if(event==='outcome'&&state?.stage===4)return glebVoiceCue(state,event,side,id,result,rng);
+ return vityaVoiceCue(state,event,side,id,result)||alfredoVoiceCue(state,event,side,id,result)||rostikVoiceCue(state,event,side,id,result)||glebVoiceCue(state,event,side,id,result,rng);
 }
 
 // Keep speech much clearer than the soundtrack without changing the saved volume.
@@ -74,7 +96,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.2');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.3');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
@@ -90,7 +112,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
   play(key){
    const a=Object.hasOwn(clips,key)?clips[key]:null;
    if(!a||terminalPlayed)return false;
-   if(['win','loss','alfredo-win','alfredo-loss','rostik-win','rostik-loss'].includes(key))terminalPlayed=true;
+   if(['win','loss','alfredo-win','alfredo-loss','rostik-win','rostik-loss','gleb-win','gleb-loss'].includes(key))terminalPlayed=true;
    halt(volume===0);
    if(volume===0)return false;
    active=a;const attempt=serial;
@@ -150,7 +172,7 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
  if(makeAudio){
   const files=['phone-remote.mp3','phone-unavailable.mp3','rostik-phone.mp3'];
   for(let n=1;n<=8;n++)for(const type of [0,1])files.push('phone-'+n+'-'+type+'.mp3');
-  for(const file of files)try{const a=makeAudio('./assets/'+file+(file==='rostik-phone.mp3'?'?v=7.5.2':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
+  for(const file of files)try{const a=makeAudio('./assets/'+file+(file==='rostik-phone.mp3'?'?v=7.5.3':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
  }
  function playAnswer(text,file){
    const audio=clips.get(file);

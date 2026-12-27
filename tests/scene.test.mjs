@@ -89,6 +89,11 @@ for(let stage=0;stage<5;stage++){
  }
  if(stage===4){s.actor.e.shield=1;s.actor.e.armorId='helmet';updateEquipment(s);scene.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(equipped.helmet);assert(bb.getSize(new T.Vector3()).x>.68&&bb.getSize(new T.Vector3()).x<.95,'wearable helmet size');assert(equipped.helmet.parent===headPivot,'helmet on head');s.actor.e.shield=0;updateEquipment(s);assert(!equipped.helmet,'helmet removed');
  let r={actor:'p',target:'e',v:1,power:2,loss:2};assert(!beginBossReaction(4,r,100),'player damage must not trigger RPG');
+ const clapDuration=beginBossReaction(4,{actor:'e',target:'p',v:1,loss:1},100);
+ assert(clapDuration>=2250&&bossReaction?.stage===4,'Gleb applause lasts through recording');
+ for(const dt of [0,300,800,1250,1800,2250]){tickBossReaction(100+dt);ensureHandClearance();finite(leftArm.a);finite(rightArm.a);}
+ tickBossReaction(100+clapDuration+1);assert(!bossReaction,'Gleb applause returns to idle');
+
  for(let live of [0,1]){prepareEnemyShot('p',true);let aim=enemyAim;let initialY=opponent.position.y;for(let dt of [0,350,650,1080]){tickEnemyAim(aim.start+dt);finite(aim.launcher);finite(leftArm.a);finite(rightArm.a)}assert(aim.launcher.visible&&!weapon.visible&&opponent.position.y>initialY+.3,'stand and draw launcher');animateShot('e','p',live,true);let a=shotAnim;assert(a.rocket===!!live&&!!a.flash===!!live,'RPG explosion only on live');assert(live||a.smoke.length===0,'blank must not explode');updateShotFx(a.start+951);assert(!enemyAim&&!aim.launcher.parent&&weapon.visible,'launcher cleanup');}
  }
  const playerSeat=playerChair;assert(playerSeat.parent===room,'stationary player chair');
