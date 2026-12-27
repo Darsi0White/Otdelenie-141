@@ -57,7 +57,10 @@ assert.match(code,/objectFx\('e',r\);playVitya\('item','e',r.id\)/);
 assert.match(code,/s=ev.state;playVitya\('item',side,r.id\)/);
 assert.match(code,/function finish\(\).*playVitya\('outcome'\)/);
 assert.match(code,/if\(r.winner\)\{playVitya\('outcome'\)/);
-assert.match(code,/leaveOnline\(true\);opponentFallen=won/);
+// Result screen keeps the session alive for rematch and preserves the outcome voice.
+const resultBlock=code.slice(code.indexOf('function onlineResult(ctx)'),code.indexOf('function showOnlineWaiting'));
+assert.match(resultBlock,/opponentFallen=won;playerFallen=!won/);
+assert(!/leaveOnline\(true\)|clearOnlineSession\(\)|voices\.reset\(\)/.test(resultBlock));
 assert.match(code,/const voices=createVoicePlayer\(undefined,speaking=>\{.*musicDucked=characterSpeaking\|\|phoneSpeaking;applyMusicLevel\(\)\}/);
 assert.match(code,/musicGain.gain.value=musicLevel\(\)/);
 assert.match(code,/musicFallback.volume=musicLevel\(\)/);

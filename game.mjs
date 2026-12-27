@@ -1865,8 +1865,8 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.19</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
-function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.5.0</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 
 function settingsPage(back='play'){if(online?.matched){log('Настройки доступны после онлайн-дуэли.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}returnPage=back;let sliders=[['master','Общая громкость','Все звуки'],['music','Музыка','Фоновый трек'],['effects','Эффекты','Выстрелы и предметы'],['voices','Реплики','Голос персонажей'],['brightness','Яркость','Экспозиция сцены']];setModal('<div class="eyebrow">ПАРАМЕТРЫ</div><h2>Настройки</h2><div class="section">ЗВУК И ИЗОБРАЖЕНИЕ</div>'+sliders.map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><div><input id="cfg-'+key+'" type="range" min="'+(key==='brightness'?.65:0)+'" max="'+(key==='brightness'?1.65:1)+'" step=".01" value="'+settings[key]+'"><div class="val" id="val-'+key+'">'+Math.round(settings[key]*100)+'%</div></div></div>').join('')+'<div class="field"><label for="cfg-quality">Качество 3D<small>Тени и разрешение рендера</small></label><select id="cfg-quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select></div>'+[['motion','Движение камеры','Тряска и вспышки'],['grain','Зерно','Ретро-эффект'],['tooltip','Подсказки','Название при наведении'],['shortcuts','Панель быстрого доступа','Дополнительные кнопки предметов']].map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><input id="cfg-'+key+'" type="checkbox" '+(settings[key]?'checked':'')+'></div>').join('')+'<div class="row"><button id="cfg-full" class="btn">ПОЛНЫЙ ЭКРАН</button><button id="cfg-reset" class="btn">СБРОСИТЬ</button><button id="back" class="btn primary">НАЗАД</button></div><div class="small">Настройки автоматически сохраняются в браузере.</div>','settings');
@@ -1948,7 +1948,7 @@ async function net(path,ctx,body){
  finally{clearTimeout(timer)}
 }
 const sessionKey='141-online-session';
-let onlinePresenceId=null,lobbyPresenceEpoch=0;
+let onlinePresenceId=null,lobbyPresenceEpoch=0,onlineLeavePending=null;
 function presenceId(){
  if(onlinePresenceId)return onlinePresenceId;
  try{onlinePresenceId=sessionStorage.getItem('141-online-presence')}catch{}
@@ -1968,9 +1968,9 @@ async function trackLobbyPresence(){
  }
 }
 function stopLobbyPresence(){++lobbyPresenceEpoch;if(onlinePresenceId)net('/api/presence',null,{id:onlinePresenceId,leave:true}).catch(()=>{})}
-function storeOnline(ctx){if(!ctx.token)return;try{sessionStorage.setItem(sessionKey,JSON.stringify({token:ctx.token,char:ctx.char,chatSeq:ctx.chatSeq||0,chatUnread:ctx.chatUnread||0}))}catch{}}
+function storeOnline(ctx){if(!ctx.token)return;try{sessionStorage.setItem(sessionKey,JSON.stringify({token:ctx.token,char:ctx.char,chatSeq:ctx.chatSeq||0,chatUnread:ctx.chatUnread||0,round:ctx.round||0,kind:ctx.kind||'public',code:ctx.code||null}))}catch{}}
 function clearOnlineSession(){try{sessionStorage.removeItem(sessionKey)}catch{}}
-function newOnlineContext(char,token=null){return {char,token,matched:false,received:0,applied:0,events:[],pending:false,processing:false,failures:0,chat:[],chatSeq:0,chatUnread:0}}
+function newOnlineContext(char,token=null){return {char,token,round:0,kind:'public',matched:false,received:0,applied:0,events:[],pending:false,processing:false,failures:0,chat:[],chatSeq:0,chatUnread:0}}
 function countUnreadChat(chat,after,open){return open?0:chat.filter(m=>m.id>after&&m.side==='e').length}
 function paintChatUnread(){
  const count=online?.chatUnread||0,btn=$('chat-toggle');btn.classList.toggle('chat-unread',count>0);btn.textContent=count?'Чат ('+count+')':'Чат';btn.setAttribute('aria-label',count?'Чат: '+count+' непрочитанных':'Чат');
@@ -1984,47 +1984,103 @@ function renderChat(ctx,chat){
 }
 function toggleChat(open){$('online-chat').hidden=!open;$('chat-toggle').setAttribute('aria-expanded',String(open));if(open){if(online){online.chatUnread=0;storeOnline(online)}$('chat-input').focus()}paintChatUnread()}
 async function sendChat(event){event.preventDefault();let ctx=online,input=$('chat-input'),text=input.value.trim();if(!ctx?.matched||!text||ctx.chatPending)return;ctx.chatPending=true;
- try{const res=await net('/api/chat',ctx,{text,after:ctx.received});if(online!==ctx)return;if(res.http===200){input.value='';receiveOnline(ctx,res);$('chat-note').textContent=''}else $('chat-note').textContent=res.http===429?'Подождите секунду.':'Сообщение не отправлено.'}catch{$('chat-note').textContent='Нет связи. Повторите отправку.'}finally{ctx.chatPending=false}}
+ try{const res=await net('/api/chat',ctx,{text,after:ctx.received,round:ctx.round});if(online!==ctx)return;if(res.http===200){input.value='';receiveOnline(ctx,res);$('chat-note').textContent=''}else $('chat-note').textContent=res.http===429?'Подождите секунду.':'Сообщение не отправлено.'}catch{$('chat-note').textContent='Нет связи. Повторите отправку.'}finally{ctx.chatPending=false}}
+function paintRematch(ctx){
+ const b=$('rematch'),note=$('rematch-note');if(!b||!note)return;
+ const r=ctx.rematch;
+ b.disabled=ctx.rematchPending||!r?.available||r.me==='offer'||r.me==='decline'||r.peer==='decline';
+ b.textContent=r?.me==='offer'?'РЕВАНШ ПРЕДЛОЖЕН':r?.peer==='offer'?'ПРИНЯТЬ РЕВАНШ':'ПРЕДЛОЖИТЬ РЕВАНШ';
+ note.textContent=!r?.available?'Соперник вышел или сессия завершена.':r.peer==='decline'?'Соперник отказался от реванша.':r.me==='decline'?'Вы отказались от реванша.':r.me==='offer'?'Ждём согласия соперника…':r.peer==='offer'?'Соперник предлагает реванш!':'Реванш — с теми же персонажами. В публичный рейтинг не входит.';
+ if($('decline-rematch'))$('decline-rematch').disabled=ctx.rematchPending||!r?.available||!!r.me||r.peer==='decline';
+}
+async function requestRematch(ctx,choice){
+ if(online!==ctx||!ctx.finished||ctx.rematchPending)return;
+ ctx.rematchPending=true;paintRematch(ctx);
+ try{const res=await net('/api/rematch',ctx,{round:ctx.round,choice});if(online===ctx)receiveOnline(ctx,res)}
+ catch{if($('rematch-note'))$('rematch-note').textContent='Нет связи. Попробуйте ещё раз.'}
+ finally{ctx.rematchPending=false;if(online===ctx)paintRematch(ctx)}
+}
 function onlineResult(ctx){
  if(online!==ctx)return;
- const won=s.winner==='p';ctx.processing=false;ctx.finished=true;ctx.matched=false;clearOnlineSession();
- leaveOnline(true);opponentFallen=won;playerFallen=!won;setModal('<div class="eyebrow">ОНЛАЙН · ДУЭЛЬ ЗАКОНЧЕНА</div><h2>'+(won?'Вы победили':'Вы проиграли')+'</h2><div class="row"><button id="back" class="btn primary">В МЕНЮ</button><button id="again" class="btn">НОВАЯ ДУЭЛЬ</button></div>','online-end');$('back').onclick=()=>showMenu(false);$('again').onclick=onlineMenu;
+ const won=s.winner==='p';ctx.processing=false;ctx.finished=true;ctx.matched=true;busy=true;storeOnline(ctx);
+ opponentFallen=won;playerFallen=!won;setModal('<div class="eyebrow">ОНЛАЙН · ДУЭЛЬ ЗАКОНЧЕНА</div><h2>'+(won?'Вы победили':'Вы проиграли')+'</h2><p id="rematch-note" aria-live="polite"></p><div class="row"><button id="rematch" class="btn primary">ПРЕДЛОЖИТЬ РЕВАНШ</button><button id="decline-rematch" class="btn">ОТКАЗАТЬСЯ</button></div><div class="row"><button id="back" class="btn">В МЕНЮ</button><button id="again" class="btn">НОВАЯ ДУЭЛЬ</button></div>','online-end');$('back').onclick=()=>{leaveOnline();showMenu(false)};$('again').onclick=onlineMenu;$('rematch').onclick=()=>requestRematch(ctx,'offer');$('decline-rematch').onclick=()=>requestRematch(ctx,'decline');paintRematch(ctx);
 }
 function showOnlineWaiting(ctx,reconnect=false){
- setModal('<div class="eyebrow">ОНЛАЙН • '+CHAR[ctx.char].name+'</div><h2>'+(reconnect?'Восстановление дуэли':'Поиск соперника')+'</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><p id="online-status">Подключение к серверу…</p><div class="row"><button id="cancel-online" class="btn">ОТМЕНИТЬ</button></div>','online-wait');
+ const priv=ctx.kind==='create'||ctx.kind==='invite';
+ setModal('<div class="eyebrow">ОНЛАЙН • '+CHAR[ctx.char].name+'</div><h2>'+(reconnect?'Восстановление дуэли':priv?'Закрытая комната':'Поиск соперника')+'</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><div id="invite-box" class="invite-box" hidden><span>КОД ПРИГЛАШЕНИЯ</span><strong id="invite-display"></strong><button id="copy-invite" class="btn">КОПИРОВАТЬ</button></div><p id="online-status">Подключение к серверу…</p><div class="row"><button id="cancel-online" class="btn">ОТМЕНИТЬ</button></div>','online-wait');
  $('cancel-online').onclick=()=>{leaveOnline();onlineMenu()};
+ $('copy-invite').onclick=async()=>{if(!ctx.code)return;try{await navigator.clipboard.writeText(ctx.code);$('copy-invite').textContent='СКОПИРОВАНО'}catch{$('online-status').textContent='Передайте код '+ctx.code+' другу.'}};
 }
 function resumeOnline(){
  let saved;try{saved=JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{}
  if(!saved||!CHAR[saved.char]||typeof saved.token!=='string')return false;
- let ctx=online=newOnlineContext(saved.char,saved.token);ctx.chatSeq=Number.isSafeInteger(saved.chatSeq)?saved.chatSeq:0;ctx.chatUnread=Number.isSafeInteger(saved.chatUnread)?saved.chatUnread:0;ctx.restoring=true;showOnlineWaiting(ctx,true);pollOnline(ctx);return true;
+ let ctx=online=newOnlineContext(saved.char,saved.token);ctx.round=Number.isSafeInteger(saved.round)?saved.round:0;ctx.kind=saved.kind||'public';ctx.code=saved.code||null;ctx.chatSeq=Number.isSafeInteger(saved.chatSeq)?saved.chatSeq:0;ctx.chatUnread=Number.isSafeInteger(saved.chatUnread)?saved.chatUnread:0;ctx.restoring=true;showOnlineWaiting(ctx,true);pollOnline(ctx);return true;
 }
 function leaveOnline(keepVoice=false){
  let ctx=online;clearOnlineSession();if(!ctx)return;online=null;toggleChat(false);$('chat-log').replaceChildren();$('chat-note').textContent='';epoch++;cleanAnim(keepVoice);hideCinema();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';busy=false;armed=false;
- if(ctx.token)net('/api/leave',ctx,{}).catch(()=>{});
+ if(ctx.token)onlineLeavePending=net('/api/leave',ctx,{}).catch(()=>{});
+}
+let onlineProfileCache=null,onlineKind='public',statsRequest=0;
+function onlineProfile(){
+ if(onlineProfileCache)return onlineProfileCache;
+ let saved;try{saved=JSON.parse(localStorage.getItem('141-online-profile')||'null')}catch{}
+ if(!saved||!(/^[a-f0-9]{64}$/.test(saved.key||''))){
+  const key=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+  saved={key,name:'Игрок '+key.slice(0,5).toUpperCase()};
+ }
+ onlineProfileCache=saved;saveProfile(saved.name);return saved;
+}
+function saveProfile(name){
+ if(!onlineProfileCache)return false;name=String(name||'').trim().replace(/\s+/gu,' ');
+ if(name.length<2||name.length>24||/[\p{C}<>]/u.test(name))return false;
+ onlineProfileCache.name=name;try{localStorage.setItem('141-online-profile',JSON.stringify(onlineProfileCache))}catch{}return true;
 }
 function onlineMenu(){
- if(online)leaveOnline();epoch++;cleanAnim();busy=false;armed=false;hideCinema();
- setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><p>Два живых игрока, по 5 сердец. У каждого — собственный набор предметов. Комната и оружие первого игрока.</p><div class="roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
- panel.querySelectorAll('[data-online-char]').forEach(x=>x.onclick=()=>joinOnline(+x.dataset.onlineChar));$('back').onclick=()=>{stopLobbyPresence();showMenu(false)};trackLobbyPresence();
+ if(online)leaveOnline();epoch++;cleanAnim();busy=false;armed=false;hideCinema();++statsRequest;
+ setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><div class="online-profile"><label for="online-nick">ВАШ НИК</label><input id="online-nick" maxlength="24" autocomplete="nickname" aria-label="Ваш ник"></div><div class="row online-modes"><button class="btn" data-kind="public">ОБЩАЯ ОЧЕРЕДЬ</button><button class="btn" data-kind="create">СОЗДАТЬ КОМНАТУ</button><button class="btn" data-kind="invite">ПО КОДУ</button></div><div id="join-code-box" class="online-profile" hidden><label for="join-code">КОД КОМНАТЫ</label><input id="join-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" autocomplete="off"></div><p id="online-mode-note"></p><p id="online-form-error" class="online-error" aria-live="polite"></p><div class="roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="row"><button id="online-stats" class="btn primary">СТАТИСТИКА И РЕЙТИНГ</button><button id="back" class="btn">НАЗАД</button></div>','online-select');
+ $('online-nick').value=onlineProfile().name;
+ function selectKind(kind){onlineKind=kind;panel.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('selected',x.dataset.kind===kind));$('join-code-box').hidden=kind!=='invite';$('online-mode-note').textContent=kind==='public'?'Случайный соперник · 5 сердец · победа учитывается в рейтинге.':kind==='create'?'Выберите героя и отправьте другу код приглашения.':'Введите шестизначный код друга, затем выберите своего героя.';$('online-form-error').textContent=''}
+ selectKind(onlineKind);panel.querySelectorAll('[data-kind]').forEach(x=>x.onclick=()=>selectKind(x.dataset.kind));
+ panel.querySelectorAll('[data-online-char]').forEach(x=>x.onclick=()=>{if(!saveProfile($('online-nick').value)){$('online-form-error').textContent='Ник должен содержать от 2 до 24 символов.';return}const code=$('join-code').value.trim();if(onlineKind==='invite'&&!/^\d{6}$/.test(code)){$('online-form-error').textContent='Введите код из шести цифр.';return}joinOnline(+x.dataset.onlineChar,onlineKind,code)});
+ $('online-stats').onclick=()=>{if(!saveProfile($('online-nick').value)){$('online-form-error').textContent='Введите корректный ник.';return}stopLobbyPresence();onlineStats()};
+ $('back').onclick=()=>{stopLobbyPresence();showMenu(false)};trackLobbyPresence();
 }
-async function joinOnline(char){
+function onlineStats(){
+ setModal('<div class="eyebrow">ОНЛАЙН · ТЕКУЩАЯ НЕДЕЛЯ</div><h2>Статистика и рейтинг</h2><p id="stats-week">Загрузка…</p><div class="section">ВАШИ ПОБЕДЫ И ПОРАЖЕНИЯ</div><div class="stats-scroll"><table class="stats-table"><thead><tr><th>Персонаж</th><th>Победы</th><th>Поражения</th></tr></thead><tbody id="own-stats"></tbody></table></div><div class="section">ТАБЛИЦА ЛИДЕРОВ</div><label class="online-profile" for="rank-char">Персонаж <select id="rank-char"><option value="">Все персонажи</option>'+CHAR.map((c,i)=>'<option value="'+i+'">'+c.name+'</option>').join('')+'</select></label><p class="small">Только победы из общей очереди. Закрытые матчи и реванши — только в личной статистике. Обновление по понедельникам в 00:00 МСК.</p><div class="stats-scroll ranking-scroll"><table class="stats-table"><thead><tr><th>Место</th><th>Игрок</th><th>Победы</th><th>Поражения</th></tr></thead><tbody id="leader-stats"></tbody></table></div><p id="stats-error" aria-live="polite"></p><div class="row"><button id="stats-refresh" class="btn">ОБНОВИТЬ</button><button id="back" class="btn">НАЗАД</button></div>','online-stats');
+ function row(parent,values){const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}parent.append(tr)}
+ async function refresh(){
+  const stamp=++statsRequest,filter=$('rank-char').value,p=onlineProfile();$('stats-error').textContent='Загрузка…';
+  try{const res=await net('/api/stats',null,{profileKey:p.key,name:p.name,char:filter===''?null:Number(filter)});if(stamp!==statsRequest||mode!=='online-stats')return;if(res.http!==200)throw Error('stats');const own=$('own-stats'),leaders=$('leader-stats');own.replaceChildren();leaders.replaceChildren();const cs=res.profile?.chars||CHAR.map(()=>({wins:0,losses:0}));row(own,['ВСЕГО',cs.reduce((n,c)=>n+c.wins,0),cs.reduce((n,c)=>n+c.losses,0)]);cs.forEach((c,i)=>row(own,[CHAR[i].name,c.wins,c.losses]));(res.leaders||[]).forEach((r,i)=>row(leaders,[i+1,r.name,r.wins,r.losses]));$('stats-week').textContent='Неделя с '+res.week.split('-').reverse().join('.')+'. Ники и результаты привязаны к этому браузеру.';$('stats-error').textContent=res.leaders.length?'':'Пока никто не одержал рейтинговую победу.'}
+  catch{if(stamp===statsRequest&&mode==='online-stats')$('stats-error').textContent='Статистика недоступна. Попробуйте обновить.'}
+ }
+ $('rank-char').onchange=refresh;$('stats-refresh').onclick=refresh;$('back').onclick=onlineMenu;refresh();
+}
+async function joinOnline(char,kind='public',code=''){
  if(online)return;
- const ctx=online=newOnlineContext(char);startMusic();
+ const ctx=online=newOnlineContext(char);ctx.kind=kind;ctx.code=kind==='invite'?code:null;startMusic();
  showOnlineWaiting(ctx);
  try{
-  let res=await net('/api/join',ctx,{char,presenceId:presenceId()});if(online!==ctx){if(res.token)net('/api/leave',{token:res.token},{}).catch(()=>{});return}
-  if(res.http===426){receiveOnline(ctx,res);return}if(!res.token)throw Error('join');ctx.token=res.token;storeOnline(ctx);receiveOnline(ctx,res);pollOnline(ctx)
- }catch(e){if(online===ctx){leaveOnline();setModal('<h2>Не удалось подключиться</h2><p>Сервер пока недоступен. Попробуйте ещё раз.</p><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-error');$('back').onclick=onlineMenu}}
+  if(onlineLeavePending){await onlineLeavePending;onlineLeavePending=null;if(online!==ctx)return;}
+  const p=onlineProfile();
+  let res=await net('/api/join',ctx,{char,kind,code,profileKey:p.key,name:p.name,presenceId:presenceId()});if(online!==ctx){if(res.token)net('/api/leave',{token:res.token},{}).catch(()=>{});return}
+  if(res.http===426){receiveOnline(ctx,res);return}
+  if(res.token&&res.onlineVersion!==2){net('/api/leave',{token:res.token},{}).catch(()=>{});throw Error('Сервер обновляется. Повторите вход чуть позже.')}
+  if(!res.token){const msgs={'room-not-found':'Комната не найдена, уже заполнена или срок кода истёк.','profile-in-use':'Этот профиль уже участвует в матче. Закройте другую дуэль или дождитесь истечения сессии.','profile':'Проверьте ник игрока.','capacity':'Сервер заполнен. Попробуйте позже.'};throw Error(msgs[res.error]||'Сервер пока недоступен. Попробуйте ещё раз.')}
+  ctx.token=res.token;storeOnline(ctx);receiveOnline(ctx,res);pollOnline(ctx)
+ }catch(e){if(online===ctx){leaveOnline();setModal('<h2>Не удалось подключиться</h2><p id="join-error-text"></p><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-error');$('join-error-text').textContent=e.message==='Failed to fetch'?'Сервер пока недоступен. Попробуйте ещё раз.':e.message;$('back').onclick=onlineMenu}}
 }
 function receiveOnline(ctx,res){
  if(online!==ctx)return;showOnlineCount(res.onlineCount);
  if(res.status==='closed'||res.http===401){
   leaveOnline();setModal('<h2>Соединение завершено</h2><p>Соперник вышел, или сессия истекла.</p><div class="row"><button id="back" class="btn">В МЕНЮ</button></div>','online-end');$('back').onclick=()=>showMenu(false);return
  }
- if(res.status==='waiting'){ctx.restoring=false;if($('online-status'))$('online-status').textContent='Вы в очереди. Ждём второго игрока…';return}
+ if(res.status==='waiting'){ctx.restoring=false;if(res.code){ctx.code=res.code;ctx.kind='create';storeOnline(ctx);if($('invite-box')){$('invite-box').hidden=false;$('invite-display').textContent=res.code}}if($('online-status'))$('online-status').textContent=res.private?'Передайте код другу. Ждём подключения…':'Вы в очереди. Ждём второго игрока…';return}
  if(res.http===426||(res.status==='matched'&&res.protocol!==AMMO_PROTOCOL)){leaveOnline();setModal('<h2>Требуется обновление игры</h2><p>Обновите страницу для синхронизации версии клиента и сервера.</p><div class="row"><button id="reload-ammo" class="btn primary">ОБНОВИТЬ</button></div>','online-error');$('reload-ammo').onclick=()=>location.reload();return}
  if(res.status!=='matched')return;
+ const round=res.round||1;if(ctx.round&&round<ctx.round)return;
+ if(ctx.round&&round>ctx.round){ctx.received=ctx.applied=0;ctx.events=[];ctx.matched=false;ctx.finished=false;ctx.processing=false;ctx.pending=false;ctx.restoring=false;ctx.chat=[];ctx.chatSeq=0;ctx.chatUnread=0;ctx.rematch=null;opponentFallen=playerFallen=false;setMonitorPark(0);toggleChat(false);lastShotVisual=null;}
+ ctx.round=round;ctx.rematch=res.rematch;storeOnline(ctx);
+ if(ctx.finished){paintRematch(ctx);return}
  if(!ctx.matched){ctx.matched=true;demo=true;hard=false;busy=true;armed=false;epoch++;cleanAnim();hideCinema();overlay.hidden=true;mode='play';}
  if(ctx.restoring&&res.state){if(!validAmmoView(res.state))throw Error('Invalid restored ammo state');ctx.restoring=false;cleanAnim();s=res.state;ctx.received=ctx.applied=res.revision;ctx.events=[];busy=s.turn!=='p';opponentFallen=s.winner==='p';playerFallen=s.winner==='e';render();renderChat(ctx,res.chat);if(s.winner){onlineResult(ctx);return}log('Соединение восстановлено.');return}
  if(ctx.restoring&&!res.state){ctx.restoring=false}
@@ -2033,9 +2089,9 @@ function receiveOnline(ctx,res){
  if(!ctx.processing&&ctx.events.length)drainOnline(ctx);
 }
 async function pollOnline(ctx){
- while(online===ctx&&!ctx.finished){
+ while(online===ctx){
   await wait(ctx.failures?Math.min(8000,1000*ctx.failures):ctx.matched?750:1250);if(online!==ctx)return;
-  try{const res=await net('/api/state?after='+ctx.received,ctx);if(online!==ctx||ctx.finished)return;ctx.failures=0;receiveOnline(ctx,res)}
+  try{const res=await net('/api/state?after='+ctx.received+'&round='+ctx.round,ctx);if(online!==ctx)return;ctx.failures=0;receiveOnline(ctx,res)}
   catch(e){if(online!==ctx)return;ctx.failures++;if(!ctx.matched&&$('online-status'))$('online-status').textContent='Повторное подключение…';if(ctx.matched&&ctx.failures>2)log('Связь прервана. Переподключение…');}
  }
 }
@@ -2073,15 +2129,16 @@ async function drainOnline(ctx){
  if(online===ctx){ctx.processing=false;busy=s.turn!=='p'||ctx.pending;if(!busy)clearShotNotice();render()}
 }
 async function sendOnlineAction(kind,fields){
- let ctx=online;if(!ctx?.matched||ctx.processing||ctx.pending||s.turn!=='p')return;
- ctx.pending=true;busy=true;render();const action={kind,...fields,revision:ctx.applied,ammoRevision:ammoSummary(s).revision,knownChamber:currentChamber(s),actionId:crypto.randomUUID?.()||String(Date.now())+Math.random()};
+ let ctx=online;if(!ctx?.matched||ctx.finished||ctx.processing||ctx.pending||s.turn!=='p')return;
+ ctx.pending=true;busy=true;render();const action={kind,...fields,round:ctx.round,revision:ctx.applied,ammoRevision:ammoSummary(s).revision,knownChamber:currentChamber(s),actionId:crypto.randomUUID?.()||String(Date.now())+Math.random()};
  try{
   let res;
   for(let n=0;n<3;n++){try{res=await net('/api/action',ctx,action);break}catch(e){if(online!==ctx)return;await wait(850)}}
   if(online!==ctx)return;
+  if(ctx.round!==action.round)return;
   if(res){if(res.http===409&&res.status==='matched'&&res.state&&!ctx.processing&&!(res.events||[]).length&&res.revision>=ctx.applied){ctx.restoring=true;receiveOnline(ctx,res);log('Патроны синхронизированы. Повторите действие.')}else receiveOnline(ctx,res)}else log('Нет связи. Проверьте соединение.');
   if(res?.error&&res.status!=='matched')log('Действие недоступно. Дождитесь синхронизации.');
- }finally{if(online===ctx){ctx.pending=false;busy=ctx.processing||s.turn!=='p';if(!busy)clearShotNotice();render()}}
+ }finally{if(online===ctx){ctx.pending=false;busy=ctx.finished||ctx.processing||s.turn!=='p';if(!busy)clearShotNotice();render()}}
 }
 $('story-skip').onclick=()=>skipStory();
 $('chat-toggle').onclick=()=>toggleChat($('online-chat').hidden);$('chat-close').onclick=()=>toggleChat(false);$('chat-form').onsubmit=sendChat;
