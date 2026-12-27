@@ -1,6 +1,7 @@
 import * as THREE from '../lib/three.module.mjs';
 import * as rules from '../rules.mjs';
 import {BEER_DATA} from '../beer.mjs';
+import {freedomPose} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const require=createRequire(import.meta.url);
@@ -129,7 +130,18 @@ for(let stage=0;stage<5;stage++)for(let v of [0,1]){
 for(let i=0;i<5;i++){assert(nextRoomAfterVictory({stage:i,winner:'p'})===(i<4?i+1:null),'next room after win');assert(nextRoomAfterVictory({stage:i,winner:'p',online:true})===null,'online must not advance');assert(nextRoomAfterVictory({stage:i,winner:'e'})===null,'loss must not advance')}
 camera.position.set(3.07,2.28,5.85);settleEntryCamera();assert(camera.position.distanceTo(new T.Vector3(0,2.16,3.04))<.001,'camera must snap directly to seat after entry');
 for(const type of ['entry','exit'])for(let i=0;i<=100;i++){let p=transitionPose(type,i/100);assert([...p.pos.toArray(),...p.look.toArray()].every(Number.isFinite),'transition path')};
-console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6});
+
+// Actual Gleb room: the story's extended walk must clear the monitor and physical door.
+s=initial(4,false);syncScene(s);
+for(const depth of [3.04,3.45,3.75])for(let n=0;n<=200;n++){
+ const t=n/200,approach=Math.min(1,t/.53),pose=freedomPose(t,depth,2.16,transitionPose);
+ setMonitorPark(T.MathUtils.smoothstep(approach,0,.30));exitDoor.rotation.y=-1.55*T.MathUtils.smoothstep(approach,.62,.85);scene.updateMatrixWorld(true);
+ assert(!new T.Box3().setFromObject(monitorRig).expandByScalar(.20).containsPoint(pose.pos),'freedom intersects monitor');
+ assert(!new T.Box3().setFromObject(exitDoor).expandByScalar(.13).containsPoint(pose.pos),'freedom intersects open door');
+ if(pose.pos.z< -4.58&&pose.pos.z> -4.84)assert(Math.abs(pose.pos.x-3.07)<.36,'camera must pass through doorway');
+}
+setMonitorPark(0);exitDoor.rotation.y=0;
+console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6,freedomPathChecks:603});
 `;
-const fn=new Function('THREE','BEER_DATA',...Object.keys(rules),code+'\n'+test);
-fn(THREE,BEER_DATA,...Object.values(rules));
+const fn=new Function('THREE','BEER_DATA','freedomPose',...Object.keys(rules),code+'\n'+test);
+fn(THREE,BEER_DATA,freedomPose,...Object.values(rules));
