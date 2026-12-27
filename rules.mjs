@@ -13,7 +13,7 @@ export const ITEMS={
  power:{name:'Усилитель',desc:'Следующий выстрел ×2. Холостой по себе не расходует усилитель.',kind:'boost'},
  cuffs:{name:'Наручники',desc:'Соперник пропускает следующий ход целиком.',kind:'block'},
  med:{name:'Аптечка',desc:'Восстанавливает одно сердце, не выше максимума.',kind:'heal'},
- mirror:{name:'Зеркало',desc:'Показывает тип последнего патрона.',kind:'mirror'},
+ mirror:{name:'Видеокамера',desc:'Показывает последний оставшийся патрон на откидном экране. Не меняет порядок патронов.',kind:'mirror'},
  plate:{name:'Бронепластина',desc:'Блокирует один пункт следующего полученного урона.',kind:'armor'},
  token:{name:'Жетон',desc:'Извлекает первый патрон без выстрела.',kind:'eject'},
  chipmunk:{name:'Бурундук',desc:'Уносит случайный предмет соперника. Последний предмет защищён.',kind:'steal'},
@@ -23,7 +23,7 @@ export const ITEMS={
  doll:{name:'Лялька',desc:'Меняет местами первый и последний патроны.',kind:'swap'},
  cookie:{name:'Хрумка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  vape:{name:'Вейп',desc:'Показывает случайную позицию в очереди и тип её патрона. Очередь не меняется.',kind:'randomScan'},
- slots:{name:'Слоты 139',desc:'45% — сердце, 35% — бронепластина, зеркало или жетон, 20% — пусто. При полном здоровье шанс предмета 80%.',kind:'slots'},
+ slots:{name:'Слоты 139',desc:'45% — сердце, 35% — бронепластина, видеокамера или жетон, 20% — пусто. При полном здоровье шанс предмета 80%.',kind:'slots'},
  gpu:{name:'Видеокарта',desc:'Показывает два следующих патрона.',kind:'scan2'},
  leyla:{name:'Лейла',desc:'Случайный предмет соперника исчезает. Последний предмет защищён.',kind:'steal'},
  uga:{name:'Угабуга',desc:'Меняет тип первого патрона на противоположный.',kind:'flip'},
@@ -32,7 +32,7 @@ export const ITEMS={
  candy:{name:'Конфетка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  bag:{name:'Рюкзак',desc:'Даёт шлем или конфетку. Другой рюкзак не выпадает.',kind:'bag'}
 };
-export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.7', AMMO_PROTOCOL=2;
+export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.8', AMMO_PROTOCOL=2;
 export const other=a=>a==='p'?'e':'p';
 const choice=(arr,rng=Math.random)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -147,7 +147,7 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  switch(d.kind){
  case 'scan':reveal(0);msg=(a==='p'||s.online)?'Первый патрон: '+type(reveals[0])+'.':'Соперник проверил первый патрон.';break;
  case 'scan2':for(let j=0;j<Math.min(2,s.queue.length);j++)reveal(j);msg=(a==='p'||s.online)?reveals.map(type).join(' → '):'Соперник проверил два патрона.';break;
- case 'mirror':reveal(s.queue.length-1);msg=(a==='p'||s.online)?'Последний патрон: '+type(reveals[0])+'.':'Соперник посмотрел последний патрон.';break;
+ case 'mirror':reveal(s.queue.length-1);msg=(a==='p'||s.online)?'Последний патрон: '+type(reveals[0])+'.':'Соперник использовал видеокамеру.';break;
  case 'randomScan':reveal(Math.floor(rng()*s.queue.length));msg=(a==='p'||s.online)?'Патрон №'+positions[0]+': '+type(reveals[0])+'.':'Соперник увидел случайный патрон.';break;
  case 'boost':me.boost=true;msg='Следующий выстрел ×2.';break;
  case 'block':r.block=true;msg='Следующий ход соперника пропущен.';break;

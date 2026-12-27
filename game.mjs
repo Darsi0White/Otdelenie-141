@@ -1,9 +1,9 @@
-import {BEER_DATA} from './beer.mjs?v=7.4.7';
+import {BEER_DATA} from './beer.mjs?v=7.4.8';
 import * as THREE from "./lib/three.module.mjs";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
-import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.7';
-if(BUILD_VERSION!=='7.4.7'||AMMO_PROTOCOL!==2)throw Error('Ammo rules version mismatch; reload the page');
+import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.8';
+if(BUILD_VERSION!=='7.4.8'||AMMO_PROTOCOL!==2)throw Error('Ammo rules version mismatch; reload the page');
 /* Original three-dimensional set and procedural props. No meshes from reference GLB are embedded. */
 const $=id=>document.getElementById(id);
 const T=THREE;
@@ -552,11 +552,11 @@ function updateEquipment(state,applyPose=true){
  create('boost',e.boost||p.boost,()=>{let g=group(room,.48,1.13,.14);let body=makeProp('power');body.scale.setScalar(.68);g.add(body);let tag=sign(g,'×2',.13,.085,0,.24,.0,{bg:'#342622',fg:'#f0b781',size:64,emit:.35});tag.rotation.x=-.48;return g});
 }
 let secondaryFx=[];
-const FX_MS={scan:1850,scan2:1000,mirror:950,randomScan:1050,boost:800,block:800,heal:900,eject:900,last:1100,swap:1000,flip:850,steal:2400,bag:1100,slots:1250,armor:750};
+const FX_MS={scan:1850,scan2:1000,mirror:2300,randomScan:1050,boost:800,block:800,heal:900,eject:900,last:1100,swap:1000,flip:850,steal:2400,bag:1100,slots:1250,armor:750};
 function fxShell(parent,v){let p=group(parent);p.userData.shellType=v;let body=v===1?0xde362f:v===0?0x6ab8ed:0x51483e;cyl(p,.045,.045,.22,v==null?smoothMat(body,.65,.3):(matCache['shell-'+v]??=new T.MeshBasicMaterial({color:body})),0,0,0,Math.PI/2,0,0,20);cyl(p,.047,.047,.044,BRASS(),0,0,.11,Math.PI/2,0,0,20);return p}
 function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(200,192,185,.72)');g.addColorStop(.38,'rgba(181,175,169,.36)');g.addColorStop(1,'rgba(155,146,141,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return texCache.fxSmoke=new T.CanvasTexture(c)}
-function releaseObjectFx(f){if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
-function objectFx(side,r){if(!r||!effectGroup)return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
+function releaseObjectFx(f){if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
+function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
  let f={g,kind,id,side,duration,start:performance.now(),parts:[],owned:[]};let p=f.parts,dir=side==='p'?1:-1;
  function prop(id,x=0,y=0,z=0){let a=makeProp(id);a.position.set(x,y,z);g.add(a);p.push(a);return a}
  function textPlate(label,x=0,y=.4,z=.08){let a=sign(g,label,.45,.115,x,y,z,{bg:'#211b19',fg:'#d9cbbb',size:48,emit:.28});a.material.map&&f.owned.push(a.material);return a}
@@ -569,7 +569,16 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;let id=r.id,kind=ITEMS[id
    f.tool=prop('lens',.25,.04,.05);f.tool.rotation.set(-.35,0,0);f.tool.scale.setScalar(.82);
    f.label=textPlate('СЛЕДУЮЩИЙ: '+shellName(r.reveals?.[0]),0,.33,.09);
    f.label.scale.setScalar(1.35);f.label.visible=false;
- }else if(['scan','scan2','mirror','randomScan'].includes(kind)){
+ }else if(id==='mirror'){
+   // Keep the SAME held prop open; no duplicate model, no floating loose cartridge.
+   f.camcorder=true;
+   if(held?.id==='mirror'&&held.phase==='video-scan'){
+    f.cameraHeld=held;f.tool=held.obj;f.video=held.video;
+   }else{
+    viewRig.add(g);g.position.set(.20,-.08,-.59);f.tool=prop(id);f.tool.scale.setScalar(.78);videoHinge(f.tool,1);f.video=createVideoLCD(f.tool);
+   }
+   if(f.video&&isShell(r.reveals?.[0])&&Number.isInteger(r.positions?.[0])){f.video.v=r.reveals[0];f.video.pos=r.positions[0];f.video.confirmedAt=f.start;f.video.frame=-1;}
+ }else if(['scan','scan2','randomScan'].includes(kind)){
    f.tool=prop(id,0,-.10,.01);f.tool.rotation.x=.4;
    // Enemy inspections show only neutral metal shells, never its hidden knowledge.
    let n=side==='p'?(r.reveals?.length||0):0;f.shells=[];for(let j=0;j<n;j++){let q=fxShell(g,side==='p'?(r.reveals?.[j]??null):null);q.position.set((j-(n-1)/2)*.24,.26,.08);f.shells.push(q)}
@@ -605,7 +614,8 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;let id=r.id,kind=ITEMS[id
 }
 function updateObjectFx(now){secondaryFx=secondaryFx.filter(f=>{let t=(now-f.start)/f.duration;if(t>=1){releaseObjectFx(f);return false}t=Math.max(0,t);let k=Math.sin(t*Math.PI),sm=T.MathUtils.smoothstep;
  if(f.chamber){let lift=sm(t,.10,.32)*(1-sm(t,.72,.96));f.shell.position.y=-.045+.25*lift;f.shell.rotation.x=.52*lift;f.tool.position.set(.25-.11*lift,.04+.16*lift,.05);f.tool.rotation.z=-.20*lift;f.label.visible=t>.24&&t<.90;f.label.position.y=.30+.12*lift;}
- else if(['scan','scan2','mirror','randomScan'].includes(f.kind)){f.tool.rotation.y=.3*Math.sin(t*7);f.tool.position.y=-.10+.07*k;f.shells.forEach((q,i)=>{q.rotation.y=.6*Math.sin(t*5+i);q.position.y=.23+.08*k});if(f.smoke)f.smoke.forEach((q,i)=>{let a=Math.max(0,t-i*.045);q.position.set(.13*Math.sin(a*5+i),.16+a*.65,.05*Math.cos(i));q.scale.setScalar(.12+a*.38);q.material.opacity=Math.sin(Math.PI*a)*.53})}
+ else if(f.camcorder){if(!f.cameraHeld){videoHinge(f.tool,1-sm(t,.82,1));drawVideoLCD(f.video,now-f.start,t>.08);}}
+ else if(['scan','scan2','randomScan'].includes(f.kind)){f.tool.rotation.y=.3*Math.sin(t*7);f.tool.position.y=-.10+.07*k;f.shells.forEach((q,i)=>{q.rotation.y=.6*Math.sin(t*5+i);q.position.y=.23+.08*k});if(f.smoke)f.smoke.forEach((q,i)=>{let a=Math.max(0,t-i*.045);q.position.set(.13*Math.sin(a*5+i),.16+a*.65,.05*Math.cos(i));q.scale.setScalar(.12+a*.38);q.material.opacity=Math.sin(Math.PI*a)*.53})}
  else if(f.kind==='eject'||f.kind==='last'){let u=sm(t,.10,.95);f.shell.position.set(.9*u,.05+.34*Math.sin(Math.PI*u),.10+.20*u);f.shell.rotation.set(u*4,u*6,u*2);if(f.smoke)f.smoke.forEach((q,i)=>{let a=Math.max(0,t-i*.028);q.position.set(.12*Math.sin(a*6+i),.04+a*.70,.04*Math.cos(i));q.scale.setScalar(.13+a*.43);q.material.opacity=Math.sin(Math.PI*Math.min(1,a))*.65})}
  else if(f.kind==='swap'||f.kind==='flip'){f.tool.rotation.y=k*.45;f.shells.forEach((q,i)=>{let dir=i===0?-1:1;q.position.set(f.kind==='swap'?dir*.28*Math.cos(Math.PI*t):0,.20+.16*k,f.kind==='swap'?dir*.15*Math.sin(Math.PI*t):0);q.rotation.y=(f.kind==='swap'?dir:1)*t*Math.PI})}
  else if(f.kind==='heal'){f.tool.position.set(0,.02+.12*k,0);f.tool.rotation.x=.5*k;f.tool.scale.setScalar(.78*(1-sm(t,.55,.92))+.001);f.crumbs?.forEach((q,i)=>{let u=sm(t,.4,1),a=i*2.39;q.visible=t>.4;q.position.set(Math.cos(a)*u*.27,.15+u*.16-u*u*.36,Math.sin(a)*u*.17);q.rotation.x+=.025});if(f.bandage){f.bandage.scale.x=1+.8*k;f.bandage.position.y=.20+.11*k}}
@@ -653,9 +663,14 @@ function updateEnemyItem(now){
  let reach=smooth(t,0,.24),lift=smooth(t,.23,.55),relax=smooth(t,.83,1),act=Math.sin(Math.PI*smooth(t,.46,.88));
  let point=a.origin.clone().lerp(target,lift);point.y+=.11*Math.sin(Math.PI*lift);point.z+=kind==='steal'?.32*act:0;
  if(a.prop){
-  if(a.id==='beer'&&a.source&&t>.20)a.source.visible=false;
+  if(['beer','mirror'].includes(a.id)&&a.source&&t>.20)a.source.visible=false;
   a.prop.visible=t>.20&&t<.96;
   a.prop.rotation.set(food?-.55*act:.13*act,Math.PI+.35*act,kind==='swap'?.72*act:kind==='slots'?.10*act:-.15*act);
+  if(a.id==='mirror'){
+   const dest=weapon?weapon.localToWorld(new T.Vector3(0,.14,0)):new T.Vector3(0,1.3,0);
+   a.prop.quaternion.copy(uprightAim(new T.Quaternion().setFromEuler(new T.Euler(0,Math.PI,0)),dest.sub(point),1));
+   videoHinge(a.prop,smooth(t,.23,.49)*(1-smooth(t,.80,.96)));
+  }
   const scale=a.scale*(1-.32*relax);a.prop.scale.setScalar(scale);a.prop.position.copy(point).sub(a.center.clone().multiplyScalar(scale).applyQuaternion(a.prop.quaternion))
  }
  torso.updateWorldMatrix(true,true);const wrist=torso.worldToLocal(point.clone().add(new T.Vector3(.07,-.08,-.035)));
@@ -915,13 +930,6 @@ function detailedProp(id){
   bevel(g,.061,.071,.011,.006,mat(0x9b5143,.9,0,'wall'),-.028,.22,.059).rotation.z=.22;
   for(let i=0;i<5;i++){stitch(g,[-.06,.192+i*.013,.067],[-.045,.197+i*.013,.067],thread);stitch(g,[.001,.192+i*.013,.06],[.014,.197+i*.013,.06],thread)}
   for(let j=0;j<9;j++){let a=j*6.28/9;link(g,[Math.sin(a)*.06,.416,Math.cos(a)*.04],[Math.sin(a)*.099,.451+(j%3)*.008,Math.cos(a)*.075],.009,.004,seam,6)}
- }else if(id==='mirror'){
-  let rim=bronze,wood=mat(0x65402c,.82,.08,'wood');let frame=group(g,0,.038,-.055);frame.scale.set(1,.95,1.15);
-  cyl(frame,.132,.132,.024,black,0,0,0,0,0,0,32);ring(frame,.132,.013,rim,0,.013,0,Math.PI/2,0,0,32);ring(frame,.112,.006,edge,0,.018,0,Math.PI/2,0,0,32);
-  if(!texCache.mirror141){let c=document.createElement('canvas');c.width=c.height=128;let x=c.getContext('2d'),gr=x.createLinearGradient(0,0,128,128);gr.addColorStop(0,'#24343d');gr.addColorStop(.22,'#697d87');gr.addColorStop(.43,'#c1c6b7');gr.addColorStop(.46,'#738e98');gr.addColorStop(.75,'#445760');gr.addColorStop(1,'#a8b7b7');x.fillStyle=gr;x.fillRect(0,0,128,128);x.strokeStyle='#e7e7d655';x.lineWidth=2;x.beginPath();x.moveTo(12,107);x.lineTo(59,12);x.stroke();x.strokeStyle='#d3cbbb33';x.beginPath();x.moveTo(100,10);x.lineTo(92,35);x.lineTo(104,51);x.stroke();texCache.mirror141=new T.CanvasTexture(c);texCache.mirror141.colorSpace=T.SRGBColorSpace}
-  const key='mirror-glass';let glass=matCache[key]??=new T.MeshStandardMaterial({map:texCache.mirror141,roughness:.27,metalness:.18,emissive:0x5b6d74,emissiveIntensity:.20});cyl(frame,.108,.108,.009,glass,0,.019,0,0,0,0,40);
-  link(g,[0,.04,.091],[0,.04,.155],.031,.022,bronze,12);loft(g,[[.15,.04,.023,.025],[.18,.043,.033,.031],[.276,.043,.037,.034],[.298,.043,.027,.02]],wood,10);for(let z of [.165,.267,.29])ring(g,.031,.004,edge,0,.043,z,0,0,0,20);
-  for(let a of [0,Math.PI*.5,Math.PI,Math.PI*1.5])ell(frame,Math.sin(a)*.132,.027,Math.cos(a)*.132,.006,.004,.006,edge,8,5)
  }else if(id==='slots'){
   let cabinet=mat(0x916038,.83,.33,'metal'),cream=mat(0xcbb78c,.8,.05,'wall'),rust=mat(0x5e3a32,.82,.34,'metal');
   bevel(g,.31,.392,.216,.022,cabinet,0,.207,0);bevel(g,.344,.043,.249,.013,steel,0,.028,0);bevel(g,.325,.055,.23,.012,bronze,0,.414,0);
@@ -1015,17 +1023,84 @@ function makeChipmunk(){
  for(let x of [-.037,.037])ell(g,x,.17,-.071,.013,.105,.019,dark,9,6);ring(g,.079,.014,scarf,0,.244,.004,Math.PI/2,0,0,12);box(g,.056,.078,.016,scarf,.044,.204,.077,0,0,-.3);
  return g;
 }
+// Fictional compact tape camcorder. The LCD hinge is a real articulated 3D part.
+function buildCamcorder(){
+ const g=group(null),body=mat(0x343b3c,.74,.35,'metal'),dark=mat(0x171d20,.88,.12,'metal'),edge=mat(0x83837b,.56,.52,'metal'),rubber=mat(0x20201f,.96,.02,'wall'),warm=mat(0x594e41,.88,.15,'metal');
+ bevel(g,.170,.172,.315,.026,body,0,.098,.012);
+ bevel(g,.165,.142,.078,.018,dark,0,.092,.183);bevel(g,.137,.107,.012,.007,edge,0,.090,.226);
+ // Raised battery, tape hatch, viewfinder, buttons, speaker grille, woven hand strap.
+ bevel(g,.120,.082,.132,.014,rubber,0,.047,.093);
+ bevel(g,.024,.113,.198,.011,warm,.090,.094,.035);
+ for(let j=0;j<7;j++)box(g,.004,.007,.084,dark,.104,.060+j*.011,.024);
+ for(let z of [-.088,.123])for(let x of [-.059,.059])cyl(g,.008,.008,.008,edge,x,.184,z,0,0,0,10);
+ bevel(g,.064,.041,.092,.008,dark,.028,.199,.084);
+ bevel(g,.065,.044,.035,.008,rubber,.028,.202,.142);
+ box(g,.030,.023,.005,new T.MeshBasicMaterial({color:0x344c50}),.028,.202,.162);
+ bevel(g,.075,.013,.081,.006,edge,.035,.184,-.028);
+ for(let z of [-.052,-.014,.028])bevel(g,.026,.008,.018,.003,dark,.034,.195,z);
+ cyl(g,.014,.014,.011,mat(0x8e302b,.57,.15),.066,.188,.115,0,0,0,12);
+ const grip=group(g,.111,.105,.032);bevel(grip,.029,.105,.163,.012,rubber,.007,0,0);for(let z of [-.088,.088])box(grip,.031,.064,.019,warm,0,.004,z);
+ for(let j=0;j<11;j++)box(grip,.004,.061,.006,edge,.025,.004,-.074+j*.014);
+ // Multi-ring recessed objective, green-blue glass, light scuffed metal.
+ cyl(g,.081,.081,.072,dark,0,.099,-.164,Math.PI/2,0,0,24);
+ cyl(g,.073,.073,.045,edge,0,.099,-.205,Math.PI/2,0,0,24);
+ cyl(g,.066,.066,.037,dark,0,.099,-.234,Math.PI/2,0,0,24);
+ for(let j=0;j<22;j++){let a=j*Math.PI/11;box(g,.009,.012,.022,body,Math.cos(a)*.069,.099+Math.sin(a)*.069,-.228,0,0,a);}
+ ring(g,.056,.006,edge,0,.099,-.255,0,0,0,32);cyl(g,.051,.051,.006,mat(0x294f52,.16,.68),0,.099,-.259,Math.PI/2,0,0,32);
+ ring(g,.040,.002,new T.MeshBasicMaterial({color:0x789794}),0,.099,-.263,0,0,0,24);ell(g,-.017,.119,-.265,.015,.007,.002,new T.MeshBasicMaterial({color:0xa2c2b9}),10,5);
+ const branding=sign(g,'141  /  VIDEO',.125,.029,-.001,.188,.074,{bg:'#353a39',fg:'#b7b9aa',border:'#62645b',size:50});branding.rotation.x=-Math.PI/2;
+ // Hinged screen folds flush with the body; opens to the left, its face toward the holder.
+ const hinge=group(g,-.092,.105,-.121);hinge.name='videoHinge';hinge.rotation.y=Math.PI/2;
+ cyl(g,.015,.015,.133,edge,-.092,.105,-.121,0,0,0,14);
+ bevel(hinge,.232,.145,.024,.009,dark,-.116,0,0);
+ bevel(hinge,.218,.133,.008,.004,body,-.116,0,-.013);
+ box(hinge,.184,.102,.008,edge,-.118,.009,.014);
+ const screen=mesh(hinge,new T.PlaneGeometry(.181,.100),new T.MeshBasicMaterial({color:0x1e2728,toneMapped:false}),-.118,.009,.019);screen.name='videoLCD';screen.castShadow=screen.receiveShadow=false;
+ for(let j=0;j<3;j++)bevel(hinge,.026,.013,.006,.003,edge,-.075-j*.041,-.052,.016);
+ const logo=sign(hinge,'VHS • 141',.139,.034,-.116,0,-.019,{bg:'#292c2d',fg:'#b3ada0',border:'#555653',size:55});logo.rotation.y=Math.PI;
+ return g;
+}
+function videoHinge(model,amount){const h=model.getObjectByName('videoHinge');if(h)h.rotation.y=(1-T.MathUtils.clamp(amount,0,1))*Math.PI/2;}
+function createVideoLCD(model){
+ const screen=model.getObjectByName('videoLCD');if(!screen)return null;
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=284;
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
+ const material=new T.MeshBasicMaterial({map:texture,toneMapped:false});const original=screen.material;screen.material=material;
+ const video={screen,canvas,texture,material,original,v:null,pos:null,frame:-1,confirmedAt:null};drawVideoLCD(video,0,false);return video;
+}
+function disposeVideoLCD(video){if(!video||video.disposed)return;video.screen.material=video.original;video.texture.dispose();video.material.dispose();video.disposed=true;}
+function drawVideoLCD(video,ms,confirmed){
+ if(!video||video.disposed)return;const frame=Math.floor(Math.max(0,ms)/75),key=frame*2+(confirmed?1:0);if(video.frame===key)return;video.frame=key;
+ const c=video.canvas.getContext('2d'),w=512,h=284,has=confirmed&&isShell(video.v),random=srand(7153+frame*31);
+ c.fillStyle='#101719';c.fillRect(0,0,w,h);
+ // Reticle and tape-style scanline/noise. No random shell result is ever drawn.
+ c.strokeStyle='#66807b';c.lineWidth=2;c.strokeRect(14,14,w-28,h-28);
+ c.fillStyle='#a5babb';c.font='bold 20px monospace';c.textAlign='left';c.fillText('VHS  •  141',24,39);
+ c.textAlign='right';c.fillStyle='#e48163';c.fillText('● REC',488,39);
+ if(has){
+  c.textAlign='center';c.fillStyle='#d2dbca';c.font='bold 27px monospace';c.fillText('ПОСЛЕДНИЙ  №'+video.pos,w/2,76);
+  // Large colored shell on the LCD, derived only from the server-validated reveal.
+  const col=video.v===1?'#e35348':'#70c3fa';c.fillStyle=col;c.fillRect(146,98,220,72);
+  c.fillStyle=video.v===1?'#ac2c29':'#377bb6';c.fillRect(146,154,220,16);c.fillStyle='#c1a06b';c.fillRect(146,98,37,72);c.fillStyle='#efd4a1';c.fillRect(146,98,8,72);
+  c.fillStyle='#d0d6cb';c.fillRect(348,98,18,72);c.strokeStyle='#171d1d';c.lineWidth=4;c.strokeRect(145,97,222,74);
+  c.font='bold 43px monospace';c.fillStyle=col;c.fillText(shellName(video.v),w/2,232,460);
+ }else{
+  c.strokeStyle='#65817b';c.lineWidth=2;c.beginPath();c.moveTo(205,130);c.lineTo(244,130);c.moveTo(268,130);c.lineTo(307,130);c.moveTo(256,91);c.lineTo(256,118);c.moveTo(256,142);c.lineTo(256,169);c.stroke();
+  c.fillStyle='#96a9a4';c.textAlign='center';c.font='bold 29px monospace';c.fillText('ПОИСК СИГНАЛА',w/2,226);
+ }
+ for(let y=0;y<h;y+=4){c.fillStyle='rgba(0,0,0,.20)';c.fillRect(0,y,w,1);}
+ for(let j=0;j<(has?65:165);j++){let x=random()*w,y=random()*h,a=(has?.06:.10)+random()*(has?.08:.36);c.fillStyle='rgba(177,211,197,'+a+')';c.fillRect(x,y,4+random()*(has?27:90),1+random()*3);}
+ if(!has){for(let j=0;j<3;j++){c.fillStyle='rgba(185,205,192,.16)';c.fillRect(0,(frame*19+j*89)%h,w,2+random()*5);}}
+ // Respect readability after reveal: interference remains mild, never shows a false color.
+ video.texture.needsUpdate=true;
+}
 function buildPropModel(id){
  if(id==='beer')return makeBeer();
  if(id==='chipmunk')return makeChipmunk();
- if(['doll','mirror','slots','helmet','bag'].includes(id))return detailedProp(id);
+ if(id==='mirror')return buildCamcorder();
+ if(['doll','slots','helmet','bag'].includes(id))return detailedProp(id);
  let g=makePropBase(id),steel=smoothMat(0x777b79,.38,.78),dull=smoothMat(0x373a38,.76,.53),gold=smoothMat(0xac8050,.45,.65),wood=WOOD(),b=BLACK();
- if(id==='mirror'){
-   const silver=smoothMat(0xb9c7c9,.16,.86),frame=mat(0x756348,.49,.5,'metal'),glass=new T.MeshPhysicalMaterial({color:0xd9e4dc,roughness:.13,metalness:.93,clearcoat:1});
-   bevel(g,.36,.065,.25,.023,frame,0,.065,0);bevel(g,.305,.014,.197,.012,glass,0,.106,0);for(let x of [-.155,.155])for(let z of [-.10,.10])cyl(g,.012,.012,.012,silver,x,.114,z,0,0,0,8);
-   box(g,.16,.012,.031,mat(0xd0cdba,.28,.7),-.04,.119,.021,0,.54,0);box(g,.09,.009,.014,mat(0xeee4d7,.35,.3),.045,.120,-.044,0,.54,0);
-   link(g,[0,.034,.127],[0,.035,.25],.035,.029,wood,12);
- }else if(id==='plate'){
+ if(id==='plate'){
    let armor=mat(0x6d7369,.86,.22,'metal'),border=smoothMat(0x373c38,.64,.45);
    bevel(g,.34,.075,.39,.033,border,0,.05,0);bevel(g,.298,.061,.345,.027,armor,0,.094,0);
    for(let q of [-1,1]){box(g,.024,.016,.28,mat(0x9a8b61,.72,.28,'metal'),q*.124,.133,.0);for(let z of [-.133,.133])cyl(g,.014,.014,.013,steel,q*.111,.141,z,0,0,0,10)}
@@ -1116,7 +1191,7 @@ function buildWeaponModel(kind){
 }
 
 
-function makeProp(id){if(!propTemplates[id]){let g=buildPropModel(id);if(id==='bag')batchMovingGroups(g);else mergeGeometryUnder(g,true);propTemplates[id]=g}return duplicateTemplate(propTemplates[id])}
+function makeProp(id){if(!propTemplates[id]){let g=buildPropModel(id);if(id==='bag'||id==='mirror')batchMovingGroups(g);else mergeGeometryUnder(g,true);propTemplates[id]=g}return duplicateTemplate(propTemplates[id])}
 function makeWeapon(kind){if(!weaponTemplates[kind]){let g=buildWeaponModel(kind);mergeGeometryUnder(g,true);weaponTemplates[kind]=g}return duplicateTemplate(weaponTemplates[kind])}
 
 // View rig: the same three-dimensional model is picked up into a camera-space grip.
@@ -1169,9 +1244,9 @@ function setupLook(){let el=$('viewport');el.style.cursor='grab';
 function setupViewRig(){viewRig=group(camera);let light=new T.PointLight(0xffdfbc,.36,2,1.5);light.position.set(-.3,.42,-.22);viewRig.add(light);}
 function modelInGrip(type,id,source,side='p',index=-1){
  if(!viewRig||!camera)return;
- dropHeld(true);let rig=group(viewRig),obj=type==='weapon'?makeWeapon(id):makeProp(id);obj.updateMatrixWorld(true);let b=new T.Box3().setFromObject(obj),dim=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());obj.position.sub(center);let scale=type==='weapon'?.67/Math.max(dim.x,dim.z):.24/Math.max(dim.x,dim.y,dim.z);obj.scale.multiplyScalar(scale);obj.position.multiplyScalar(scale);rig.add(obj);
+ dropHeld(true);let rig=group(viewRig),obj=type==='weapon'?makeWeapon(id):makeProp(id);obj.updateMatrixWorld(true);let b=new T.Box3().setFromObject(obj),dim=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());obj.position.sub(center);let scale=type==='weapon'?.67/Math.max(dim.x,dim.z):(id==='mirror'?.31:.24)/Math.max(dim.x,dim.y,dim.z);obj.scale.multiplyScalar(scale);obj.position.multiplyScalar(scale);rig.add(obj);
  let skin=smoothMat(0xb58062,.83),sleeve=mat(0x28272a,.97,0,'wall'),hand=makeHand(skin,1);hand.scale.setScalar(.78);hand.position.set(.107,-.038,.105);hand.rotation.set(.12,Math.PI+.25,-.40);rig.add(hand);
- let lhand=null;if(type==='weapon'){lhand=makeHand(skin,-1);lhand.scale.setScalar(.68);lhand.position.set(-.095,-.06,-.10);lhand.rotation.set(.1,Math.PI-.35,.4);rig.add(lhand);}
+ let lhand=null;if(type==='weapon'||id==='mirror'){lhand=makeHand(skin,-1);lhand.scale.setScalar(.68);lhand.position.set(-.095,-.06,-.10);lhand.rotation.set(.1,Math.PI-.35,.4);rig.add(lhand);}
  if(type==='item'){hand.position.set(.065,-.058,.09);hand.rotation.set(-.4,Math.PI+.50,-.5)}
  if(type==='weapon'&&obj.userData.grips){for(let [h,i] of [[lhand,0],[hand,1]]){h.position.copy(new T.Vector3(...obj.userData.grips[i]).multiply(obj.scale).add(obj.position));h.position.x+=i===0?-.025:.018;h.position.y-=.022;h.scale.setScalar(.68)}}
  let armGroup=group(viewRig),arms=[];for(let [h,side] of [[hand,1],[lhand,-1]])if(h){
@@ -1183,16 +1258,19 @@ function modelInGrip(type,id,source,side='p',index=-1){
  camera.updateMatrixWorld(true);let start=source?camera.worldToLocal(new T.Box3().setFromObject(source).getCenter(new T.Vector3())):new T.Vector3(.05,-.65,-1.25);start=reachablePickup(start);
  let end=type==='weapon'?new T.Vector3(.23,-.27,-.78):new T.Vector3(.18,-.16,-.59);
  let rot=type==='weapon'?new T.Euler(.03,-.20,-.11):new T.Euler(.8,-.35,.20);
- if(id==='lens'||id==='mirror'){rot.set(Math.PI*.5,-.05,.05);hand.scale.setScalar(.60);hand.position.set(.085,-.020,.105);hand.rotation.set(-.10,-Math.PI/2,.12)}
+ if(id==='lens'){rot.set(Math.PI*.5,-.05,.05);hand.scale.setScalar(.60);hand.position.set(.085,-.020,.105);hand.rotation.set(-.10,-Math.PI/2,.12)}
+ if(id==='mirror'){rot.set(-.12,-.08,.04);end.set(.22,-.15,-.58);hand.scale.setScalar(.68);hand.position.set(.10,-.065,.044);hand.rotation.set(.04,Math.PI+.20,-.28);lhand.scale.setScalar(.64);lhand.position.set(-.14,-.17,.08);lhand.rotation.set(.05,Math.PI-.3,.38)}
  rig.position.copy(start);rig.rotation.copy(rot);rig.scale.setScalar(.62);
  held={rig,obj,hand,lhand,arms,armGroup,type,id,side,index,source,start,end,rot,started:performance.now(),phase:'pick',grips:arms.map(a=>({h:a.h,pos:a.h.position.clone(),q:a.h.quaternion.clone(),side:a.side})),selfBlend:0};if(source)source.visible=false;updateViewArms(held);
 }
 function holdWeapon(){if(held?.type==='weapon'&&held.phase!=='return')return;modelInGrip('weapon',weaponKind,weapon)}
 function holdItem(index){let source=itemModels.find(o=>o.userData.interaction.side==='p'&&o.userData.interaction.index===index);if(source)modelInGrip('item',source.userData.interaction.id,source,'p',index)}
-function dropHeld(immediate=false){if(!held)return;if(immediate){if(held.source)held.source.visible=true;viewRig?.remove(held.rig);viewRig?.remove(held.armGroup);held=null;return}held.phase='return';held.started=performance.now();held.start=held.rig.position.clone()}
-function useHeld(id){if(!held||held.id!==id)return;held.phase='use';held.started=performance.now();held.start=held.rig.position.clone();held.rig.scale.setScalar(1);
+function dropHeld(immediate=false){if(!held)return;if(immediate){disposeVideoLCD(held.video);if(held.source)held.source.visible=true;viewRig?.remove(held.rig);viewRig?.remove(held.armGroup);held=null;return}held.phase='return';held.started=performance.now();held.start=held.rig.position.clone()}
+function useHeld(id){if(!held||held.id!==id)return;
+ if(id==='mirror'){held.phase='video-scan';held.started=performance.now();held.start=held.rig.position.clone();held.rig.scale.setScalar(1);held.video=createVideoLCD(held.obj);held.videoDuration=2300;return;}
+ held.phase='use';held.started=performance.now();held.start=held.rig.position.clone();held.rig.scale.setScalar(1);
  let fxg=group(held.rig);held.detail=fxg;
- if(id==='lens'||id==='mirror'){/* The confirmed reveal is rendered once, directly from the rules result. */}
+ if(id==='lens'){/* The confirmed reveal is rendered once, directly from the rules result. */}
  else if(id==='med'){let wrap=mat(0xc9c0a7,.96,0,'wall');held.bandage=cyl(fxg,.052,.052,.09,wrap,0,.11,.025,Math.PI/2,0,0,14);ring(fxg,.028,.009,BRASS(),0,.11,.079,0,0,0,16);held.bandageTail=box(fxg,.07,.012,.12,wrap,0,.10,.10);}
  else if(id==='power'){box(fxg,.07,.028,.045,glow(0xa65231,.7),0,.12,.02)}
  else if(id==='token'){held.token=fxShell(fxg,null);held.token.scale.setScalar(.60);held.token.position.set(0,.13,-.055)}else if(id==='cuffs'){/* physical cuffs remain visible on wrists after use */}
@@ -1204,7 +1282,19 @@ function updateHeld(now){if(!held)return;let h=held,dt=(now-h.started),cl=T.Math
  if(h.phase==='pick'){let t=sm(dt/410);h.rig.position.copy(h.start).lerp(h.end,t);h.rig.position.y+=.07*Math.sin(Math.PI*t);h.rig.rotation.set(h.rot.x+.40*(1-t),h.rot.y-.35*(1-t),h.rot.z+.12*(1-t));h.rig.scale.setScalar(.65+.35*t);if(t>=1)h.phase='hold'}
  else if(h.phase==='hold'){h.rig.position.copy(h.end);if(settings.motion)h.rig.position.y+=Math.sin(animTime*2)*.003}
  else if(h.phase==='return'){let t=sm(dt/260),dest=h.source?camera.worldToLocal(new T.Box3().setFromObject(h.source).getCenter(new T.Vector3())):new T.Vector3(.1,-.6,-1.2);h.rig.position.copy(h.start).lerp(reachablePickup(dest),t);h.rig.scale.setScalar(1-.38*t);if(t>=1)dropHeld(true)}
- else if(h.phase==='use'){let t=cl(dt/900,0,1),v=sm(t/.30)*(1-sm((t-.72)/.28));h.rig.position.copy(h.start).lerp(h.end,sm(t/.18));h.rig.position.y+=.18*v;h.rig.position.x-=.19*v;h.rig.position.z+=.15*v;h.rig.rotation.set(h.rot.x+.35*v,h.rot.y+.35*v,h.rot.z-.4*v);if(h.id==='lens'||h.id==='mirror'){h.rig.position.set(.20-.20*v,-.13+.14*v,-.65+.24*v);h.rig.rotation.set(Math.PI/2,0,0)}else if(h.id==='med'){h.rig.rotation.set(.22,-.12,-.16);h.rig.position.y+=.05*v}else if(h.id==='cuffs'){h.rig.position.set(.06,-.16+.12*v,-.65-.19*v);h.rig.rotation.set(.55*v,0,-.40*v)}else if(h.id==='power'){h.rig.rotation.x-=.8*v;h.rig.position.z-=.16*v}else if(h.id==='token'){h.rig.rotation.z+=.9*v;h.rig.position.z-=.21*v;h.rig.position.x-=.08*v}else if(h.id==='plate'){h.rig.rotation.set(.15,0,0);h.rig.position.set(.05,-.27-.18*v,-.65+.19*v)}
+ else if(h.phase==='video-scan'){
+  const ready=sm(dt/600),opening=sm((dt-180)/470),nowResult=h.video?.confirmedAt,elapsed=nowResult==null?0:Math.max(0,now-nowResult),closing=nowResult==null?0:sm((elapsed-(h.videoDuration-420))/420);
+  const position=new T.Vector3(.18,-.075,-.52),low=new T.Vector3(.26,-.37,-.63);
+  h.rig.position.copy(h.start).lerp(position,ready).lerp(low,closing);
+  const aimTarget=weapon?camera.worldToLocal(weapon.localToWorld(new T.Vector3(0,.14,0))):new T.Vector3(0,-.4,-3);
+  const initialQ=new T.Quaternion().setFromEuler(h.rot);h.rig.quaternion.copy(uprightAim(initialQ,aimTarget.sub(h.rig.position),ready*(1-closing)));
+  videoHinge(h.obj,opening*(1-closing));
+  // Left hand flips the LCD open, then settles below the display; wrists remain fixed length.
+  const reach=sm((dt-100)/230)*(1-sm((dt-530)/300));
+  h.lhand.position.set(-.14-.045*reach,-.17+.16*reach,.08-.09*reach);
+  drawVideoLCD(h.video,dt,nowResult!=null&&elapsed>=180);if(nowResult!=null&&elapsed>=h.videoDuration){dropHeld(true);return;}
+ }
+ else if(h.phase==='use'){let t=cl(dt/900,0,1),v=sm(t/.30)*(1-sm((t-.72)/.28));h.rig.position.copy(h.start).lerp(h.end,sm(t/.18));h.rig.position.y+=.18*v;h.rig.position.x-=.19*v;h.rig.position.z+=.15*v;h.rig.rotation.set(h.rot.x+.35*v,h.rot.y+.35*v,h.rot.z-.4*v);if(h.id==='lens'){h.rig.position.set(.20-.20*v,-.13+.14*v,-.65+.24*v);h.rig.rotation.set(Math.PI/2,0,0)}else if(h.id==='med'){h.rig.rotation.set(.22,-.12,-.16);h.rig.position.y+=.05*v}else if(h.id==='cuffs'){h.rig.position.set(.06,-.16+.12*v,-.65-.19*v);h.rig.rotation.set(.55*v,0,-.40*v)}else if(h.id==='power'){h.rig.rotation.x-=.8*v;h.rig.position.z-=.16*v}else if(h.id==='token'){h.rig.rotation.z+=.9*v;h.rig.position.z-=.21*v;h.rig.position.x-=.08*v}else if(h.id==='plate'){h.rig.rotation.set(.15,0,0);h.rig.position.set(.05,-.27-.18*v,-.65+.19*v)}
  if(h.detail){h.detail.visible=dt>240&&dt<810;if(h.bandageTail){let u=sm((dt-260)/370);h.bandageTail.scale.z=.25+u*.85;h.bandageTail.position.z=.07+.085*u;h.bandage.rotation.z=3*u;}if(h.token&&h.id==='token'){h.token.position.x=.17*cl((dt-260)/400,0,1);h.token.position.y=.12*Math.sin(Math.PI*cl((dt-260)/400,0,1));h.token.rotation.z=dt*.005}}
  if(dt>900){dropHeld(true)}}
  else if(h.phase==='aim'||h.phase==='fire'){
@@ -1309,9 +1399,9 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.7</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.8</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
 function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}menuPaused=pause;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));if($('online-btn'))$('online-btn').onclick=onlineMenu}
-function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход, даже если холостой по себе сохранил ход. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, зеркало или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
+function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход, даже если холостой по себе сохранил ход. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 
 function settingsPage(back='play'){if(online?.matched){log('Настройки доступны после онлайн-дуэли.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}returnPage=back;let sliders=[['master','Общая громкость','Все звуки'],['music','Музыка','Фоновый трек'],['effects','Эффекты','Выстрелы и предметы'],['brightness','Яркость','Экспозиция сцены']];setModal('<div class="eyebrow">ПАРАМЕТРЫ</div><h2>Настройки</h2><div class="section">ЗВУК И ИЗОБРАЖЕНИЕ</div>'+sliders.map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><div><input id="cfg-'+key+'" type="range" min="'+(key==='brightness'?.65:0)+'" max="'+(key==='brightness'?1.65:1)+'" step=".01" value="'+settings[key]+'"><div class="val" id="val-'+key+'">'+Math.round(settings[key]*100)+'%</div></div></div>').join('')+'<div class="field"><label for="cfg-quality">Качество 3D<small>Тени и разрешение рендера</small></label><select id="cfg-quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select></div>'+[['motion','Движение камеры','Тряска и вспышки'],['grain','Зерно','Ретро-эффект'],['tooltip','Подсказки','Название при наведении'],['shortcuts','Панель быстрого доступа','Дополнительные кнопки предметов']].map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><input id="cfg-'+key+'" type="checkbox" '+(settings[key]?'checked':'')+'></div>').join('')+'<div class="row"><button id="cfg-full" class="btn">ПОЛНЫЙ ЭКРАН</button><button id="cfg-reset" class="btn">СБРОСИТЬ</button><button id="back" class="btn primary">НАЗАД</button></div><div class="small">Настройки автоматически сохраняются в браузере.</div>','settings');
  sliders.forEach(([key])=>{$('cfg-'+key).oninput=e=>{settings[key]=+e.target.value;$('val-'+key).textContent=Math.round(settings[key]*100)+'%';saveSettings()}});$('cfg-quality').value=settings.quality;$('cfg-quality').onchange=e=>{settings.quality=e.target.value;saveSettings()};for(let key of ['motion','grain','tooltip','shortcuts'])$('cfg-'+key).onchange=e=>{settings[key]=e.target.checked;saveSettings()};$('cfg-full').onclick=()=>{try{if(!document.fullscreenElement)game.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{})}catch{}};$('cfg-reset').onclick=()=>{settings={...defaults};saveSettings();settingsPage(back)};$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
@@ -1326,7 +1416,7 @@ function loadRound(){if(s.winner)return finish();if(s.queue.length)return route(
  delay(()=>{hideCinema();finishCharge();sound('click');busy=false;log('');route()},2200)}
 function route(){if(mode!=='play')return;if(s.online){busy=s.turn!=='p'||!!online?.processing;if(!busy)clearShotNotice();render();return}if(s.winner){finish();return}if(!s.queue.length){loadRound();return}armed=false;dropHeld(true);busy=false;clearShotNotice();
  if(s.turn==='e'){busy=true;render();delay(()=>enemyTurn(),560)}else{render()}}
-function playerItem(i){if(!active())return;clearShotNotice();if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i],expected=ammoSummary(s).revision;log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound('item');render();delay(()=>{let before=ammoSnapshot(s),r=localAction('p','item',i,expected);lastShotVisual=null;if(r&&!validInspection(before,s,r,'p')){dropHeld(true);busy=false;log('Не удалось подтвердить проверку патрона.');render();return}if(!r){if(mode==='play'){busy=false;route()}return}let fxms=objectFx('p',r);dropHeld(true);render();log('Вы · '+ITEMS[r.id].name+' · '+r.msg);delay(()=>{if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
+function playerItem(i){if(!active())return;clearShotNotice();if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i],expected=ammoSummary(s).revision;log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound('item');render();delay(()=>{let before=ammoSnapshot(s),r=localAction('p','item',i,expected);lastShotVisual=null;if(r&&!validInspection(before,s,r,'p')){dropHeld(true);busy=false;log('Не удалось подтвердить проверку патрона.');render();return}if(!r){if(mode==='play'){busy=false;route()}return}let fxms=objectFx('p',r);if(r.id!=='mirror')dropHeld(true);render();log(r.id==='mirror'?'Видеокамера · поиск сигнала…':'Вы · '+ITEMS[r.id].name+' · '+r.msg);delay(()=>{if(r.id==='mirror'){dropHeld(true);log('Вы · '+ITEMS[r.id].name+' · '+r.msg)}if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
 function enemyTurn(){if(mode!=='play'||s.winner)return;let i=aiItem(s,'e');if(i>=0&&usable(s,'e',i)){let id=s.actor.e.inv[i],expected=ammoSummary(s).revision;log(CHAR[s.stage].name+' берёт '+ITEMS[id].name);animateItem('e',id,i);sound('item');delay(()=>{let r=localAction('e','item',i,expected),ms=0;if(!r&&mode!=='play')return;lastShotVisual=null;if(r){ms=objectFx('e',r);render();log(CHAR[s.stage].name+' · '+ITEMS[id].name+'. '+r.msg)}if(r?.empty)delay(loadRound,ms);else delay(()=>actShot('e',aiTarget(s,'e')),Math.max(390,ms))},1200);return}actShot('e',aiTarget(s,'e'))}
 function arm(){if(!active())return;clearShotNotice();log('');closeHint();if(armed&&held?.type==='weapon'){dropHeld(false);armed=false}else{holdWeapon();armed=held?.type==='weapon';}sound('click');render()}
 
@@ -1448,7 +1538,7 @@ async function drainOnline(ctx){
     if(side==='p'&&(held?.id!==r.id||held?.index!==ev.index||held?.type!=='item'))holdItem(ev.index);
     armed=false;closeHint(true);animateItem(side,r.id,ev.index);sound('item');log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name);
     await wait(side==='p'?980:1200);if(online!==ctx)return;
-    lastShotVisual=null;if(!validInspection(ammoSnapshot(s),ev.state,r,side))throw Error('Online inspection state mismatch');const duration=objectFx(side,r);dropHeld(true);s=ev.state;render();log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка'));await wait(duration);if(online!==ctx)return;
+    lastShotVisual=null;if(!validInspection(ammoSnapshot(s),ev.state,r,side))throw Error('Online inspection state mismatch');const duration=objectFx(side,r),cameraUse=side==='p'&&r.id==='mirror';if(!cameraUse)dropHeld(true);s=ev.state;render();let notice=(side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка');log(cameraUse?'Видеокамера · поиск сигнала…':notice);await wait(duration);if(online!==ctx)return;if(cameraUse){dropHeld(true);log(notice)}
    }else if(ev.kind==='shot'){
     if(!validAmmoView(ev.state)||!validShot(ammoSnapshot(s),ammoSnapshot(ev.state),r))throw Error('Online ammo state mismatch');
     if(side==='p'){if(held?.type!=='weapon')holdWeapon();aimHeld(r.target)}else prepareEnemyShot(r.target);
