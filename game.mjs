@@ -48,7 +48,7 @@ function mergeGeometryUnder(root, deep=true){
  root.updateWorldMatrix(true,true);
  const inv=root.matrixWorld.clone().invert(),buckets=new Map();
  const collect=o=>{
-  if(!o.isMesh||Array.isArray(o.material)||o.material.transparent||o.geometry.morphAttributes.position?.length||o.material.vertexColors)return;
+  if(!o.isMesh||o.userData.lanternPart||Array.isArray(o.material)||o.material.transparent||o.geometry.morphAttributes.position?.length||o.material.vertexColors)return;
   const key=o.material.uuid+':'+o.castShadow+':'+o.receiveShadow;
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(o);
@@ -109,7 +109,18 @@ function makeTable(p,accent,stage){let g=group(p,0,0,0);let wood=mat(0x46352c,.9
  for(let z of [-.97,.97]){mark(g,4.17,.012,0xbb8b69,0,z,1.123);mark(g,4.17,.013,0xbb8b69,0,z+(z>0?.51:-.51),1.123)}
  for(let x of [-1.95,-.85,.85,1.95]){mark(g,.012,1.1,0xa18b70,x,.99,1.123);mark(g,.012,1.1,0xa18b70,x,-.99,1.123)}
  return g}
-function fixture(p,x,y,z,col){let g=group(p,x,y,z);box(g,.26,.45,.13,RUST());bevel(g,.20,.31,.16,.03,glow(col,1.5),0,0,.075);for(let q of [-1,1])box(g,.022,.38,.20,METAL(),q*.105,0,.08);for(let yy of [-.17,.17])box(g,.24,.03,.20,METAL(),0,yy,.08);let light=new T.PointLight(col,4,4.8,1.8);light.position.set(0,0,.22);g.add(light)}
+function fixture(p,x,y,z,col){
+ const g=group(p,x,y,z);g.name='WallLantern';g.userData.lantern=true;
+ box(g,.26,.45,.085,RUST(),0,0,-.013);
+ // One hollow rectangular frame, not four intersecting coplanar metal boxes.
+ const frame=new T.Shape();frame.moveTo(-.12,-.20);frame.lineTo(.12,-.20);frame.lineTo(.12,.20);frame.lineTo(-.12,.20);frame.closePath();
+ const hole=new T.Path();hole.moveTo(-.090,-.164);hole.lineTo(-.090,.164);hole.lineTo(.090,.164);hole.lineTo(.090,-.164);hole.closePath();frame.holes.push(hole);
+ const rim=mesh(g,new T.ExtrudeGeometry(frame,{depth:.105,bevelEnabled:false,steps:1}),METAL(),0,0,.035);rim.name='LanternContinuousFrame';
+ const glass=bevel(g,.174,.322,.032,.009,glow(col,1.5),0,0,.108);glass.name='LanternGlass';
+ // Avoid moving self-shadow acne next to very bright emissive glass.
+ g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.userData.lanternPart=true}});
+ const light=new T.PointLight(col,4,4.8,1.8);light.position.set(0,0,.22);g.add(light);
+}
 function shelf(p,x,z,side=false){let g=group(p,x,0,z);if(side)g.rotation.y=Math.PI/2;let steel=mat(0x3d3836,.8,.45,'metal');for(let x of [-.77,.77])for(let z of [-.27,.27])box(g,.055,2.8,.055,steel,x,1.4,z);for(let y of [.15,.89,1.68,2.43])box(g,1.64,.072,.63,WOOD(),0,y,0);return g}
 function crate(p,x,y,z,w=.43,h=.33,d=.45){let g=group(p,x,y,z);box(g,w,h,d,WOOD(),0,h/2,0);for(let a of [-1,1]){box(g,.045,h+.01,d+.01,RUST(),a*(w/2-.06),h/2,0);box(g,w+.01,.045,d+.01,RUST(),0,h*.5+a*(h/2-.035),0)}return g}
 function cabinet(p,x,z,w=2.25){let g=group(p,x,0,z);bevel(g,w,.92,.65,.03,mat(0x4c4845,.75,.2,'metal'),0,.50,0);box(g,w+.08,.075,.7,WOOD(),0,1.0,0);for(let a of [-1,1])for(let j=0;j<2;j++){let xx=a*w*.245,yy=.29+j*.43;bevel(g,w*.47,.38,.04,.018,METAL(),xx,yy,.348);box(g,.24,.035,.06,BRASS(),xx,yy+.08,.385)}return g}
@@ -128,7 +139,7 @@ function roomWallMaterial(color,distressed=false){
  ctx.putImageData(im,0,0);
  if(distressed)for(let k=0;k<14;k++){let x=rng()*size,y=rng()*size,r=12+rng()*42;ctx.beginPath();for(let j=0;j<20;j++){let a=j*6.283/20,v=r*(.55+rng()*.45),xx=x+Math.cos(a)*v,yy=y+Math.sin(a)*v*.72;j?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.closePath();ctx.fillStyle='rgba(20,12,11,.16)';ctx.fill()}
  const tx=new T.CanvasTexture(cn);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;tx.wrapS=tx.wrapT=T.RepeatWrapping;
- return matCache[key]=new T.MeshStandardMaterial({map:tx,bumpMap:tx,bumpScale:.027,roughness:.96,metalness:0});
+ return matCache[key]=new T.MeshStandardMaterial({map:tx,bumpMap:tx,bumpScale:.014,roughness:.96,metalness:0});
 }
 function wallBox(p,w,h,d,m,x,y,z){
  const geo=new T.BoxGeometry(w,h,d),uv=geo.attributes.uv;
@@ -146,11 +157,11 @@ function roomPanels(p,i,wall,beam){
   for(let y of [.22,3.91])box(p,.16,.12,8.85,trim,sx*4.28,y,-.07);
  }
  // Framed rear wall, preserving the exit opening and a clear sign above the character.
- for(let x of [-3.34,-1.1,1.12])wallBox(p,2.13,3.87,.035,wall,x,2.04,-4.645);
+ for(let x of [-3.34,-1.1,1.12])wallBox(p,2.13,3.87,.026,wall,x,2.04,-4.636);
  for(let x of [-4.39,-2.26,0,2.28,3.83,4.37])if(Math.abs(x)>1e-3&&(i!==1||Math.abs(x)>3.8))box(p,.13,4.01,.16,trim,x,2.02,-4.54);
  for(let y of [.22,3.94]){box(p,6.65,.115,.14,trim,-1.03,y,-4.55);box(p,.64,.115,.14,trim,4.15,y,-4.55)}
  // The entry wall uses identical visible inset panels, not an unexplained stack of boxes.
- for(let x of [-3.34,-1.10,1.12])wallBox(p,2.13,3.87,.03,wall,x,2.04,4.245);
+ for(let x of [-3.34,-1.10,1.12])wallBox(p,2.13,3.87,.026,wall,x,2.04,4.237);
  for(let x of [-4.39,-2.26,0,2.26,3.84,4.36])box(p,.14,4.0,.13,trim,x,2.02,4.20);
 }
 function wallArt(p,txt,w,h,x,y,z,angle=0,opts={}){
@@ -466,18 +477,7 @@ function surfaceStroke(parent,d,pts,material,thick=.006){
  for(let k=1;k<verts.length;k++)link(parent,verts[k-1],verts[k],thick,thick,material,5);
 }
 function addHeadFeatures(g,d,i,hair,skin){
- // Locks are modeled only around the silhouette and rear so they never conceal the painted face.
- let rng=srand(400+i*183),long=d.id==='vitya'||d.id==='rostik'||d.id==='helin';
- let total=long?(d.id==='rostik'?28:20):12;
- for(let j=0;j<total;j++){
-   let a=Math.PI*.58+j/(total-1)*Math.PI*.84, v=.075+rng()*(long?.15:.06),row=sampleContour(d.head,v),half=(row[2]-row[1])*figWidth*.5;
-   let mid=(d.neck-v)*figHeight,x=(row[1]+row[2]-1)*figWidth*.5+Math.sin(a)*half*.92,z=.033+Math.cos(a)*row[3]*.83;
-   let shade=new T.Color(d.hair).multiplyScalar(.7+rng()*.55);
-   let m=mat(shade.getHex(),.94,0);
-   let len=long?.075+rng()*.045:.045+rng()*.03;
-   let lock=ell(g,x,mid,z,long?.040:.025,len,long?.04:.024,m,5,4);
-   lock.rotation.z=(rng()-.5)*.8;lock.rotation.x=(rng()-.5)*.65;
- }
+ // Hair stays on the sculpted head silhouette. No separate protruding facets.
  if(d.id==='helin'){
    let f=mat(0x161111,.65,.1);
    // Optical frames follow the exact brow and eye positions in the source art.
@@ -549,7 +549,7 @@ function makeOpponent(i){
    let a=group(torso,side*shX,shY,.01),elbowY=shY-.32;
    let upper=link(a,[0,.02,0],[side*.12,-.32,.10],.111,.147,cloth,10);
    let shoulder=ell(a,side*.005,-.035,.005,.14,.145,.15,cloth,10,7);shoulder.rotation.z=side*-.20;
-   let elbow=group(a,side*.12,-.32,.10),endY=.030-elbowY;
+   let elbow=group(a,side*.12,-.32,.10),endY=.062-elbowY;
    if(d.hood){
     link(elbow,[0,0,0],[-side*.115,endY,.40],.088,.118,cloth,10);
     link(elbow,[-side*.10,endY+.024,.348],[-side*.115,endY,.414],.092,.092,mat(0x302827,.96,0,'wall'),10);
@@ -558,8 +558,8 @@ function makeOpponent(i){
     link(elbow,[0,.025,-.025],[-side*.027,endY*.26,.10],.116,.116,cloth,10);
     link(elbow,[-side*.025,endY*.24,.09],[-side*.115,endY,.405],.075,.096,skin,10);
    }
-   let h=makeHand(skin,-side);h.position.set(-side*.115,endY,.405);h.scale.setScalar(1.09);h.rotation.y=side*.09;elbow.add(h);
-   return {a,elbow,h};
+   let h=makeHand(skin,-side);h.position.set(-side*.115,endY,.405);h.scale.setScalar(1.04);h.rotation.y=side*.09;elbow.add(h);
+   const arm={a,elbow,h};arm.rest=captureArm(arm);return arm;
  }
  leftArm=arm(-1);rightArm=arm(1);
  root.scale.set(1.62,1.48,1.14);
@@ -612,9 +612,11 @@ let secondaryFx=[];
 const FX_MS={scan:1850,scan2:1000,mirror:2300,randomScan:1050,boost:800,block:800,heal:900,eject:900,last:1100,swap:1000,flip:850,steal:2400,bag:1100,slots:1250,armor:750};
 function fxShell(parent,v){let p=group(parent);p.userData.shellType=v;let body=v===1?0xde362f:v===0?0x6ab8ed:0x51483e;cyl(p,.045,.045,.22,v==null?smoothMat(body,.65,.3):(matCache['shell-'+v]??=new T.MeshBasicMaterial({color:body})),0,0,0,Math.PI/2,0,0,20);cyl(p,.047,.047,.044,BRASS(),0,0,.11,Math.PI/2,0,0,20);return p}
 function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(200,192,185,.72)');g.addColorStop(.38,'rgba(181,175,169,.36)');g.addColorStop(1,'rgba(155,146,141,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return texCache.fxSmoke=new T.CanvasTexture(c)}
-function releaseObjectFx(f){if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
+function releaseObjectFx(f){if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
 function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
+ if(id==='chipmunk')duration=2900;
  let f={g,kind,id,side,duration,start:performance.now(),parts:[],owned:[]};let p=f.parts,dir=side==='p'?1:-1;
+ if(id==='chipmunk'){f.sixSeven=true;if(side==='p'&&viewRig)makeSixSevenView(f)}
  function prop(id,x=0,y=0,z=0){let a=makeProp(id);a.position.set(x,y,z);g.add(a);p.push(a);return a}
  function textPlate(label,x=0,y=.4,z=.08){let a=sign(g,label,.45,.115,x,y,z,{bg:'#211b19',fg:'#d9cbbb',size:48,emit:.28});a.material.map&&f.owned.push(a.material);return a}
  if(id==='lens'&&side==='p'){
@@ -687,7 +689,41 @@ function updateObjectFx(now){secondaryFx=secondaryFx.filter(f=>{let t=(now-f.sta
  }
  else if(f.kind==='steal'){let u=sm(t,0,.56),v=sm(t,.53,1);f.tool.position.copy(f.from).lerp(f.victimStart,u);f.tool.position.y+=Math.sin(Math.PI*u)*.24;f.tool.rotation.y=Math.atan2(f.victimStart.x,f.victimStart.z);f.tool.position.y+=v*.15;f.victim.position.copy(f.victimStart).add(new T.Vector3(Math.sign(f.victimStart.x||1)*v*1.6,.2*Math.sin(Math.PI*v)-v*v*1.1,v*.28));f.victim.rotation.set(v*5,0,v*7)}
  else if(f.kind==='bag'||f.kind==='slots'){f.tool.rotation.z=f.kind==='bag'?.12*k:0;let flap=f.tool.getObjectByName('bagFlap');if(flap)flap.rotation.x=-1.05*sm(t,.12,.43)*(1-sm(t,.78,1));if(f.reward){let u=sm(t,.43,.83);f.reward.position.set(.36*u,.12+.30*Math.sin(Math.PI*u),.09);f.reward.scale.setScalar(Math.max(.01,u*.8));f.reward.rotation.y=u*2.4}if(f.reels){for(let j=0;j<3;j++){let reel=f.reels[j*4].parent;reel.rotation.x=(2*Math.PI*(3+j)+f.slotOutcome*Math.PI/2)*sm(t,0,.70+j*.05)}f.label.visible=t>.79}}
+ if(f.sixSeven)tickSixSeven(f,t);
  return true})}
+function makeSixSevenView(f){
+ const rig=f.gestureRig=group(viewRig),skin=smoothMat(0xb58062,.83),sleeve=mat(0x28272a,.97,0,'wall');
+ rig.name='SixSevenFirstPerson';f.gestureArms=[];
+ for(const side of [-1,1]){
+  const h=makeHand(skin,side,0);h.scale.setScalar(.78);rig.add(h);
+  const a=cyl(rig,.075,.09,.43,sleeve,0,0,0,0,0,0,14),b=cyl(rig,.062,.075,.44,sleeve,0,0,0,0,0,0,14);
+  f.gestureArms.push({side,h,a,b,shoulder:new T.Vector3(side*.32,-.59,-.12)});
+ }
+ rig.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false}});
+}
+function tickSixSeven(f,t){
+ // Alternating palms-up "weighing" gesture: left rises on six, right on seven.
+ const sm=T.MathUtils.smoothstep,amount=sm(t,0,.14)*(1-sm(t,.82,1)),wave=Math.sin((t-.08)*Math.PI*4.4);
+ if(f.side==='e'){
+  if(!leftArm||!rightArm||opponentFallen)return;
+  for(const [arm,side] of [[leftArm,-1],[rightArm,1]]){
+   const wrist=new T.Vector3(side*.46,.38-side*.14*wave,.45+.035*wave*side);
+   const palm=new T.Quaternion().setFromEuler(new T.Euler(-.10,side*.11,side*(Math.PI-.14)));
+   solveClapArm(arm,arm.rest,side,wrist,amount,palm,0);
+  }
+  headPivot.rotation.z+=.05*wave*amount;
+ }else if(f.gestureRig){
+  for(const {side,h,a,b,shoulder} of f.gestureArms){
+   const wrist=new T.Vector3(side*.28,-.35-side*.10*wave,-.65).lerp(new T.Vector3(side*.42,-.75,-.30),1-amount);
+   const d=wrist.clone().sub(shoulder),l=T.MathUtils.clamp(d.length(),.04,.861),dir=d.normalize();
+   const along=(.43*.43-.44*.44+l*l)/(2*l),height=Math.sqrt(Math.max(0,.43*.43-along*along));
+   const pole=new T.Vector3(side*.65,-1,.18);pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+   const elbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(pole,height),end=shoulder.clone().addScaledVector(dir,l);
+   h.position.copy(end);h.rotation.set(-.12,Math.PI-side*.13,side*(Math.PI-.12));
+   for(const [m,p,q] of [[a,shoulder,elbow],[b,elbow,end]]){m.position.copy(p).lerp(q,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),q.clone().sub(p).normalize())}
+  }
+ }
+}
 function leylaTag(){let g=group(null);ring(g,.084,.018,mat(0x6f3026,.88,0),0,.025,0,Math.PI/2);bevel(g,.105,.038,.078,.008,BRASS(),0,.04,.075);return g}
 function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,key=rs===state.stage?rs:rs+':'+state.stage;if(stage3d!==key){interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage)}updateMonitor(state);updateEquipment(state);
  const signature=JSON.stringify(['p','e'].map(k=>[state.actor[k].inv,state.actor[k].slots]));if(rootItems.userData.signature===signature)return;rootItems.userData.signature=signature;clearItems();hoverObject=null;chosenObject=null;
@@ -774,7 +810,7 @@ function cleanAnim(keepVoice=false){if(!keepVoice)voices.reset();clearStory();op
 function chosen(side,index){chosenObject=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index)||null}
 function applyGraphics(){if(!renderer)return;let q=settings.quality;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q==='low'?.78:q==='high'?1.5:1.05));renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMappingExposure=settings.brightness;renderer.setSize($('viewport').clientWidth,$('viewport').clientHeight,false);$('grain').style.opacity=settings.grain?.26:0;game.classList.toggle('no-motion',!settings.motion)}
 function sizeScene(){if(!renderer)return;let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=w/h<.85?82:w/h<1.3?68:59;camera.updateProjectionMatrix()}
-function initScene(){try{renderer=new T.WebGLRenderer({canvas:$('viewport'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;scene=new T.Scene();camera=new T.PerspectiveCamera(47,1,.05,50);camera.position.set(0,2.15,3.05);camera.lookAt(0,1.57,-1.05);scene.add(camera);setupViewRig();clock.start();sizeScene();applyGraphics();window.addEventListener('resize',sizeScene);setupLook();renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();$('fatal').textContent='Графический контекст потерян. Перезагрузите страницу.';$('fatal').hidden=false});requestAnimationFrame(frame);return true}catch(err){console.error(err);$('fatal').hidden=false;$('fatal').textContent='WebGL недоступен. Откройте файл в Chrome/Firefox с аппаратным ускорением.';return false}}
+function initScene(){try{renderer=new T.WebGLRenderer({canvas:$('viewport'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;scene=new T.Scene();camera=new T.PerspectiveCamera(47,1,.12,40);camera.position.set(0,2.15,3.05);camera.lookAt(0,1.57,-1.05);scene.add(camera);setupViewRig();clock.start();sizeScene();applyGraphics();window.addEventListener('resize',sizeScene);setupLook();renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();$('fatal').textContent='Графический контекст потерян. Перезагрузите страницу.';$('fatal').hidden=false});requestAnimationFrame(frame);return true}catch(err){console.error(err);$('fatal').hidden=false;$('fatal').textContent='WebGL недоступен. Откройте файл в Chrome/Firefox с аппаратным ускорением.';return false}}
 function pick(event){let rect=$('viewport').getBoundingClientRect();mouse.x=(event.clientX-rect.left)/rect.width*2-1;mouse.y=-(event.clientY-rect.top)/rect.height*2+1;pointer.x=mouse.x;pointer.y=mouse.y;if(!scene||!camera)return null;raycaster.setFromCamera(mouse,camera);let hits=raycaster.intersectObjects(interact.filter(x=>x.visible),true);for(let h of hits){let o=ancestor(h.object);if(o)return o}return null}
 function pickMove(event){let n=performance.now();if(n-lastPickAt<32)return;lastPickAt=n;if(mode!=='play'||busy){hoverObject=null;$('hoverlabel').hidden=true;return}hoverObject=pick(event);let h=$('hoverlabel');if(hoverObject&&settings.tooltip){let d=hoverObject.userData.interaction;h.textContent=d.type==='item'?ITEMS[d.id].name:d.type==='weapon'?'Взять '+ROOMDATA[s.roomStage??s.stage].label.toLowerCase():CHAR[s.stage].title;h.style.left=Math.min(event.clientX+13,window.innerWidth-142)+'px';h.style.top=Math.max(15,event.clientY-37)+'px';h.hidden=false;$('viewport').style.cursor='pointer'}else{h.hidden=true;$('viewport').style.cursor='default'}}
 function pickClick(event){if(mode!=='play'||busy)return;let o=pick(event);if(!o)return;let d=o.userData.interaction;if(d.type==='weapon')arm();else if(d.type==='item')inspect(d.index,d.side==='e');else if(d.type==='opponent'&&armed&&active())actShot('p','e')}
@@ -784,7 +820,7 @@ const REACTION_NAMES=['Витя: пугающий рывок','Ростик: б�
 let bossReaction=null;
 const ease01=(a,b,t)=>T.MathUtils.smoothstep(t,a,b);
 function captureArm(a){return {a:a.a.quaternion.clone(),elbow:a.elbow.quaternion.clone(),h:a.h.quaternion.clone(),p:a.a.position.clone()}}
-function restoreArm(a,base){if(!a||!base)return;a.a.quaternion.copy(base.a);a.elbow.quaternion.copy(base.elbow);a.h.quaternion.copy(base.h);a.a.position.copy(base.p)}
+function restoreArm(a,base){if(!a||!base)return;a.a.quaternion.copy(base.a);a.elbow.quaternion.copy(base.elbow);a.h.quaternion.copy(base.h);a.a.position.copy(base.p);setHandGrip(a.h,0)}
 function clearBossReaction(){
  let r=bossReaction;if(!r)return;
  if(torso){torso.position.copy(r.torsoPosition);torso.quaternion.copy(r.torsoQ)}
@@ -811,15 +847,31 @@ function beginBossReaction(stage,result,now=performance.now()){
  }
  return r.duration;
 }
-function solveClapArm(arm,base,side,wrist,amount){
+function solveClapArm(arm,base,side,wrist,amount,handOrientation=null,grip=.65){
  // 2-bone solution in torso coordinates, with palms facing one another.
  let S=base.p,upper=arm.elbow.position.clone(),lower=arm.h.position.clone(),L1=upper.length(),L2=lower.length(),D=wrist.clone().sub(S),dist=T.MathUtils.clamp(D.length(),Math.abs(L1-L2)+.002,L1+L2-.002);
  let dir=D.normalize(),along=(L1*L1-L2*L2+dist*dist)/(2*dist),h=Math.sqrt(Math.max(0,L1*L1-along*along));
  let pole=new T.Vector3(side,-.45,.02);pole.addScaledVector(dir,-pole.dot(dir)).normalize();let e=dir.clone().multiplyScalar(along).addScaledVector(pole,h);
  let q1=new T.Quaternion().setFromUnitVectors(upper.clone().normalize(),e.clone().normalize());
  let localEnd=dir.clone().multiplyScalar(dist).sub(e).applyQuaternion(q1.clone().invert()),q2=new T.Quaternion().setFromUnitVectors(lower.clone().normalize(),localEnd.normalize());
- let desiredHand=new T.Quaternion().setFromEuler(new T.Euler(-.08,0,-side*Math.PI/2)), qHand=q1.clone().multiply(q2).invert().multiply(desiredHand);
- arm.a.quaternion.copy(base.a).slerp(q1,amount);arm.elbow.quaternion.copy(base.elbow).slerp(q2,amount);arm.h.quaternion.copy(base.h).slerp(qHand,amount);
+ let desiredHand=handOrientation||new T.Quaternion().setFromEuler(new T.Euler(-.08,0,-side*Math.PI/2)), qHand=q1.clone().multiply(q2).invert().multiply(desiredHand);
+ arm.a.quaternion.copy(base.a).slerp(q1,amount);arm.elbow.quaternion.copy(base.elbow).slerp(q2,amount);arm.h.quaternion.copy(base.h).slerp(qHand,amount);setHandGrip(arm.h,grip*amount);
+}
+function ensureHandClearance(){
+ if(!opponent||opponentFallen||transitionAnim?.type==='fall'||!leftArm||!rightArm)return;
+ torso.updateWorldMatrix(true,true);
+ for(const [arm,side] of [[leftArm,-1],[rightArm,1]]){
+  for(let pass=0;pass<4;pass++){
+   const bb=new T.Box3().setFromObject(arm.h,true);
+   if(bb.max.z< -1.78||bb.min.z>1.78||bb.max.x< -2.37||bb.min.x>2.37)break;
+   const top=(bb.min.z< -1.67&&bb.max.z> -1.78)||bb.min.z<1.78&&bb.max.z>1.67?1.222:1.123;
+   if(bb.min.y>=top)break;
+   const w=arm.h.getWorldPosition(new T.Vector3());w.y+=top-bb.min.y+.005;
+   const current=arm.a.quaternion.clone().multiply(arm.elbow.quaternion).multiply(arm.h.quaternion);
+   solveClapArm(arm,arm.rest,side,torso.worldToLocal(w),1,current,arm.h.userData.grip||0);
+   torso.updateWorldMatrix(true,true);
+  }
+ }
 }
 let launcherTemplate=null;
 function makeLauncher(){
@@ -847,9 +899,9 @@ function tickBossReaction(now){
  torso.position.copy(r.torsoPosition);torso.quaternion.copy(r.torsoQ);headPivot.quaternion.copy(r.headQ);restoreArm(leftArm,r.l);restoreArm(rightArm,r.r);
  if(r.stage===0){
   let rise=ease01(0,.18,t)*(1-ease01(.72,.98,t)),lunge=ease01(.14,.37,t)*(1-ease01(.62,.95,t));
-  torso.position.y+=.30*rise-.30*lunge;torso.position.z+=2.10*lunge*move;torso.rotation.x+=.30*lunge;
+  torso.position.y+=.30*rise-.30*lunge;torso.position.z+=1.36*lunge*move;torso.rotation.x+=.21*lunge;
   headPivot.rotation.x-=.19*lunge;headPivot.rotation.z+=.08*lunge;
-  setArm(leftArm,r.l,-.65*lunge,0,.15*lunge,-.32*lunge);setArm(rightArm,r.r,-.7*lunge,0,-.15*lunge,-.35*lunge);
+  for(const [arm,base,side] of [[leftArm,r.l,-1],[rightArm,r.r,1]]){const palm=new T.Quaternion().setFromEuler(new T.Euler(.12*lunge,side*.09,side*.09));solveClapArm(arm,base,side,new T.Vector3(side*.43,.08+.17*lunge,.48+.14*lunge),lunge,palm,0)}
  }else if(r.stage===1){
   let laugh=Math.sin(t*Math.PI*13)*envelope,back=Math.sin(t*Math.PI*6)*envelope;
   torso.position.y+=.035*Math.abs(laugh);torso.rotation.x-=.10*envelope+.06*laugh;torso.rotation.z+=.055*back;
@@ -874,8 +926,8 @@ function tickBossReaction(now){
   }
  }else{
   let phase=Math.max(0,(t-.15)/.70),clap=.5+.5*Math.cos(phase*Math.PI*6),gap=.060+.28*clap;
-  solveClapArm(leftArm,r.l,-1,new T.Vector3(-gap,.42,.64),envelope);
-  solveClapArm(rightArm,r.r,1,new T.Vector3(gap,.42,.64),envelope);
+  solveClapArm(leftArm,r.l,-1,new T.Vector3(-gap,.42,.64),envelope,null,0);
+  solveClapArm(rightArm,r.r,1,new T.Vector3(gap,.42,.64),envelope,null,0);
   headPivot.rotation.x-=.075*envelope;headPivot.rotation.z+=.04*Math.sin(phase*Math.PI*6)*envelope;torso.rotation.x+=.04*envelope;
  }
 }
@@ -937,7 +989,7 @@ function tickTransition(now,cpos,dir){
 function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.hidden)return;let frameGap=mode!=="play"?1000/18:settings.quality==="low"?1000/40:1000/60;if(now-lastRenderAt<frameGap-2)return;lastRenderAt=now;let dt=Math.min(.05,clock.getDelta());animTime+=dt;if(prologue){tickPrologue(now);return}if(!room)return;let motion=settings.motion?1:0;let narrow=camera.aspect<.85;let z=narrow?3.75:camera.aspect<1.25?3.45:camera.aspect<1.65?3.20:3.04;let cpos=new T.Vector3(Math.sin(animTime*.8)*.008*motion,narrow?2.36:2.16,z);let pitch=-.22+lookPitch-(loadAnim?.17*motion:0),yaw=lookYaw;let dir=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));if(loadAnim)cpos.y+=.10*motion;let look=cpos.clone().addScaledVector(dir,6);
 
  if(playerChair)playerChair.position.z=z+.12;
- if(opponent){opponent.position.x=0;opponent.position.z=-1.87;opponent.rotation.z=0;opponent.position.y=1.10+Math.sin(animTime*1.35)*.012*motion;opponent.rotation.y=Math.sin(animTime*.6)*.021*motion;headPivot.rotation.x=Math.sin(animTime*1.23)*.028*motion;headPivot.rotation.z=Math.sin(animTime*.69)*.025*motion;leftArm.a.rotation.set(0,0,0);rightArm.a.rotation.set(0,0,0);leftArm.elbow.rotation.set(0,0,0);rightArm.elbow.rotation.set(0,0,0);
+ if(opponent){opponent.position.x=0;opponent.position.z=-1.87;opponent.rotation.z=0;opponent.position.y=1.10+Math.sin(animTime*1.35)*.012*motion;opponent.rotation.y=Math.sin(animTime*.6)*.021*motion;headPivot.rotation.x=Math.sin(animTime*1.23)*.028*motion;headPivot.rotation.z=Math.sin(animTime*.69)*.025*motion;restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);
  if(sceneMode==='enemy'){headPivot.rotation.x=-.10;opponent.rotation.x=.025}else opponent.rotation.x=0;
  updateEnemyItem(now);
  if(weapon&&!loadAnim){weapon.visible=!(held?.type==='weapon')&&!(shotAnim?.side==='p');weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,-.12,0);}
@@ -945,16 +997,61 @@ function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.
  if(shotAnim){let hit=updateShotFx(now);if(hit){cpos.x+=Math.sin(now*.067)*hit*.045*motion;cpos.y+=hit*.026*motion;if(shotAnim?.target==='e')headPivot.rotation.x+=hit*.14*motion}}
  }
  for(let o of itemModels){o.position.copy(o.userData.base);let d=o.userData.interaction;if(active()&&(hoverObject===o||hoverObject?.userData.interaction?.side===d.side&&hoverObject?.userData.interaction?.index===d.index))o.position.y+=.035;o.visible=!(held?.type==='item'&&held.side===d.side&&held.index===d.index);if(actorAnim?.side==='e'&&!actorAnim.button&&actorAnim.source===o&&now-actorAnim.start>actorAnim.duration*.20)o.visible=false}
- if(opponentFallen){opponent.position.x=-.88;opponent.position.y=-.70;opponent.position.z=-2.05;opponent.rotation.z=1.08;opponent.rotation.x=-.25;}if(!transitionAnim&&secondaryFx.some(f=>f.chamber)&&settings.motion){cpos.z-=.19;cpos.y+=.10;dir.set(0,-.34,-1).normalize();}let roll=tickTransition(now,cpos,dir)||0;if(playerFallen&&!transitionAnim){let pose=playerFallPose(1,z,narrow?2.36:2.16);cpos.copy(pose.pos);dir.copy(pose.look).sub(cpos).normalize();roll=pose.roll;}if(freedomComplete&&!transitionAnim){const p=freedomPose(1,z,narrow?2.36:2.16,transitionPose);cpos.copy(p.pos);dir.copy(p.look).sub(cpos).normalize();roll=0;}camera.position.lerp(cpos,transitionAnim&&['entry','exit','playerFall','freedom'].includes(transitionAnim.type)||playerFallen||freedomComplete?1:.16);camera.lookAt(camera.position.clone().addScaledVector(dir,6));if(roll)camera.rotateZ(roll);camera.updateMatrixWorld(true);updateHeld(now);tickBossReaction(now);updateEquipment(s,!bossReaction&&!enemyAim);tickEnemyAim(now);updateObjectFx(now);if(renderer.shadowMap.enabled){const gap=settings.quality==="high"?40:85;if(now-lastShadowAt>gap){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}}renderer.render(scene,camera);frameCount++;
+ if(opponentFallen){opponent.position.x=-.88;opponent.position.y=-.70;opponent.position.z=-2.05;opponent.rotation.z=1.08;opponent.rotation.x=-.25;}if(!transitionAnim&&secondaryFx.some(f=>f.chamber)&&settings.motion){cpos.z-=.19;cpos.y+=.10;dir.set(0,-.34,-1).normalize();}let roll=tickTransition(now,cpos,dir)||0;if(playerFallen&&!transitionAnim){let pose=playerFallPose(1,z,narrow?2.36:2.16);cpos.copy(pose.pos);dir.copy(pose.look).sub(cpos).normalize();roll=pose.roll;}if(freedomComplete&&!transitionAnim){const p=freedomPose(1,z,narrow?2.36:2.16,transitionPose);cpos.copy(p.pos);dir.copy(p.look).sub(cpos).normalize();roll=0;}camera.position.lerp(cpos,transitionAnim&&['entry','exit','playerFall','freedom'].includes(transitionAnim.type)||playerFallen||freedomComplete?1:.16);camera.lookAt(camera.position.clone().addScaledVector(dir,6));if(roll)camera.rotateZ(roll);camera.updateMatrixWorld(true);updateHeld(now);tickBossReaction(now);updateEquipment(s,!bossReaction&&!enemyAim);tickEnemyAim(now);updateObjectFx(now);ensureHandClearance();if(renderer.shadowMap.enabled){const gap=settings.quality==="high"?40:85;if(now-lastShadowAt>gap){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}}renderer.render(scene,camera);frameCount++;
 }
 
 // Independently built solid props: worn surfaces, rounded bevels, manufactured details.
 function smoothMat(color,rough=.63,metalness=.1){let k='smooth-'+color+'-'+rough+'-'+metalness;return matCache[k]??=new T.MeshStandardMaterial({color,roughness:rough,metalness})}
-function makeHand(skin,side){
- let g=group(null);g.userData.thumbSide=side;let nail=smoothMat(0x9b7364,.72),joint=smoothMat(0x8b5747,.78);
- ell(g,0,0,.035,.092,.052,.113,skin,16,10);ell(g,side*.046,-.024,.018,.052,.038,.071,skin,12,8);
- for(let i=0;i<4;i++){let x=(i-1.5)*.043,L=[.102,.139,.145,.116][side>0?i:3-i],z=.107;ell(g,x,.006,z,.026,.026,.029,skin,12,8);link(g,[x,0,z],[x,-.017,z+L*.48],.025,.023,skin,12);ell(g,x,-.017,z+L*.48,.023,.024,.024,skin,12,8);link(g,[x,-.017,z+L*.48],[x,-.056,z+L*.82],.022,.019,skin,12);ell(g,x,-.061,z+L*.87,.020,.023,.028,skin,12,8);ell(g,x,-.045,z+L*.88,.013,.006,.018,nail,10,6);link(g,[x-.012,-.003,z+.022],[x+.013,-.003,z+.022],.002,.002,joint,6);}
- link(g,[side*.063,-.012,.00],[side*.12,-.025,.062],.033,.029,skin,12);ell(g,side*.12,-.025,.062,.032,.031,.034,skin,12,8);link(g,[side*.12,-.025,.062],[side*.105,-.061,.12],.027,.023,skin,12);ell(g,side*.105,-.061,.12,.026,.025,.031,skin,12,8);mergeGeometryUnder(g,true);return g
+function handMaterial(skin){
+ const key='hand-'+skin.uuid;if(!matCache[key]){const m=skin.clone();m.flatShading=false;m.vertexColors=true;m.roughness=.91;matCache[key]=m}
+ return matCache[key];
+}
+// Swept closed surface, continuous from each finger root to its rounded tip.
+// Matching open/curled topology lets the same hand articulate without detached joints.
+function handStrip(parent,rest,curled,material,nail=false){
+ const n=14,pos=[],morph=[],col=[],uv=[],ix=[];
+ function rowsToVertices(rows,dst,colors=false){
+  for(let j=0;j<rows.length;j++){
+   const [x,y,z,rx,ry]=rows[j],before=rows[Math.max(0,j-1)],after=rows[Math.min(rows.length-1,j+1)];
+   const tangent=new T.Vector3(after[0]-before[0],after[1]-before[1],after[2]-before[2]).normalize();
+   let u=new T.Vector3(1,0,0);u.addScaledVector(tangent,-u.dot(tangent)).normalize();
+   const v=tangent.clone().cross(u).normalize();
+   for(let k=0;k<=n;k++){let a=k*2*Math.PI/n,c=Math.cos(a),si=Math.sin(a);
+    dst.push(x+rx*c*u.x+ry*si*v.x,y+rx*c*u.y+ry*si*v.y,z+rx*c*u.z+ry*si*v.z);
+    if(colors){let shade=1-.055*Math.max(0,-si);const tip=nail&&j>=rows.length-4&&j<rows.length-1&&si>.67&&Math.abs(c)<.76;
+     col.push(shade*(tip?1.13:1),shade*(tip?1.15:1),shade*(tip?1.16:1));uv.push(k/n,j/(rows.length-1));}
+   }
+  }
+ }
+ rowsToVertices(rest,pos,true);rowsToVertices(curled||rest,morph);
+ for(let j=0;j<rest.length-1;j++)for(let k=0;k<n;k++){let a=j*(n+1)+k,b=a+n+1;ix.push(a,a+1,b,b,a+1,b+1)}
+ for(let k=1;k<n-1;k++){let last=(rest.length-1)*(n+1);ix.push(0,k+1,k,last,last+k,last+k+1)}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(ix);geo.computeVertexNormals();
+ if(curled){
+  const target=geo.clone();target.setAttribute('position',new T.Float32BufferAttribute(morph,3));target.computeVertexNormals();
+  geo.morphAttributes.position=[target.attributes.position];geo.morphAttributes.normal=[target.attributes.normal];target.dispose();
+ }
+ return mesh(parent,geo,material);
+}
+function setHandGrip(hand,amount){if(!hand)return;hand.traverse(o=>{if(o.morphTargetInfluences?.length)o.morphTargetInfluences[0]=T.MathUtils.clamp(amount,0,1)});hand.userData.grip=amount}
+function makeHand(skin,side,grip=0){
+ const g=group(null),m=handMaterial(skin);g.name='ArticulatedHand';g.userData.thumbSide=side;
+ const palm=[[-.060,0,.043,.031],[-.037,0,.056,.034],[-.006,.002,.071,.037],[.030,.006,.085,.039],[.060,.008,.089,.034],[.091,.008,.082,.025],[.115,.005,.066,.013],[.122,.004,.046,.006]].map(([z,y,w,h])=>[side*.006,y,z,w,h]);
+ handStrip(g,palm,null,m);
+ for(let i=0;i<4;i++){
+  const k=side>0?3-i:i,L=[.116,.138,.128,.096][k],x=(i-1.5)*.043,z=.086-.010*(k===3?1:0),spread=(i-1.5)*.009;
+  const rest=[],closed=[],profile=[0,.13,.30,.48,.64,.78,.89,.96,1];
+  for(let j=0;j<profile.length;j++){
+   const t=profile[j],r=(k===3?.017:.0205)*[.87,1,.97,.92,.89,.86,.75,.48,.08][j];
+   rest.push([x+spread*t,.006-.011*t-.012*t*t,z+L*t,r,r*.79]);
+   const bend=t*1.54;
+   closed.push([x+spread*t*.35,.006-L*(1-Math.cos(bend))*.73,z+L*Math.sin(bend)*.72,r,r*.82]);
+  }
+  const finger=handStrip(g,rest,closed,m,true);finger.name='AnatomicalFinger'+i;
+ }
+ const thumb=[[side*.055,-.005,-.004,.027,.028],[side*.079,-.004,.020,.027,.024],[side*.098,-.007,.043,.023,.021],[side*.114,-.013,.064,.021,.019],[side*.124,-.020,.088,.019,.016],[side*.124,-.024,.107,.016,.014],[side*.120,-.026,.117,.009,.009],[side*.116,-.027,.121,.002,.002]];
+ const grasp=thumb.map(([x,y,z,w,h],j)=>[x-side*.039*(j/7)**2,y-.027*(j/7)**2,z-.009*(j/7),w,h]);
+ const digit=handStrip(g,thumb,grasp,m,true);digit.name='AnatomicalThumb';setHandGrip(g,grip);return g;
 }
 function details(id,g){
  const s=smoothMat(0x74716b,.46,.66),br= smoothMat(0x826245,.59,.65),dark=smoothMat(0x242125,.63,.4);
@@ -1349,8 +1446,8 @@ function setupViewRig(){viewRig=group(camera);let light=new T.PointLight(0xffdfb
 function modelInGrip(type,id,source,side='p',index=-1){
  if(!viewRig||!camera)return;
  dropHeld(true);let rig=group(viewRig),obj=type==='weapon'?(id==='launcher'?makeLauncher():makeWeapon(id)):makeProp(id);obj.updateMatrixWorld(true);let b=new T.Box3().setFromObject(obj),dim=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());obj.position.sub(center);let scale=type==='weapon'?.67/Math.max(dim.x,dim.z):(id==='mirror'?.31:.24)/Math.max(dim.x,dim.y,dim.z);obj.scale.multiplyScalar(scale);obj.position.multiplyScalar(scale);rig.add(obj);
- let skin=smoothMat(0xb58062,.83),sleeve=mat(0x28272a,.97,0,'wall'),hand=makeHand(skin,1);hand.scale.setScalar(.78);hand.position.set(.107,-.038,.105);hand.rotation.set(.12,Math.PI+.25,-.40);rig.add(hand);
- let lhand=null;if(type==='weapon'||id==='mirror'){lhand=makeHand(skin,-1);lhand.scale.setScalar(.68);lhand.position.set(-.095,-.06,-.10);lhand.rotation.set(.1,Math.PI-.35,.4);rig.add(lhand);}
+ let skin=smoothMat(0xb58062,.83),sleeve=mat(0x28272a,.97,0,'wall'),hand=makeHand(skin,1,.92);hand.scale.setScalar(.78);hand.position.set(.107,-.038,.105);hand.rotation.set(.12,Math.PI+.25,-.40);rig.add(hand);
+ let lhand=null;if(type==='weapon'||id==='mirror'){lhand=makeHand(skin,-1,.87);lhand.scale.setScalar(.68);lhand.position.set(-.095,-.06,-.10);lhand.rotation.set(.1,Math.PI-.35,.4);rig.add(lhand);}
  if(type==='item'){hand.position.set(.065,-.058,.09);hand.rotation.set(-.4,Math.PI+.50,-.5)}
  if(type==='weapon'&&obj.userData.grips){for(let [h,i] of [[lhand,0],[hand,1]]){h.position.copy(new T.Vector3(...obj.userData.grips[i]).multiply(obj.scale).add(obj.position));h.position.x+=i===0?-.025:.018;h.position.y-=.022;h.scale.setScalar(.68)}}
  let armGroup=group(viewRig),arms=[];for(let [h,side] of [[hand,1],[lhand,-1]])if(h){
@@ -1416,12 +1513,12 @@ function poseSelfHands(h){
  if(!h.grips||h.type!=='weapon')return;
  const t=h.selfBlend||0,qInv=h.rig.quaternion.clone().invert();
  for(let b of h.grips){
-  b.h.position.copy(b.pos);b.h.quaternion.copy(b.q);
+  b.h.position.copy(b.pos);b.h.quaternion.copy(b.q);setHandGrip(b.h,b.side===1?.92:.87);
   if(!t)continue;
   // Right hand grips the side facing its shoulder; the support hand releases and lowers.
   let p=b.side===1?b.pos.clone():new T.Vector3(-.34,-.68,-.38).sub(h.rig.position).applyQuaternion(qInv).divideScalar(h.rig.scale.x);
   if(b.side===1)p.x=-Math.abs(b.pos.x)-.025;
-  b.h.position.lerp(p,t);
+  b.h.position.lerp(p,t);setHandGrip(b.h,b.side===1?.92:.87*(1-t));
   let neutral=h.fromQ.clone().multiply(b.q),natural=new T.Quaternion().setFromEuler(new T.Euler(b.side===1?-.10:.12,b.side===1?Math.PI+.25:Math.PI-.45,b.side===1?-.32:.20));
   b.h.quaternion.copy(qInv.clone().multiply(neutral.slerp(natural,t)));
  }
@@ -1520,7 +1617,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.13</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.14</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
 function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));if($('online-btn'))$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 

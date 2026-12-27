@@ -23,6 +23,37 @@ assert(reactionAllowed({actor:'e',target:'p',v:1,loss:1}),'boss damage reaction'
 for(let stage=0;stage<5;stage++){
  s=initial(stage,false);replenish(s);syncScene(s);scene.updateMatrixWorld(true);
  assert(itemModels.length===8,'initial item count');
+ // All five rooms: non-overlapping lamp frames and no self-shadowed emissive parts.
+ const lanterns=[];room.traverse(o=>{if(o.userData.lantern)lanterns.push(o)});
+ assert(lanterns.length===4,'four wall lanterns room '+stage);
+ for(const l of lanterns){
+  const ring=l.getObjectByName('LanternContinuousFrame'),glass=l.getObjectByName('LanternGlass');
+  assert(ring&&glass&&ring.geometry.parameters.shapes.holes.length===1,'continuous frame');
+  assert(l.children.filter(o=>o.isMesh).length===3,'no overlapping separate trim');
+  assert(l.children.filter(o=>o.isMesh).every(o=>!o.receiveShadow&&!o.castShadow),'no lantern shadow acne');
+  assert(new T.Box3().setFromObject(glass).getSize(new T.Vector3()).length()>0,'solid lens');
+ }
+ for(const a of [leftArm,rightArm]){
+  const h=a.h;assert(h.getObjectByName('AnatomicalThumb'),'one sculpted thumb');
+  for(let i=0;i<4;i++){const f=h.getObjectByName('AnatomicalFinger'+i);assert(f&&f.geometry.morphAttributes.position.length===1&&!f.material.flatShading,'continuous sculpted finger')}
+ }
+ // Hairstyle is part of the continuous portrait; no protruding detached lock meshes.
+ headPivot.traverse(o=>{if(o.isMesh)assert(o.geometry.type!=='SphereGeometry','detached hair geometry room '+stage)});
+ for(let frame=0;frame<24;frame++){
+  opponent.position.y=1.10+.012*Math.sin(frame*.5);opponent.rotation.set(frame%2?.025:0,.021*Math.sin(frame*.3),0);
+  restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);
+  if(frame%3===0){leftArm.a.rotation.z=.36;rightArm.a.rotation.z=-.36}
+  ensureHandClearance();scene.updateMatrixWorld(true);
+  for(const a of [leftArm,rightArm]){
+   const b=new T.Box3().setFromObject(a.h,true);
+   assert(b.min.y>=1.121,'hand penetrates table room '+stage+' '+frame+' '+b.min.y);
+   assert(b.min.y<1.38,'idle hand floats room '+stage+' '+b.min.y);
+   assert(a.elbow.position.equals(a.elbow.position.clone())&&a.a.scale.y===1&&a.elbow.scale.y===1,'arm not stretched');
+  }
+ }
+ opponent.position.set(0,1.10,-1.87);opponent.rotation.set(0,0,0);
+ restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);ensureHandClearance();scene.updateMatrixWorld(true);
+
  assert(targetModels.length===0,'round targets should not exist');
  assert(weaponKind===['pump','sniper','rifle','cannon','shotgun'][stage],'weapon mismatch');
  const signMesh=room.getObjectByName('RoomSign');assert(signMesh?.material.map.image.width===2048&&signMesh.material.isMeshBasicMaterial,'sharp room sign');
@@ -109,6 +140,14 @@ for(let [id,info] of Object.entries(ITEMS)){
  if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [0,50,100,200,300,400,500,600,700,800,899]){updateHeld(held.started+t);finite(held.rig);finite(held.armGroup);for(let a of held.arms){assert(a.a.scale.y===1&&a.upper.scale.y===1,'stretched item arm');assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'item wrist out of reach')}}updateHeld(held.started+950);if(id==='mirror'){assert(held?.phase==='video-scan'&&held.video.v===null,'camcorder waits for authoritative result');assert(held.obj.getObjectByName('videoHinge').rotation.y<.03,'camcorder LCD opens');}else assert(!held,'cleanup held '+id)}
  if(side==='e'&&id!=='leyla'){let source=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===0),tableSize=new T.Box3().setFromObject(source).getSize(new T.Vector3()).length();animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);if(id==='beer'&&a.prop.visible){let size=new T.Box3().setFromObject(a.prop).getSize(new T.Vector3()).length();assert(size<=tableSize*1.25,'beer grew from '+tableSize+' to '+size);assert(!source.visible,'duplicate beer during pickup');assert(Math.abs(a.prop.scale.x)<=source.userData.baseScale+1e-6,'beer animation scale exceeds table scale');}poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&(id==='rocket'?a.prop.parent===rootItems:!a.prop.parent),'enemy item cleanup '+id)}
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&(f.g.children.length||f.cameraHeld),'missing effect '+id);if(id==='mirror'){assert(f.cameraHeld===held&&f.tool===held.obj,'camera must remain in hand');assert(f.video.v===result.reveals[0]&&f.video.pos===s.queue.length,'only validated last shell on LCD');assert(!f.shell&&!f.shells,'no floating duplicate shell');updateHeld(f.start+450);assert(f.video.texture.version>1,'camera screen renders updated texture');}
+ if(id==='chipmunk'){
+  assert(f.sixSeven&&ms>=2770,'gesture lasts through SIX SEVEN line');
+  const heights=[];
+  for(let k=0;k<40;k++){updateObjectFx(f.start+ms*k/40);ensureHandClearance();scene.updateMatrixWorld(true);
+   finite(leftArm.h);finite(rightArm.h);heights.push(leftArm.h.getWorldPosition(new T.Vector3()).y-rightArm.h.getWorldPosition(new T.Vector3()).y);
+  }
+  assert(Math.max(...heights)>.10&&Math.min(...heights)<-.10,'both palms alternate height');
+ }
  if(info.kind==='heal'){assert(f.g.parent===(side==='p'?viewRig:effectGroup),'heal effect attached to wrong side');}if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
  updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='mirror')assert(!held&&f.video.disposed,'camera and dynamic LCD resources cleaned');if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
@@ -126,6 +165,16 @@ for(let stage=0;stage<5;stage++)for(let v of [0,1]){
  for(const t of [0,180,500,1300,2000,2250]){updateHeld(f.start+t);finite(originalHeld.rig);for(let a of originalHeld.arms)assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'camera grip arm length');}
  updateHeld(f.start+ms+1);updateObjectFx(f.start+ms+1);assert(!held&&f.video.disposed,'last scan cleanup');
  s=initial(stage);s.queue=[1-v,v];s.actor.p.know=[null,null];s.actor.e.know=[null,null];s.actor.e.inv=['mirror'];s.actor.e.slots=[0];s.turn='e';syncScene(s);animateItem('e','mirror',0);let a=actorAnim;updateEnemyItem(a.start+650);assert(a.prop.visible&&a.prop.getObjectByName('videoHinge').rotation.y<.03,'enemy opens camera');assert(a.prop.getObjectByName('videoLCD').material.map==null,'opponent display private');assert(objectFx('e',{id:'mirror',reveals:[v],positions:[2]})===0,'no leaked enemy inspection effect');updateEnemyItem(a.start+1151);
+}
+// Online local Vitya's confirmed chipmunk also animates both palms in first person.
+s=initial(0,false);syncScene(s);
+{
+ const ms=objectFx('p',{id:'chipmunk',changed:[0,'lens']}),f=secondaryFx.at(-1),rig=f.gestureRig;
+ assert(rig?.parent===viewRig&&f.gestureArms.length===2,'first-person gesture rig');
+ let h=[];
+ for(let i=0;i<30;i++){updateObjectFx(f.start+ms*i/30);finite(rig);h.push(f.gestureArms[0].h.position.y-f.gestureArms[1].h.position.y)}
+ assert(Math.max(...h)>.08&&Math.min(...h)<-.08,'alternating local hands');
+ updateObjectFx(f.start+ms+1);assert(!rig.parent&&!f.g.parent,'gesture cleanup');
 }
 for(let i=0;i<5;i++){assert(nextRoomAfterVictory({stage:i,winner:'p'})===(i<4?i+1:null),'next room after win');assert(nextRoomAfterVictory({stage:i,winner:'p',online:true})===null,'online must not advance');assert(nextRoomAfterVictory({stage:i,winner:'e'})===null,'loss must not advance')}
 camera.position.set(3.07,2.28,5.85);settleEntryCamera();assert(camera.position.distanceTo(new T.Vector3(0,2.16,3.04))<.001,'camera must snap directly to seat after entry');
