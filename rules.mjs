@@ -9,7 +9,7 @@ export const CHAR=[
 ];
 
 export const ITEMS={
- lens:{name:'Лупа',desc:'Показывает тип первого патрона.',kind:'scan'},
+ lens:{name:'Лупа',desc:'Показывает тип первого патрона. После лупы можно применить ещё один предмет.',kind:'scan'},
  rocket:{name:'Красная кнопка',desc:'Активирует РПГ ×2. Холостой не наносит урона; холостой по себе сохраняет усиление.',kind:'boost'},
  power:{name:'Усилитель',desc:'Следующий выстрел ×2. Холостой по себе не расходует усилитель.',kind:'boost'},
  cuffs:{name:'Наручники',desc:'Соперник пропускает следующий ход целиком.',kind:'block'},
@@ -33,12 +33,12 @@ export const ITEMS={
  candy:{name:'Конфетка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  bag:{name:'Рюкзак',desc:'Даёт шлем или конфетку. Другой рюкзак не выпадает.',kind:'bag'}
 };
-export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.9', AMMO_PROTOCOL=3;
+export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.10', AMMO_PROTOCOL=4;
 export const other=a=>a==='p'?'e':'p';
 const choice=(arr,rng=Math.random)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 export function initial(stage=0,hard=false,trophy=null){const c=CHAR[stage];
- const make=max=>({hp:max,max,inv:[],slots:[],shield:0,block:false,boost:false,boostId:null,know:[],usedItem:false});
+ const make=max=>({hp:max,max,inv:[],slots:[],shield:0,block:false,boost:false,boostId:null,know:[],usedItem:false,usedLens:false});
  return {stage,hard,cycle:0,ammoRevision:0,history:[],queue:[],initialCounts:[0,0],turn:'p',winner:null,shots:0,spent:0,trophy,belief:[],actor:{p:make(c.p),e:make(c.hp)}};
 }
 // Six places on each table strip; only five may be occupied.
@@ -81,7 +81,7 @@ export function ammoSummary(s){
  return {hot,blank,total:hot+blank,revision:s.ammoRevision??0};
 }
 export function counts(s){let {hot,blank}=ammoSummary(s);return {hot,blank}}
-export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},boost:Object.fromEntries(['p','e'].map(a=>[a,s.actor[a].boost?s.actor[a].boostId||'power':null])),turn:s.turn,cycle:s.cycle}}
+export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},boost:Object.fromEntries(['p','e'].map(a=>[a,s.actor[a].boost?s.actor[a].boostId||'power':null])),itemUse:Object.fromEntries(['p','e'].map(a=>[a,{lens:!!s.actor[a].usedLens,item:!!s.actor[a].usedItem}])),turn:s.turn,cycle:s.cycle}}
 export const sameAmmo=(a,b)=>!!a&&!!b&&['revision','hot','blank','total'].every(k=>a[k]===b[k]);
 const equalKnowledge=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function validAmmoView(s){
@@ -99,6 +99,8 @@ export function validLoad(before,after,r){
 export function validItem(before,after,r,side){
  if(!r||!ITEMS[r.id]||!['p','e'].includes(side)||before.turn!==side||before.cycle!==after.cycle||!validAmmoView(after))return false;
  const a=before.ammo,b=ammoSummary(after),kind=ITEMS[r.id].kind,k=before.knowledge.slice(),known=after.actor.p.know;
+ const used=before.itemUse[side],actor=after.actor[side],rival=after.actor[other(side)],rivalUsed=before.itemUse[other(side)];
+ if(used.item||r.id==='lens'&&used.lens||actor.usedLens!==(used.lens||r.id==='lens')||actor.usedItem!==(r.id!=='lens')||rival.usedLens!==rivalUsed.lens||rival.usedItem!==rivalUsed.item)return false;
  if(!sameAmmo(a,r.ammoBefore)||!sameAmmo(b,r.ammoAfter)||r.empty!==(b.total===0)||before.turn!==after.turn)return false;
  let hot=a.hot,blank=a.blank,revision=a.revision;
  const scan=['scan','scan2','mirror','randomScan'].includes(kind);
@@ -150,12 +152,12 @@ function take(s,fromEnd=false){assertQueue(s);if(!s.queue.length)throw Error('Em
  for(const a of ['p','e'])fromEnd?s.actor[a].know.pop():s.actor[a].know.shift();
  s.belief=(s.belief||[]).filter(q=>q[fromEnd?q.length-1:0]===n).map(q=>fromEnd?q.slice(0,-1):q.slice(1));return n}
 const type=shellName;
-export function usable(s,a,i){let me=s.actor[a],r=s.actor[other(a)],id=me?.inv[i],d=ITEMS[id];if(!d||s.winner||s.turn!==a||me.block||me.usedItem||!s.queue.length)return false;
+export function usable(s,a,i){let me=s.actor[a],r=s.actor[other(a)],id=me?.inv[i],d=ITEMS[id];if(!d||s.winner||s.turn!==a||me.block||me.usedItem||(id==='lens'&&me.usedLens)||!s.queue.length)return false;
  switch(d.kind){case 'scan':return me.know[0]==null;case 'scan2':return me.know[0]==null||(s.queue.length>1&&me.know[1]==null);case 'mirror':return me.know.at(-1)==null;
  case 'boost':return !me.boost;case 'block':return !r.block;case 'heal':return me.hp<me.max;case 'armor':return !me.shield;case 'swap':return s.queue.length>1;case 'steal':return r.inv.length>1;default:return true}}
 export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  assertQueue(s);const ammoBefore=ammoSummary(s);
- const me=s.actor[a],r=s.actor[other(a)],id=removeItem(me,i),d=ITEMS[id];me.usedItem=true;let msg='',reveals=[],positions=[],changed=[];if(a==='p')s.spent++;
+ const me=s.actor[a],r=s.actor[other(a)],id=removeItem(me,i),d=ITEMS[id];if(id==='lens')me.usedLens=true;else me.usedItem=true;let msg='',reveals=[],positions=[],changed=[];if(a==='p')s.spent++;
  function reveal(j){me.know[j]=s.queue[j];reveals.push(s.queue[j]);positions.push(j+1)}
  function give(x){if(addItem(me,x,rng))changed=[x]}
  switch(d.kind){
@@ -181,7 +183,7 @@ export function shot(s,a,target){if(!s.queue.length||s.winner||s.turn!==a||!s.ac
  if(!kept){me.boost=false;me.boostId=null;}
  if(v===1){blocked=t.shield?1:0;t.shield-=blocked;if(!t.shield)t.armorId=null;loss=Math.min(t.hp,power-blocked);t.hp=hpBefore-loss}
  s.history.push({v,kind:'shot',actor:a,target});if(a==='p')s.shots++;if(t.hp<=0)s.winner=other(target);
- if(!s.winner&&!kept){let next=other(a);if(s.actor[next].block){s.actor[next].block=false;s.actor[next].usedItem=false;skipped=true;s.turn=a}else s.turn=next;s.actor[s.turn].usedItem=false}
+ if(!s.winner&&!kept){let next=other(a);if(s.actor[next].block){s.actor[next].block=false;s.actor[next].usedItem=false;s.actor[next].usedLens=false;skipped=true;s.turn=a}else s.turn=next;s.actor[s.turn].usedItem=false;s.actor[s.turn].usedLens=false}
  assertQueue(s);return{v,ammoBefore,ammoAfter:ammoSummary(s),power,boostId,loss,blocked,hpBefore,hpAfter:t.hp,target,actor:a,kept,skipped,winner:s.winner,empty:!s.queue.length};
 }
 export function aiItem(s,a,rng=Math.random){let me=s.actor[a],r=s.actor[other(a)],p=odds(s,a),last=odds(s,a,s.queue.length-1),best=-1,score=3;

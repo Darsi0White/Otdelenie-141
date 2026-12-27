@@ -45,6 +45,19 @@ for(let stage=0;stage<5;stage++){
  let r={actor:'p',target:'e',v:1,power:2,loss:2};assert(!beginBossReaction(4,r,100),'player damage must not trigger RPG');
  for(let live of [0,1]){prepareEnemyShot('p',true);let aim=enemyAim;let initialY=opponent.position.y;for(let dt of [0,350,650,1080]){tickEnemyAim(aim.start+dt);finite(aim.launcher);finite(leftArm.a);finite(rightArm.a)}assert(aim.launcher.visible&&!weapon.visible&&opponent.position.y>initialY+.3,'stand and draw launcher');animateShot('e','p',live,true);let a=shotAnim;assert(a.rocket===!!live&&!!a.flash===!!live,'RPG explosion only on live');assert(live||a.smoke.length===0,'blank must not explode');updateShotFx(a.start+951);assert(!enemyAim&&!aim.launcher.parent&&weapon.visible,'launcher cleanup');}
  }
+ const playerSeat=playerChair;assert(playerSeat.parent===room,'stationary player chair');
+ let base=playerSeat.matrixWorld.clone();
+ for(const seatZ of [3.04,3.75])for(let n=0;n<=100;n++){
+  let pose=playerFallPose(n/100,seatZ,2.16);assert(pose.pos.y>=.2&&pose.pos.z>1.8&&Number.isFinite(pose.roll),'fall must stay above floor and outside table');
+  if(n===100){assert(pose.pos.y<.3&&pose.pos.x<-.8&&Math.abs(pose.roll)>1.2,'fall lands sideways on floor')}
+ }
+ for(const seatZ of [3.04,3.45,3.75])for(let n=0;n<=100;n++){
+  let t=n/100,pos=new T.Vector3(0,2.16,seatZ),dir=new T.Vector3();
+  transitionAnim={type:'exit',start:0,duration:100};tickTransition(n,pos,dir);scene.updateMatrixWorld(true);
+  let pose=transitionPose('exit',t,seatZ).pos,bb=new T.Box3().setFromObject(monitorRig).expandByScalar(.26);
+  assert(!bb.containsPoint(pose),'victory path intersects TV '+stage+' '+t+' '+pose.toArray());
+ }
+ assert(playerSeat.matrixWorld.equals(base),'player chair must stay put');assert(monitorRig.position.distanceTo(monitorMount.park)<.001,'monitor parked');setMonitorPark(0);transitionAnim=null;scene.updateMatrixWorld(true);
  const monitor=monitorRig.getWorldPosition(new T.Vector3());assert((stage===1?monitor.x>1.8&&monitor.x<2.4&&monitor.y>3.1&&monitor.z< -4:monitor.x>2.8&&monitor.x<3.2)&&monitorRig.userData.wallMount==='right','TV must be mounted on right wall');assert(leftArm.h.userData.thumbSide===1&&rightArm.h.userData.thumbSide===-1,'thumbs point inward');
  const screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);assert(screen,'CRT screen mesh');const savedAspect=camera.aspect;camera.aspect=1.46;camera.updateProjectionMatrix();for(let x of [-.405,.405]){let edge=monitorRig.localToWorld(new T.Vector3(x,0,.209)).project(camera);assert(Math.abs(edge.x)<1.02,'TV out of centered frame')}camera.aspect=savedAspect;camera.updateProjectionMatrix();let origin=monitorRig.localToWorld(new T.Vector3(0,.01,2));let dst=screen.getWorldPosition(new T.Vector3());let hits=new T.Raycaster(origin,dst.clone().sub(origin).normalize()).intersectObject(monitorRig,true);assert(hits[0]?.object===screen,'CRT screen occluded');
  for(let rep=0;rep<12;rep++){

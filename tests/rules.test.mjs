@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import {initial,initialOnline,ONLINE_HP,replenish,usable,item,shot,aiItem,aiTarget,COMMON,CHAR,ITEMS,addItem,odds,cap,HEAL_CAP,ammoSummary,ammoSnapshot,validShot} from '../rules.mjs';
+import {initial,initialOnline,other,ONLINE_HP,replenish,usable,item,shot,aiItem,aiTarget,COMMON,CHAR,ITEMS,addItem,odds,cap,HEAL_CAP,ammoSummary,ammoSnapshot,validShot,validItem,checkedAction} from '../rules.mjs';
 let tests=0;function check(fn){fn();tests++}
 function rng(seed){return()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)}
 function fixture(a='p',inv=[],queue=[1,0,1],stage=3){let s=initial(stage);s.turn=a;s.queue=queue.slice();s.belief=[queue.slice()];for(let k of ['p','e'])s.actor[k].know=queue.map(()=>null);inv.forEach(id=>addItem(s.actor[a],id,rng(13)));return s}
-check(()=>{let s=fixture('p',['lens','power'],[0,1]);assert.equal(item(s,'p',0).reveals[0],0);assert(!usable(s,'p',0));assert(shot(s,'p','p').kept);assert(!usable(s,'p',0));assert(shot(s,'p','e').v===1);assert.equal(s.turn,'e');assert(shot(s,'p','e')===null)});
+check(()=>{let s=fixture('p',['lens','power','med'],[0,1]);s.actor.p.hp--;assert.equal(item(s,'p',0).reveals[0],0);assert(s.actor.p.usedLens&&!s.actor.p.usedItem);assert(usable(s,'p',0));assert(shot(s,'p','p').kept);assert(usable(s,'p',0));assert(item(s,'p',0));assert(!usable(s,'p',0));assert(shot(s,'p','e').v===1);assert.equal(s.turn,'e');assert(shot(s,'p','e')===null)});
+for(const a of ['p','e'])check(()=>{let s=fixture(a,['lens','lens','token','med'],[0,1,1,0]);s.actor[a].hp--;let r=item(s,a,0);assert(r&&s.actor[a].usedLens&&!s.actor[a].usedItem);assert(!usable(s,a,0));assert(usable(s,a,1));assert(item(s,a,1));assert(s.actor[a].usedItem);assert(!usable(s,a,0));assert(!usable(s,a,1));assert.equal(shot(s,a,other(a)).v,1);assert.equal(s.turn,other(a));assert(shot(s,other(a),a));assert.equal(s.turn,a);assert(!s.actor[a].usedLens&&!s.actor[a].usedItem);assert(usable(s,a,0))});
+check(()=>{let s=fixture('p',['lens','cuffs','lens','power'],[0,1,0,1]);item(s,'p',0);item(s,'p',0);assert(shot(s,'p','p').kept);assert(s.actor.e.block&&s.actor.p.usedLens&&s.actor.p.usedItem);assert(shot(s,'p','e').skipped);assert(!s.actor.p.usedLens&&!s.actor.p.usedItem);assert(usable(s,'p',0));});
+check(()=>{let s=fixture('p',['med','lens'],[1,0]);s.actor.p.hp--;item(s,'p',0);assert(!usable(s,'p',0));});
+
 check(()=>{let s=fixture('p',['power'],[0,1]);item(s,'p',0);shot(s,'p','p');assert(s.actor.p.boost);assert.equal(shot(s,'p','e').power,2);assert(!s.actor.p.boost)});
 check(()=>{let s=fixture('p',['power'],[0,1]);item(s,'p',0);shot(s,'p','e');assert(!s.actor.p.boost)});
 check(()=>{let s=fixture('p',['cuffs'],[1,1,1]);item(s,'p',0);assert(s.actor.e.block);assert(!usable(s,'e',0));assert.equal(shot(s,'p','e').skipped,true);assert.equal(s.turn,'p');assert(!s.actor.e.block&&!s.actor.p.usedItem)});
@@ -40,7 +44,7 @@ for(let stage=0;stage<5;stage++)for(let n=0;n<1500;n++){
  if(stage===1){vape+=s.actor.e.inv.filter(x=>x==='vape').length;rostikDraws+=4}
  let j=0;
  while(!s.winner&&j++<1000){
-  let a=s.turn,i=aiItem(s,a,rand);if(i>=0){assert(usable(s,a,i));item(s,a,i,rand);assert(s.actor[a].usedItem);assert.equal(aiItem(s,a,rand),-1);actions++}
+  let a=s.turn,i=aiItem(s,a,rand),itemsUsed=0;while(i>=0&&itemsUsed<2){assert(usable(s,a,i));let r=item(s,a,i,rand);assert(r.id==='lens'?s.actor[a].usedLens:s.actor[a].usedItem);itemsUsed++;actions++;i=aiItem(s,a,rand)}assert.equal(i,-1);
   if(s.queue.length){let r=shot(s,a,aiTarget(s,a,rand),);assert(r);actions++}
   if(!s.queue.length&&!s.winner){let before={p:s.actor.p.inv.length,e:s.actor.e.inv.length};replenish(s,rand);loads++;for(let k of ['p','e']){let delta=s.actor[k].inv.length-before[k];assert(delta>=0&&delta<=2);if(before[k]<=3)distribution[delta]++}}
   assert(s.actor.p.inv.every(id=>COMMON.includes(id)));assert(s.actor.e.inv.every(id=>CHAR[stage].pool.includes(id)||(stage===2&&['plate','mirror','token'].includes(id))));
@@ -66,3 +70,5 @@ for(let length=1;length<=8;length++)for(let mask=0;mask<2**length;mask++){
 console.log('Exhaustive chamber/inspection/item/shot checks:',ammoCases);
 
 for(const a of ['p','e'])for(const target of ['p','e'])for(const live of [0,1])check(()=>{let s=fixture(a,['rocket'],[live,1-live],4);item(s,a,0);assert.equal(s.actor[a].boostId,'rocket');let before=ammoSnapshot(s),r=shot(s,a,target);assert.equal(r.boostId,'rocket');assert.equal(r.loss,live?2:0);assert(validShot(before,ammoSnapshot(s),r));assert.equal(s.actor[a].boostId,r.kept?'rocket':null)})
+
+for(const a of ['p','e'])check(()=>{let s=fixture(a,['lens','power','lens','med'],[0,1,1]);s.actor[a].hp--;const first=checkedAction(s,a,'item',0);assert(first);s=first.state;assert(s.actor[a].usedLens&&!s.actor[a].usedItem);const second=checkedAction(s,a,'item',0);assert(second);s=second.state;assert(s.actor[a].usedItem&&s.actor[a].usedLens);assert(!checkedAction(s,a,'item',0));const t=checkedAction(s,a,'shot',a);assert(t.result.kept&&t.state.actor[a].usedLens&&t.state.actor[a].usedItem);assert(!checkedAction(t.state,a,'item',0));const fire=checkedAction(t.state,a,'shot',other(a));assert.equal(fire.result.v,1);assert.equal(fire.result.loss,2);assert.equal(fire.state.turn,other(a));assert(!fire.state.actor[other(a)].usedLens&&!fire.state.actor[other(a)].usedItem)})

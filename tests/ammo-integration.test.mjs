@@ -8,7 +8,7 @@ for(let bits=0;bits<64;bits++){
  for(let mask=0;mask<64;mask++){
   let s=fixture(q),live=0,blank=0;
   for(let j=0;j<6;j++){
-   let a=s.turn;s.actor[a].inv=['lens'];s.actor[a].slots=[0];s.actor[a].usedItem=false;
+   let a=s.turn;s.actor[a].inv=['lens'];s.actor[a].slots=[0];s.actor[a].usedItem=false;s.actor[a].usedLens=false;
    let before=ammoSnapshot(s),t=checkedAction(s,a,'item',0);assert.equal(t.state.actor[a].know[0],q[j]);if(a==='p')assert.equal(t.result.reveals[0],q[j]);s=t.state;assert(auditAmmo(s));items++;
    let target=(mask>>j)&1?a:other(a),beforeShot=ammoSnapshot(s),u=checkedAction(s,a,'shot',target);assert(validShot(beforeShot,ammoSnapshot(u.state),u.result));assert.equal(u.result.v,q[j]);assert.equal(u.result.loss,q[j]);live+=u.result.v;blank+=1-u.result.v;assert.equal(u.state.queue.length,5-j);s=u.state;shots++;
   }
