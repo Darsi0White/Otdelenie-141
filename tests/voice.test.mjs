@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue,rostikVoiceCue,ROSTIK_PHONE_INTRO_MS,glebVoiceCue} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue,rostikVoiceCue,ROSTIK_PHONE_INTRO_MS,glebVoiceCue,narekVoiceCue} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,25);
+assert.equal(clips.length,29);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -184,3 +184,24 @@ player.reset();player.setVolume(.5);assert(player.play('gleb-emotion'));assert(p
 assert.match(code,/if\(ms>0\)playCharacterVoice\('emotion','e',null,r\)/);
 assert.match(code,/if\(ms\)playCharacterVoice\('emotion','e',null,r\);await waitGameplay/);
 console.log('PASS: eight Gleb recordings; 50/50 beer phrases; correct entry, heal, applause, outcomes, online actors and terminal priority.');
+
+// Narek: confirmed Uga use and the actual outcome, regardless of online seat.
+const na={stage:3},localNa={stage:4,online:true,localChar:3};
+assert.equal(narekVoiceCue(na,'entry'),'narek-entry');
+assert.equal(characterVoiceCue(na,'entry'),'narek-entry');
+assert.equal(narekVoiceCue(localNa,'entry'),null);
+for(const [state,side] of [[na,'e'],[localNa,'p']]){
+ assert.equal(narekVoiceCue(state,'item',side,'uga'),'narek-uga');
+ assert.equal(characterVoiceCue(state,'item',side,'uga'),'narek-uga');
+ assert.equal(narekVoiceCue(state,'item',side==='e'?'p':'e','uga'),null);
+ assert.equal(narekVoiceCue(state,'item',side,'med'),null);
+ assert.equal(narekVoiceCue({...state,winner:side},'outcome'),'narek-win');
+ assert.equal(narekVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome'),'narek-loss');
+}
+assert.equal(characterVoiceCue({stage:3,online:true,localChar:0,winner:'p'},'outcome'),'narek-loss');
+assert.equal(characterVoiceCue({stage:3,online:true,localChar:3,winner:'e'},'outcome'),'narek-win');
+assert.equal(characterVoiceCue({stage:4,online:true,localChar:3,winner:'e'},'outcome'),'gleb-win');
+assert.equal(characterVoiceCue({stage:0,online:true,localChar:3,winner:'p'},'outcome'),'loss');
+assert.equal(characterVoiceCue({stage:2},'item','e','uga'),null);
+player.reset();player.setVolume(.5);assert(player.play('narek-entry'));assert(player.play('narek-uga'));assert(player.play('narek-loss'));assert(!player.play('narek-win'));assert(!player.play('narek-uga'));player.reset();
+console.log('PASS: all four Narek recordings; Uga, entry, actual match outcomes, local/remote seats and terminal priority.');
