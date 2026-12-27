@@ -3,7 +3,9 @@ const FILES=Object.freeze({
  entry:'vitya-entry.mp3',burger:'vitya-burger.mp3',chipmunk:'vitya-chipmunk.mp3',
  loss:'vitya-loss.mp3',win:'vitya-win.mp3',
  'alfredo-entry':'alfredo-entry.mp3','alfredo-leyla':'alfredo-leyla.mp3','alfredo-slots':'alfredo-slots.mp3',
- 'alfredo-loss':'alfredo-loss.mp3','alfredo-win':'alfredo-win.mp3','alfredo-damage':'alfredo-damage.mp3'
+ 'alfredo-loss':'alfredo-loss.mp3','alfredo-win':'alfredo-win.mp3','alfredo-damage':'alfredo-damage.mp3',
+ 'rostik-cookie':'rostik-cookie.mp3','rostik-hookah':'rostik-hookah.mp3','rostik-doll':'rostik-doll.mp3',
+ 'rostik-damage':'rostik-damage.mp3','rostik-loss':'rostik-loss.mp3','rostik-win':'rostik-win.mp3'
 });
 
 export function vityaVoiceCue(state,event,side,id){
@@ -34,9 +36,25 @@ export function alfredoVoiceCue(state,event,side,id,result){
  }
  return null;
 }
+export function rostikVoiceCue(state,event,side,id,result){
+ if(!state)return null;
+ const opponent=state.stage===1,local=!!state.online&&state.localChar===1;
+ const actorIsRostik=(side==='e'&&opponent)||(side==='p'&&local);
+ if(event==='item'&&actorIsRostik){
+  if(id==='vape')return 'rostik-phone';
+  if(['cookie','hookah','doll'].includes(id))return 'rostik-'+id;
+ }
+ if(event==='damage')return actorIsRostik&&result?.actor===side&&result?.target===(side==='e'?'p':'e')&&result.v===1&&result.loss>0&&!result.winner?'rostik-damage':null;
+ if(event==='outcome'&&['p','e'].includes(state.winner)){
+  if(opponent)return state.winner==='e'?'rostik-win':'rostik-loss';
+  if(local)return state.winner==='p'?'rostik-win':'rostik-loss';
+ }
+ return null;
+}
 export function characterVoiceCue(state,event,side,id,result){
+ if(event==='outcome'&&state?.stage===1)return rostikVoiceCue(state,event,side,id,result);
  if(event==='outcome'&&state?.stage===2)return alfredoVoiceCue(state,event,side,id,result);
- return vityaVoiceCue(state,event,side,id)||alfredoVoiceCue(state,event,side,id,result);
+ return vityaVoiceCue(state,event,side,id,result)||alfredoVoiceCue(state,event,side,id,result)||rostikVoiceCue(state,event,side,id,result);
 }
 
 // Keep speech much clearer than the soundtrack without changing the saved volume.
@@ -56,7 +74,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.1');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.2');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
@@ -72,7 +90,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
   play(key){
    const a=Object.hasOwn(clips,key)?clips[key]:null;
    if(!a||terminalPlayed)return false;
-   if(['win','loss','alfredo-win','alfredo-loss'].includes(key))terminalPlayed=true;
+   if(['win','loss','alfredo-win','alfredo-loss','rostik-win','rostik-loss'].includes(key))terminalPlayed=true;
    halt(volume===0);
    if(volume===0)return false;
    active=a;const attempt=serial;
@@ -81,6 +99,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
    try{a.currentTime=0;a.volume=volume;const promise=a.play();if(promise)promise.catch(failed);}catch{failed();return false;}
    return true;
   },
+  stop(){halt()},
   reset(){halt();terminalPlayed=false;}
  };
 }
@@ -103,15 +122,17 @@ export function phoneClip(text){
  if(text==='Не удалось получить ответ.')return 'phone-unavailable.mp3';
  return null;
 }
+// The 3.03-second recorded greeting precedes the existing reply and throw.
+export const ROSTIK_PHONE_INTRO_MS=3350;
 export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=>{},makeUtterance=text=>new SpeechSynthesisUtterance(text),makeAudio=typeof globalThis.Audio==='function'?url=>new Audio(url):null){
  let active=null,volume=1,timer=null,speaking=false,serial=0;
  const clips=new Map();
  function setSpeaking(v){if(speaking!==v){speaking=v;onSpeaking(v)}}
- function reset(){
+ function reset(restore=true){
   ++serial;if(timer!==null){clearTimeout(timer);timer=null}
   const prev=active;active=null;
   if(prev)try{if(prev.audio){prev.audio.pause();prev.audio.currentTime=0}else api?.cancel()}catch{}
-  setSpeaking(false);
+  if(restore)setSpeaking(false);
  }
  function systemSpeak(text){
   if(!api||!text||volume===0)return false;
@@ -127,21 +148,31 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
   }catch{reset();return false}
  }
  if(makeAudio){
-  const files=['phone-remote.mp3','phone-unavailable.mp3'];
+  const files=['phone-remote.mp3','phone-unavailable.mp3','rostik-phone.mp3'];
   for(let n=1;n<=8;n++)for(const type of [0,1])files.push('phone-'+n+'-'+type+'.mp3');
-  for(const file of files)try{const a=makeAudio('./assets/'+file+'?v=7.4.18');a.preload='auto';clips.set(file,a)}catch{}
+  for(const file of files)try{const a=makeAudio('./assets/'+file+(file==='rostik-phone.mp3'?'?v=7.5.2':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
  }
- return {
-  setVolume(v){volume=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;if(active?.audio)active.audio.volume=volume;if(volume===0)reset()},
-  play(text){
-   reset();const file=phoneClip(text);if(!file||volume===0)return false;
-   const audio=clips.get(file);if(!audio)return systemSpeak(text);
+ function playAnswer(text,file){
+   const audio=clips.get(file);
+   if(!audio){const ok=systemSpeak(text);if(!ok)reset();return ok}
    const started=Date.now(),a=active={audio},token=serial;
    function finish(){if(active===a&&serial===token)reset()}
    function failed(){if(active!==a||serial!==token)return;reset();if(Date.now()-started<350)systemSpeak(text)}
    audio.onended=finish;audio.onerror=failed;
    setSpeaking(true);timer=setTimeout(finish,3590);
    try{audio.currentTime=0;audio.volume=volume;const promise=audio.play();if(promise)promise.catch(failed);return true}catch{failed();return !!active}
+ }
+ return {
+  setVolume(v){volume=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;if(active?.audio)active.audio.volume=volume;if(volume===0)reset()},
+  play(text,withIntro=false){
+   reset();const file=phoneClip(text);if(!file||volume===0)return false;
+   const audio=withIntro?clips.get('rostik-phone.mp3'):null;
+   if(!audio)return playAnswer(text,file);
+   const a=active={audio},token=serial;
+   const next=()=>{if(active!==a||serial!==token)return;reset(false);playAnswer(text,file)};
+   audio.onended=next;audio.onerror=next;
+   setSpeaking(true);timer=setTimeout(next,ROSTIK_PHONE_INTRO_MS);
+   try{audio.currentTime=0;audio.volume=volume;const promise=audio.play();if(promise)promise.catch(next);return true}catch{next();return !!active}
   },
   reset
  };

@@ -2,6 +2,7 @@ import * as THREE from '../lib/three.module.mjs';
 import * as rules from '../rules.mjs';
 import {BEER_DATA} from '../beer.mjs';
 import {freedomPose} from '../story.mjs';
+import {characterVoiceCue,ROSTIK_PHONE_INTRO_MS} from '../voice.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const require=createRequire(import.meta.url);
@@ -170,11 +171,11 @@ for(let [id,info] of Object.entries(ITEMS)){
  if(side==='e'&&id!=='leyla'){let source=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===0),tableSize=new T.Box3().setFromObject(source).getSize(new T.Vector3()).length();animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);if(id==='beer'&&a.prop.visible){let size=new T.Box3().setFromObject(a.prop).getSize(new T.Vector3()).length();assert(size<=tableSize*1.25,'beer grew from '+tableSize+' to '+size);assert(!source.visible,'duplicate beer during pickup');assert(Math.abs(a.prop.scale.x)<=source.userData.baseScale+1e-6,'beer animation scale exceeds table scale');}poses++}if(id==='vape'){assert(actorAnim===a&&a.prop.visible&&!source.visible,'same phone against ear awaiting reply');}else{updateEnemyItem(a.start+1151);assert(!actorAnim&&(id==='rocket'?a.prop.parent===rootItems:!a.prop.parent),'enemy item cleanup '+id)}}
  let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&(f.g.children.length||f.cameraHeld||f.phoneActor||f.phoneHeld),'missing effect '+id);if(id==='mirror'){assert(f.cameraHeld===held&&f.tool===held.obj,'camera must remain in hand');assert(f.video.v===result.reveals[0]&&f.video.pos===s.queue.length,'only validated last shell on LCD');assert(!f.shell&&!f.shells,'no floating duplicate shell');updateHeld(f.start+450);assert(f.video.texture.version>1,'camera screen renders updated texture');}
  if(id==='vape'){
-  const a=f.phoneActor,phone=a.prop;a.start=f.start-1200;assert(a&&phone===f.tool&&f.phone&&ms===PHONE_REPLY_MS,'same phone throughout call');
+  const a=f.phoneActor,phone=a.prop;a.start=f.start-1200;assert(a&&phone===f.tool&&f.phone&&ms===PHONE_REPLY_MS+ROSTIK_PHONE_INTRO_MS,'same phone throughout call');
   assert(!f.shell&&!f.shells&&!f.label&&!f.smoke,'no leaking shell display or vape smoke');
   assert(phone.getObjectByName('PhoneScreen').material.map===phoneDisplay('connected'),'private conversation connected');
   let releaseZ=null;for(const dt of [0,400,1200,2400,3500,4050,4300,4600,4770]){
-   restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);updateEnemyItem(f.start+dt);ensureHandClearance();scene.updateMatrixWorld(true);finite(phone);finite(rightArm.a);
+   restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);updateEnemyItem(f.start+ROSTIK_PHONE_INTRO_MS+dt);ensureHandClearance();scene.updateMatrixWorld(true);finite(phone);finite(rightArm.a);
    if(dt<3500){
     const bounds=new T.Box3().setFromObject(headPivot,true),center=new T.Box3().setFromObject(phone,true).getCenter(new T.Vector3());
     assert(center.x>bounds.max.x&&center.x-bounds.max.x<.18,'phone next to ear '+center.toArray()+' '+bounds.max.toArray());
@@ -284,5 +285,5 @@ for(const depth of [3.04,3.45,3.75])for(let n=0;n<=200;n++){
 setMonitorPark(0);exitDoor.rotation.y=0;
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6,freedomPathChecks:603});
 `;
-const fn=new Function('THREE','BEER_DATA','freedomPose',...Object.keys(rules),code+'\n'+test);
-fn(THREE,BEER_DATA,freedomPose,...Object.values(rules));
+const fn=new Function('THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS',...Object.keys(rules),code+'\n'+test);
+fn(THREE,BEER_DATA,freedomPose,characterVoiceCue,ROSTIK_PHONE_INTRO_MS,...Object.values(rules));

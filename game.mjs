@@ -1,7 +1,7 @@
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
 import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION} from "./story.mjs?v=7.4.11";
-import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText} from "./voice.mjs?v=7.5.1";
+import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS} from "./voice.mjs?v=7.5.2";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.10';
@@ -720,7 +720,7 @@ function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=docu
 function releaseObjectFx(f){if(f.phoneHeld&&held===f.phoneHeld)dropHeld(true);if(f.phoneActor&&actorAnim===f.phoneActor)finishPhoneActor(f.phoneActor);if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
 function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
  if(id==='chipmunk')duration=2900;
- if(id==='vape')duration=PHONE_REPLY_MS;
+ if(id==='vape')duration=PHONE_REPLY_MS+phoneIntroOffset(side);
  let f={g,kind,id,side,duration,start:performance.now(),parts:[],owned:[]};let p=f.parts,dir=side==='p'?1:-1;
  if(id==='chipmunk'){f.sixSeven=true;if(side==='p'&&viewRig)makeSixSevenView(f)}
  function prop(id,x=0,y=0,z=0){let a=makeProp(id);a.position.set(x,y,z);g.add(a);p.push(a);return a}
@@ -745,8 +745,8 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side=
    if(f.video&&isShell(r.reveals?.[0])&&Number.isInteger(r.positions?.[0])){f.video.v=r.reveals[0];f.video.pos=r.positions[0];f.video.confirmedAt=f.start;f.video.frame=-1;}
  }else if(id==='vape'){
    f.phone=true;
-   if(side==='p'&&held?.id==='vape'&&held.phase==='phone-call'){f.phoneHeld=held;f.tool=held.obj;held.phoneConfirmedAt=f.start;setPhoneScreen(f.tool,'connected');}
-   if(side==='e'&&actorAnim?.id==='vape'){f.phoneActor=actorAnim;f.tool=actorAnim.prop;actorAnim.phoneConfirmedAt=f.start;setPhoneScreen(f.tool,'connected');}
+   if(side==='p'&&held?.id==='vape'&&held.phase==='phone-call'){f.phoneHeld=held;f.tool=held.obj;held.phoneConfirmedAt=f.start;held.phoneIntroOffset=phoneIntroOffset(side);setPhoneScreen(f.tool,'connected');}
+   if(side==='e'&&actorAnim?.id==='vape'){f.phoneActor=actorAnim;f.tool=actorAnim.prop;actorAnim.phoneConfirmedAt=f.start;actorAnim.phoneIntroOffset=phoneIntroOffset(side);setPhoneScreen(f.tool,'connected');}
    // A neutral status only: no floating colored cartridge and no readable opponent result.
    if(!f.tool){f.tool=prop('vape');setPhoneScreen(f.tool,'connected');f.tool.rotation.set(Math.PI/2,0,0);f.tool.scale.setScalar(.85)}
  }else if(['scan','scan2','randomScan'].includes(kind)){
@@ -887,7 +887,7 @@ function animateItem(side,id,index=-1){
  if(id==='leyla'){if(leylaPet)leylaPet.rotation.z=-.12;return}
  let origin=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index);
  actorAnim={type:'item',side,id,start:performance.now(),duration:1150,source:origin,l:captureArm(leftArm),r:captureArm(rightArm)};
- if(id==='vape')actorAnim.duration=1200+PHONE_REPLY_MS;
+ if(id==='vape')actorAnim.duration=1200+PHONE_REPLY_MS+phoneIntroOffset(side);
  if(id==='rocket'&&origin){actorAnim.prop=origin;actorAnim.button=true;actorAnim.origin=origin.getWorldPosition(new T.Vector3());return}
  if(effectGroup){let o=makeProp(id);effectGroup.add(o);actorAnim.prop=o;actorAnim.origin=origin?new T.Box3().setFromObject(origin).getCenter(new T.Vector3()):new T.Vector3(.17,1.32,-.6);
  let b=new T.Box3().setFromObject(o),size=b.getSize(new T.Vector3());actorAnim.center=b.getCenter(new T.Vector3()).divideScalar(o.scale.x);
@@ -902,7 +902,7 @@ function finishPhoneActor(a){
 }
 function updateEnemyPhone(a,now){
  const dt=now-a.start,sm=T.MathUtils.smoothstep,confirmed=a.phoneConfirmedAt;
- const elapsed=confirmed==null?0:Math.max(0,now-confirmed);
+ const elapsed=confirmed==null?0:Math.max(0,now-confirmed-(a.phoneIntroOffset||0));
  if(confirmed!=null&&elapsed>=PHONE_REPLY_MS){finishPhoneActor(a);return}
  const reach=sm(dt,0,300),lift=sm(dt,220,900),windup=sm(elapsed,PHONE_THROW_START,PHONE_THROW_RELEASE);
  const flight=T.MathUtils.clamp((elapsed-PHONE_THROW_RELEASE)/(PHONE_REPLY_MS-PHONE_THROW_RELEASE),0,1),recover=sm(flight,0,.82);
@@ -1445,6 +1445,8 @@ function drawVideoLCD(video,ms,confirmed){
  video.texture.needsUpdate=true;
 }
 const PHONE_REPLY_MS=4800,PHONE_THROW_START=3650,PHONE_THROW_RELEASE=4050;
+function phoneIntroOffset(side){return characterVoiceCue(s,'item',side,'vape')==='rostik-phone'?ROSTIK_PHONE_INTRO_MS:0}
+
 function phoneDisplay(phase){
  const key='phoneLCD-'+phase;if(texCache[key])return texCache[key];
  const c=document.createElement('canvas');c.width=256;c.height=512;const x=c.getContext('2d');
@@ -1712,7 +1714,7 @@ function updateHeld(now){if(!held)return;let h=held,dt=(now-h.started),cl=T.Math
  else if(h.phase==='hold'){h.rig.position.copy(h.end);if(settings.motion)h.rig.position.y+=Math.sin(animTime*2)*.003}
  else if(h.phase==='return'){let t=sm(dt/260),dest=h.source?camera.worldToLocal(new T.Box3().setFromObject(h.source).getCenter(new T.Vector3())):new T.Vector3(.1,-.6,-1.2);h.rig.position.copy(h.start).lerp(reachablePickup(dest),t);h.rig.scale.setScalar(1-.38*t);if(t>=1)dropHeld(true)}
  else if(h.phase==='phone-call'){
-  const ready=sm(dt/560),toEar=sm((dt-280)/590),elapsed=h.phoneConfirmedAt==null?0:Math.max(0,now-h.phoneConfirmedAt);
+  const ready=sm(dt/560),toEar=sm((dt-280)/590),elapsed=h.phoneConfirmedAt==null?0:Math.max(0,now-h.phoneConfirmedAt-(h.phoneIntroOffset||0));
   const windup=sm((elapsed-PHONE_THROW_START)/(PHONE_THROW_RELEASE-PHONE_THROW_START)),flight=cl((elapsed-PHONE_THROW_RELEASE)/(PHONE_REPLY_MS-PHONE_THROW_RELEASE),0,1);
   const look=new T.Vector3(.20,-.13,-.54),ear=new T.Vector3(.34,-.065,-.38),launch=new T.Vector3(.38,.09,-.32);
   h.rig.position.copy(h.start).lerp(look,ready).lerp(ear,toEar).lerp(launch,windup);
@@ -1828,8 +1830,8 @@ const sounds={};for(let id of ['shot','dry','click','load','item','door','phone'
 let characterSpeaking=false,phoneSpeaking=false;
 const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;characterSpeaking=speaking;musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
 const phoneSpeaker=createPhoneSpeaker(undefined,speaking=>{phoneSpeaking=speaking;musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
-function speakPhone(side,r){if(r?.id!=='vape')return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r));}
-function playCharacterVoice(event,side,id,result){const cue=characterVoiceCue(s,event,side,id,result);if(cue){voices.setVolume(settings.master*settings.voices);voices.play(cue)}}
+function speakPhone(side,r){if(r?.id!=='vape')return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r),!!phoneIntroOffset(side));voices.stop();}
+function playCharacterVoice(event,side,id,result){const cue=characterVoiceCue(s,event,side,id,result);if(cue&&cue!=='rostik-phone'){voices.setVolume(settings.master*settings.voices);voices.play(cue);phoneSpeaker.reset()}}
 function volumes(){voices.setVolume(settings.master*settings.voices);phoneSpeaker.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
 async function startMusic(){if(audioStarting||musicSource||musicFallback){try{if(musicCtx?.state==='suspended')await musicCtx.resume();if(musicFallback?.paused)await musicFallback.play()}catch{}return}audioStarting=true;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('audio context unavailable');musicCtx=new AC();await musicCtx.resume();musicGain=musicCtx.createGain();musicGain.gain.value=musicLevel();musicGain.connect(musicCtx.destination);let bytes=await(await fetch(ASSETS.music)).arrayBuffer();let buffer=await musicCtx.decodeAudioData(bytes);musicSource=musicCtx.createBufferSource();musicSource.buffer=buffer;musicSource.loop=true;musicSource.connect(musicGain);musicSource.start()}catch(e){try{musicFallback=new Audio(ASSETS.music);musicFallback.loop=true;musicFallback.volume=musicLevel();await musicFallback.play()}catch{}}finally{audioStarting=false}}
 function sound(id,rocket=false){if(!settings.effects||!settings.master)return;let a=sounds[id];if(a)try{a.currentTime=0;a.playbackRate=rocket&&id==='shot'?.56:id==='shot'&&s?(ROOMDATA[s.roomStage??s.stage].weapon==='cannon'?.75:ROOMDATA[s.roomStage??s.stage].weapon==='rifle'?1.22:1):1;a.volume=settings.master*settings.effects;a.play().catch(()=>{})}catch{}}
@@ -1865,7 +1867,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.5.1</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.5.2</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 

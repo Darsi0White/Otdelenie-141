@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue,rostikVoiceCue,ROSTIK_PHONE_INTRO_MS} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,11);
+assert.equal(clips.length,17);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -88,7 +88,7 @@ const recorded=createPhoneSpeaker(api,v=>recStates.push(v),text=>({text}),url=>{
  const file=url.split('?')[0];assert(fs.statSync(new URL('../'+file,import.meta.url)).size>1000);
  const a={url,paused:true,volume:0,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};recs.push(a);return a;
 });
-assert.equal(recs.length,18);
+assert.equal(recs.length,19);
 recorded.setVolume(.57);
 for(let pos=1;pos<=8;pos++)for(let v of [0,1]){
  const r={id:'vape',positions:[pos],reveals:[v]};
@@ -98,7 +98,7 @@ for(let pos=1;pos<=8;pos++)for(let v of [0,1]){
 }
 assert(recorded.play(phoneCallText('e',{id:'vape',positions:[8],reveals:[1]})));assert(recs.find(a=>!a.paused).url.includes('phone-remote.mp3'));
 recorded.setVolume(0);assert(recs.every(a=>a.paused));assert.equal(recStates.at(-1),false);assert.equal(phoneClip('Патрон номер 9. Боевой.'),null);
-console.log('PASS: all 16 recorded hints map to validated number/type; opponent receives only neutral clip; 18 files, mute and ducking.');
+console.log('PASS: all 16 recorded hints map to validated number/type; opponent receives only neutral clip; 19 files, mute and ducking.');
 
 // Alfredo: each file maps exactly to a validated event, never to a blank or absorbed shot.
 const af={stage:2};
@@ -122,3 +122,35 @@ player.reset();
 assert.match(code,/playCharacterVoice\('damage',a,null,r\)/);
 assert.match(code,/playCharacterVoice\('damage',side,null,r\)/);
 console.log('PASS: six Alfredo recordings, item/entry/outcome routing, actual damage, local/remote online seats, outcome voice priority and ducking.');
+
+const ro={stage:1};
+const localRo={stage:2,online:true,localChar:1};
+for(const [state,side] of [[ro,'e'],[localRo,'p']]){
+ for(const [item,key] of [['cookie','rostik-cookie'],['hookah','rostik-hookah'],['doll','rostik-doll'],['vape','rostik-phone']]){
+  assert.equal(rostikVoiceCue(state,'item',side,item),key);
+  assert.equal(characterVoiceCue(state,'item',side,item),key);
+  assert.equal(rostikVoiceCue(state,'item',side==='p'?'e':'p',item),null);
+ }
+ const shot={actor:side,target:side==='p'?'e':'p',v:1,loss:1};
+ assert.equal(rostikVoiceCue(state,'damage',side,null,shot),'rostik-damage');
+ for(const r of [{...shot,v:0,loss:0},{...shot,loss:0},{...shot,target:side},{...shot,winner:side}])assert.equal(rostikVoiceCue(state,'damage',side,null,r),null);
+ assert.equal(rostikVoiceCue({...state,winner:side},'outcome'),'rostik-win');
+ assert.equal(rostikVoiceCue({...state,winner:side==='p'?'e':'p'},'outcome'),'rostik-loss');
+}
+assert.equal(characterVoiceCue({stage:1,online:true,localChar:0,winner:'p'},'outcome'),'rostik-loss');
+assert.equal(characterVoiceCue({stage:0,online:true,localChar:1,winner:'p'},'outcome'),'loss');
+player.reset();player.setVolume(.5);assert(player.play('rostik-damage'));assert(player.play('rostik-win'));assert(!player.play('rostik-loss'));player.reset();
+recorded.setVolume(.6);
+const hint='Патрон номер 4. Холостой.';
+const intro=recs.find(a=>a.url.includes('rostik-phone.mp3')),answer=recs.find(a=>a.url.includes('phone-4-0.mp3'));
+assert(recorded.play(hint,true));
+assert(!intro.paused&&answer.paused);assert.equal(recStates.at(-1),true);
+const before=recStates.length;intro.onended();assert(intro.paused&&!answer.paused);
+assert.equal(recStates.length,before,'music stays ducked between lines');
+answer.onended();assert(recStates.at(-1)===false);
+assert(recorded.play('Связь установлена. Ответ получен.',true));intro.onended();
+assert(recs.find(a=>!a.paused).url.includes('phone-remote.mp3'));recorded.reset();
+assert(recorded.play(hint,true));const stale=intro.onended;recorded.reset();stale();assert(recs.every(a=>a.paused));
+assert(ROSTIK_PHONE_INTRO_MS>=3031);
+assert.match(code,/phoneSpeaker\.play\(phoneCallText\(side,r\),!!phoneIntroOffset\(side\)\)/);
+console.log('PASS: seven Rostik cues, actual damage, outcome priority, sequential phone greeting and private response, continuous ducking, cancellation.');
