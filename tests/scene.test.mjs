@@ -156,6 +156,8 @@ for(let [id,info] of Object.entries(ITEMS)){
     assert(arm.h.quaternion.angleTo(arm.rest.h)<.85,'SIX SEVEN wrist must not twist '+t+' '+side+' '+arm.h.quaternion.angleTo(arm.rest.h));
     if(previous.has(side))assert(q.angleTo(previous.get(side))<.38,'SIX SEVEN hand must rotate continuously');
     previous.set(side,q);
+    // Check the direction at half supination, not merely the final 180-degree pose.
+    if(t===.14)assert(palm.x*side<-.80,'SIX SEVEN palms rotate inward before turning upward '+side+' '+palm.x);
     if(t>=.22&&t<=.77){
      assert(palm.y>.77,'SIX SEVEN palm faces upward');
      assert(thumb.x*side>.65,'SIX SEVEN thumb stays outward, no inverted hands');
