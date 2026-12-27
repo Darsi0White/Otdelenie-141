@@ -182,5 +182,5 @@ assert.equal(glebVoiceCue(gb,'damage','e',null,gHit),null);
 assert.equal(glebVoiceCue({stage:3},'emotion','e',null,gHit),null);
 player.reset();player.setVolume(.5);assert(player.play('gleb-emotion'));assert(player.play('gleb-loss'));assert(!player.play('gleb-win'));assert(!player.play('gleb-med'));player.reset();
 assert.match(code,/if\(ms>0\)playCharacterVoice\('emotion','e',null,r\)/);
-assert.match(code,/if\(ms\)\{playCharacterVoice\('emotion','e',null,r\);await wait/);
+assert.match(code,/if\(ms\)playCharacterVoice\('emotion','e',null,r\);await waitGameplay/);
 console.log('PASS: eight Gleb recordings; 50/50 beer phrases; correct entry, heal, applause, outcomes, online actors and terminal priority.');

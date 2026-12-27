@@ -79,6 +79,22 @@ export function characterVoiceCue(state,event,side,id,result,rng=Math.random){
  return vityaVoiceCue(state,event,side,id,result)||alfredoVoiceCue(state,event,side,id,result)||rostikVoiceCue(state,event,side,id,result)||glebVoiceCue(state,event,side,id,result,rng);
 }
 
+// Shared playback lock: pending speech (including a phone dialogue) blocks
+// progression until every source finishes. No lock is held for muted audio.
+export function createVoiceGate(){
+ const sources=new Set(),waiters=new Set();
+ return {
+  get busy(){return sources.size>0},
+  set(source,playing){
+   if(playing)sources.add(source);else sources.delete(source);
+   if(!sources.size){for(const resolve of waiters)resolve();waiters.clear()}
+  },
+  async wait(){while(sources.size)await new Promise(resolve=>waiters.add(resolve))}
+ };
+}
+// A stalled media request must never leave a turn permanently locked.
+export const VOICE_WATCHDOG_MS=12000;
+
 // Keep speech much clearer than the soundtrack without changing the saved volume.
 export function voiceMusicVolume(master,music,speaking){
  return Math.max(0,Math.min(1,master*music*(speaking ? .25 : 1)));
@@ -86,18 +102,18 @@ export function voiceMusicVolume(master,music,speaking){
 
 export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{}){
  const clips={};
- let active=null,volume=1,terminalPlayed=false,speaking=false,serial=0;
+ let active=null,volume=1,terminalPlayed=false,speaking=false,serial=0,timer=null;
  function setSpeaking(next){if(speaking!==next){speaking=next;onSpeaking(next)}}
  function halt(restore=true){
-  ++serial;
+  ++serial;if(timer!==null){clearTimeout(timer);timer=null}
   const previous=active;active=null;
   if(previous){try{previous.pause();previous.currentTime=0;}catch{}}
   if(restore)setSpeaking(false);
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.3');a.preload='auto';clips[key]=a;
-   const finish=()=>{if(active===a){++serial;active=null;setSpeaking(false)}};
+   const a=makeAudio('./assets/'+file+'?v=7.5.4');a.preload='auto';clips[key]=a;
+   const finish=()=>{if(active===a){++serial;if(timer!==null){clearTimeout(timer);timer=null}active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
    a.addEventListener('pause',()=>{if(a.paused)finish()});
@@ -117,7 +133,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
    if(volume===0)return false;
    active=a;const attempt=serial;
    const failed=()=>{if(active===a&&serial===attempt)halt()};
-   setSpeaking(true);
+   setSpeaking(true);timer=setTimeout(failed,VOICE_WATCHDOG_MS);
    try{a.currentTime=0;a.volume=volume;const promise=a.play();if(promise)promise.catch(failed);}catch{failed();return false;}
    return true;
   },
@@ -166,22 +182,22 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
    if(voice)u.voice=voice;u.lang='ru-RU';u.rate=1.04;u.pitch=.33;u.volume=volume;
    const a=active={u};const finish=()=>{if(active===a)reset()};
    u.onstart=()=>{if(active===a)setSpeaking(true)};u.onend=finish;u.onerror=finish;
-   timer=setTimeout(finish,3500);api.speak(u);return true;
+   setSpeaking(true);timer=setTimeout(finish,VOICE_WATCHDOG_MS);api.speak(u);return true;
   }catch{reset();return false}
  }
  if(makeAudio){
   const files=['phone-remote.mp3','phone-unavailable.mp3','rostik-phone.mp3'];
   for(let n=1;n<=8;n++)for(const type of [0,1])files.push('phone-'+n+'-'+type+'.mp3');
-  for(const file of files)try{const a=makeAudio('./assets/'+file+(file==='rostik-phone.mp3'?'?v=7.5.3':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
+  for(const file of files)try{const a=makeAudio('./assets/'+file+(file==='rostik-phone.mp3'?'?v=7.5.4':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
  }
  function playAnswer(text,file){
    const audio=clips.get(file);
    if(!audio){const ok=systemSpeak(text);if(!ok)reset();return ok}
    const started=Date.now(),a=active={audio},token=serial;
    function finish(){if(active===a&&serial===token)reset()}
-   function failed(){if(active!==a||serial!==token)return;reset();if(Date.now()-started<350)systemSpeak(text)}
+   function failed(){if(active!==a||serial!==token)return;reset(false);if(Date.now()-started>=350||!systemSpeak(text))reset()}
    audio.onended=finish;audio.onerror=failed;
-   setSpeaking(true);timer=setTimeout(finish,3590);
+   setSpeaking(true);timer=setTimeout(finish,VOICE_WATCHDOG_MS);
    try{audio.currentTime=0;audio.volume=volume;const promise=audio.play();if(promise)promise.catch(failed);return true}catch{failed();return !!active}
  }
  return {
@@ -193,7 +209,7 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
    const a=active={audio},token=serial;
    const next=()=>{if(active!==a||serial!==token)return;reset(false);playAnswer(text,file)};
    audio.onended=next;audio.onerror=next;
-   setSpeaking(true);timer=setTimeout(next,ROSTIK_PHONE_INTRO_MS);
+   setSpeaking(true);timer=setTimeout(next,VOICE_WATCHDOG_MS);
    try{audio.currentTime=0;audio.volume=volume;const promise=audio.play();if(promise)promise.catch(next);return true}catch{next();return !!active}
   },
   reset
