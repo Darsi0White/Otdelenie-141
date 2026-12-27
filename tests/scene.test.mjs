@@ -138,8 +138,25 @@ let count=0;
 for(let [id,info] of Object.entries(ITEMS)){
  const side=COMMON.includes(id)?'p':'e';let stage=side==='p'?0:CHAR.findIndex(c=>c.pool.includes(id));s=initial(stage,false);replenish(s);s.ammoAudit=null;s.turn=side;s.queue=[0,1,1];s.actor.p.know=[null,null,null];s.actor.e.know=[null,null,null];s.actor[side].inv=[id];s.actor[side].slots=[0];s.actor[side].hp=s.actor[side].max-1;s.actor[other(side)].inv=side==='e'?['lens','med']:['burger','burger'];s.actor[other(side)].slots=[1,3];syncScene(s);
  if(side==='p'){holdItem(0);assert(held?.id===id,'pickup '+id);updateHeld(held.started+400);useHeld(id);for(let t of [0,50,100,200,300,400,500,600,700,800,899]){updateHeld(held.started+t);finite(held.rig);finite(held.armGroup);for(let a of held.arms){assert(a.a.scale.y===1&&a.upper.scale.y===1,'stretched item arm');assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'item wrist out of reach')}}updateHeld(held.started+950);if(id==='mirror'){assert(held?.phase==='video-scan'&&held.video.v===null,'camcorder waits for authoritative result');assert(held.obj.getObjectByName('videoHinge').rotation.y<.03,'camcorder LCD opens');}else assert(!held,'cleanup held '+id)}
- if(side==='e'&&id!=='leyla'){let source=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===0),tableSize=new T.Box3().setFromObject(source).getSize(new T.Vector3()).length();animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);if(id==='beer'&&a.prop.visible){let size=new T.Box3().setFromObject(a.prop).getSize(new T.Vector3()).length();assert(size<=tableSize*1.25,'beer grew from '+tableSize+' to '+size);assert(!source.visible,'duplicate beer during pickup');assert(Math.abs(a.prop.scale.x)<=source.userData.baseScale+1e-6,'beer animation scale exceeds table scale');}poses++}updateEnemyItem(a.start+1151);assert(!actorAnim&&(id==='rocket'?a.prop.parent===rootItems:!a.prop.parent),'enemy item cleanup '+id)}
- let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&(f.g.children.length||f.cameraHeld),'missing effect '+id);if(id==='mirror'){assert(f.cameraHeld===held&&f.tool===held.obj,'camera must remain in hand');assert(f.video.v===result.reveals[0]&&f.video.pos===s.queue.length,'only validated last shell on LCD');assert(!f.shell&&!f.shells,'no floating duplicate shell');updateHeld(f.start+450);assert(f.video.texture.version>1,'camera screen renders updated texture');}
+ if(side==='e'&&id!=='leyla'){let source=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===0),tableSize=new T.Box3().setFromObject(source).getSize(new T.Vector3()).length();animateItem(side,id,0);let a=actorAnim;for(let dt of [50,260,500,850,1100]){updateEnemyItem(a.start+dt);finite(a.prop);finite(leftArm.a);finite(rightArm.a);if(id==='beer'&&a.prop.visible){let size=new T.Box3().setFromObject(a.prop).getSize(new T.Vector3()).length();assert(size<=tableSize*1.25,'beer grew from '+tableSize+' to '+size);assert(!source.visible,'duplicate beer during pickup');assert(Math.abs(a.prop.scale.x)<=source.userData.baseScale+1e-6,'beer animation scale exceeds table scale');}poses++}if(id==='vape'){assert(actorAnim===a&&a.prop.visible&&!source.visible,'same phone against ear awaiting reply');}else{updateEnemyItem(a.start+1151);assert(!actorAnim&&(id==='rocket'?a.prop.parent===rootItems:!a.prop.parent),'enemy item cleanup '+id)}}
+ let result=item(s,side,0,()=>.60);assert(result,'no item '+id);let ms=objectFx(side,result),f=secondaryFx.at(-1);assert(ms&&f&&(f.g.children.length||f.cameraHeld||f.phoneActor||f.phoneHeld),'missing effect '+id);if(id==='mirror'){assert(f.cameraHeld===held&&f.tool===held.obj,'camera must remain in hand');assert(f.video.v===result.reveals[0]&&f.video.pos===s.queue.length,'only validated last shell on LCD');assert(!f.shell&&!f.shells,'no floating duplicate shell');updateHeld(f.start+450);assert(f.video.texture.version>1,'camera screen renders updated texture');}
+ if(id==='vape'){
+  const a=f.phoneActor,phone=a.prop;a.start=f.start-1200;assert(a&&phone===f.tool&&f.phone&&ms===PHONE_REPLY_MS,'same phone throughout call');
+  assert(!f.shell&&!f.shells&&!f.label&&!f.smoke,'no leaking shell display or vape smoke');
+  assert(phone.getObjectByName('PhoneScreen').material.map===phoneDisplay('connected'),'private conversation connected');
+  let releaseZ=null;for(const dt of [0,400,1200,2400,3500,4050,4300,4600,4770]){
+   restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);updateEnemyItem(f.start+dt);ensureHandClearance();scene.updateMatrixWorld(true);finite(phone);finite(rightArm.a);
+   if(dt<3500){
+    const bounds=new T.Box3().setFromObject(headPivot,true),center=new T.Box3().setFromObject(phone,true).getCenter(new T.Vector3());
+    assert(center.x>bounds.max.x&&center.x-bounds.max.x<.18,'phone next to ear '+center.toArray()+' '+bounds.max.toArray());
+    const wrist=rightArm.h.getWorldPosition(new T.Vector3());assert(wrist.distanceTo(center)<.26,'phone grip near phone '+wrist.distanceTo(center));
+   }
+   const center=new T.Box3().setFromObject(phone,true).getCenter(new T.Vector3());
+   if(dt===4050)releaseZ=center.z;
+   if(dt>=4600){assert(center.z<releaseZ-.65,'phone physically thrown behind opponent');assert(rightArm.h.getWorldPosition(new T.Vector3()).distanceTo(center)>.60,'released phone detached from hand')}
+
+  }
+ }
  if(id==='chipmunk'){
   assert(f.sixSeven&&ms>=2770,'gesture lasts through SIX SEVEN line');
   const heights=[],previous=new Map();
@@ -171,7 +188,7 @@ for(let [id,info] of Object.entries(ITEMS)){
  }
  if(info.kind==='heal'){assert(f.g.parent===(side==='p'?viewRig:effectGroup),'heal effect attached to wrong side');}if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
- updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='mirror')assert(!held&&f.video.disposed,'camera and dynamic LCD resources cleaned');if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
+ updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='vape')assert(!actorAnim&&!f.tool.parent,'phone call animation cleanup');if(id==='mirror')assert(!held&&f.video.disposed,'camera and dynamic LCD resources cleaned');if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
 }
 // Camcorder: check every room and both last-cartridge colors with opposite first cartridge.
 for(let stage=0;stage<5;stage++)for(let v of [0,1]){
@@ -186,6 +203,24 @@ for(let stage=0;stage<5;stage++)for(let v of [0,1]){
  for(const t of [0,180,500,1300,2000,2250]){updateHeld(f.start+t);finite(originalHeld.rig);for(let a of originalHeld.arms)assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'camera grip arm length');}
  updateHeld(f.start+ms+1);updateObjectFx(f.start+ms+1);assert(!held&&f.video.disposed,'last scan cleanup');
  s=initial(stage);s.queue=[1-v,v];s.actor.p.know=[null,null];s.actor.e.know=[null,null];s.actor.e.inv=['mirror'];s.actor.e.slots=[0];s.turn='e';syncScene(s);animateItem('e','mirror',0);let a=actorAnim;updateEnemyItem(a.start+650);assert(a.prop.visible&&a.prop.getObjectByName('videoHinge').rotation.y<.03,'enemy opens camera');assert(a.prop.getObjectByName('videoLCD').material.map==null,'opponent display private');assert(objectFx('e',{id:'mirror',reveals:[v],positions:[2]})===0,'no leaked enemy inspection effect');updateEnemyItem(a.start+1151);
+}
+// The local phone remains the same prop from pickup to confirmed speech, then lowers.
+for(let n=2;n<=8;n++)for(let v of [0,1])for(let pos=0;pos<n;pos++){
+ s=initial(1,false);s.queue=Array(n).fill(1-v);s.queue[pos]=v;s.belief=[s.queue.slice()];s.actor.p.know=s.queue.map(()=>null);s.actor.e.know=s.queue.map(()=>null);s.actor.p.inv=['vape'];s.actor.p.slots=[0];s.actor.e.inv=[];s.actor.e.slots=[];s.turn='p';syncScene(s);
+ if(pos===0&&n===2){
+  const table=itemModels.find(o=>o.userData.interaction.id==='vape');assert(table.getObjectByName('PhoneScreen')&&new T.Box3().setFromObject(table).getSize(new T.Vector3()).y<.12,'slim iPhone on table');
+  holdItem(0);const h=held;updateHeld(h.started+410);useHeld('vape');updateHeld(h.started+980);
+  assert(held===h&&h.phase==='phone-call'&&!table.visible,'phone stays in held call pose');
+  assert(h.obj.getObjectByName('PhoneScreen').material.map===phoneDisplay('dial'),'call screen pending');
+  const before=ammoSnapshot(s),result=checkedAction(s,'p','item',0,()=>.01);assert(result&&validInspection(before,result.state,result.result,'p'),'validated phone result');
+  s=result.state;const ms=objectFx('p',result.result),f=secondaryFx.at(-1);assert(f.phoneHeld===h&&f.tool===h.obj&&!f.label&&!f.shell&&!f.shells,'phone reply uses same phone');
+  for(let t of [0,800,2300,3600,4050,4300,4700]){updateHeld(f.start+t);finite(h.rig);for(let a of h.arms)assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'phone wrist reachable');if(t>4050)assert(h.phoneThrown===h.obj&&h.obj.parent===viewRig,'phone flies independently behind camera')}
+  updateObjectFx(f.start+ms+1);assert(!held&&!f.g.parent&&!h.obj.parent,'local phone cleanup');
+ }else{
+  const before=ammoSnapshot(s),q=s.queue.slice(),tx=checkedAction(s,'p','item',0,()=> (pos+.5)/n);
+  assert(tx&&validInspection(before,tx.state,tx.result,'p'),'valid phone result all scenarios');
+  assert(tx.result.positions[0]===pos+1&&tx.result.reveals[0]===v&&q.every((x,j)=>tx.state.queue[j]===x),'phone reads correct position and never moves queue');
+ }
 }
 // Online local Vitya's confirmed chipmunk also animates both palms in first person.
 s=initial(0,false);syncScene(s);

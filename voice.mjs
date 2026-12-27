@@ -62,3 +62,43 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
   reset(){halt();terminalPlayed=false;}
  };
 }
+
+// The caller never guesses a round. A remote inspection never exposes the
+// rival's private result, even if an unexpected payload contains reveal data.
+export function phoneCallText(side,result){
+ if(result?.id!=='vape')return '';
+ if(side!=='p')return 'Связь установлена. Ответ получен.';
+ const pos=result.positions?.[0],v=result.reveals?.[0];
+ return Number.isInteger(pos)&&pos>=1&&pos<=8&&(v===0||v===1)
+  ? 'Патрон номер '+pos+'. '+(v===1?'Боевой.':'Холостой.')
+  : 'Не удалось получить ответ.';
+}
+// Dynamic spoken lines use the device's Russian text-to-speech voice.
+// Captions are always available, including devices without speech synthesis.
+export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=>{},makeUtterance=text=>new SpeechSynthesisUtterance(text)){
+ let active=null,volume=1,timer=null,speaking=false;
+ function setSpeaking(v){if(speaking!==v){speaking=v;onSpeaking(v)}}
+ function reset(){
+  if(timer!==null){clearTimeout(timer);timer=null}
+  const prev=active;active=null;
+  if(prev)try{api.cancel()}catch{}
+  setSpeaking(false);
+ }
+ return {
+  setVolume(v){volume=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;if(volume===0)reset()},
+  play(text){
+   reset();if(!api||!text||volume===0)return false;
+   try{
+    const u=makeUtterance(text),voices=api.getVoices?.()||[];
+    const russian=voices.filter(v=>/^ru(?:[-_]|$)/i.test(v.lang));
+    const voice=russian.find(v=>v.localService)||russian[0];
+    if(voices.length&&!voice)return false;
+    if(voice)u.voice=voice;u.lang='ru-RU';u.rate=1.13;u.pitch=.83;u.volume=volume;
+    active=u;const finish=()=>{if(active===u)reset()};
+    u.onstart=()=>{if(active===u)setSpeaking(true)};u.onend=finish;u.onerror=finish;
+    timer=setTimeout(finish,3750);api.speak(u);return true;
+   }catch{reset();return false}
+  },
+  reset
+ };
+}

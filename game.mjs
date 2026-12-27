@@ -1,11 +1,13 @@
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
 import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION} from "./story.mjs?v=7.4.11";
-import {createVoicePlayer,vityaVoiceCue,voiceMusicVolume} from "./voice.mjs?v=7.4.13";
-const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3"}, "music": "./assets/music.ogg"};
+import {createVoicePlayer,vityaVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText} from "./voice.mjs?v=7.4.17";
+const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.10';
 if(BUILD_VERSION!=='7.4.10'||AMMO_PROTOCOL!==4)throw Error('Ammo rules version mismatch; reload the page');
+// Presentation alias: preserve the deployed server's stable item ID and rules checksum.
+ITEMS.vape.name='Айфон';ITEMS.vape.desc='Позвоните: собеседник назовёт номер и тип случайного патрона. Очередь не меняется.';
 /* Original three-dimensional set and procedural props. No meshes from reference GLB are embedded. */
 const $=id=>document.getElementById(id);
 const T=THREE;
@@ -612,9 +614,10 @@ let secondaryFx=[];
 const FX_MS={scan:1850,scan2:1000,mirror:2300,randomScan:1050,boost:800,block:800,heal:900,eject:900,last:1100,swap:1000,flip:850,steal:2400,bag:1100,slots:1250,armor:750};
 function fxShell(parent,v){let p=group(parent);p.userData.shellType=v;let body=v===1?0xde362f:v===0?0x6ab8ed:0x51483e;cyl(p,.045,.045,.22,v==null?smoothMat(body,.65,.3):(matCache['shell-'+v]??=new T.MeshBasicMaterial({color:body})),0,0,0,Math.PI/2,0,0,20);cyl(p,.047,.047,.044,BRASS(),0,0,.11,Math.PI/2,0,0,20);return p}
 function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(200,192,185,.72)');g.addColorStop(.38,'rgba(181,175,169,.36)');g.addColorStop(1,'rgba(155,146,141,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return texCache.fxSmoke=new T.CanvasTexture(c)}
-function releaseObjectFx(f){if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
+function releaseObjectFx(f){if(f.phoneHeld&&held===f.phoneHeld)dropHeld(true);if(f.phoneActor&&actorAnim===f.phoneActor)finishPhoneActor(f.phoneActor);if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
 function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
  if(id==='chipmunk')duration=2900;
+ if(id==='vape')duration=PHONE_REPLY_MS;
  let f={g,kind,id,side,duration,start:performance.now(),parts:[],owned:[]};let p=f.parts,dir=side==='p'?1:-1;
  if(id==='chipmunk'){f.sixSeven=true;if(side==='p'&&viewRig)makeSixSevenView(f)}
  function prop(id,x=0,y=0,z=0){let a=makeProp(id);a.position.set(x,y,z);g.add(a);p.push(a);return a}
@@ -637,11 +640,16 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side=
     viewRig.add(g);g.position.set(.20,-.08,-.59);f.tool=prop(id);f.tool.scale.setScalar(.78);videoHinge(f.tool,1);f.video=createVideoLCD(f.tool);
    }
    if(f.video&&isShell(r.reveals?.[0])&&Number.isInteger(r.positions?.[0])){f.video.v=r.reveals[0];f.video.pos=r.positions[0];f.video.confirmedAt=f.start;f.video.frame=-1;}
+ }else if(id==='vape'){
+   f.phone=true;
+   if(side==='p'&&held?.id==='vape'&&held.phase==='phone-call'){f.phoneHeld=held;f.tool=held.obj;held.phoneConfirmedAt=f.start;setPhoneScreen(f.tool,'connected');}
+   if(side==='e'&&actorAnim?.id==='vape'){f.phoneActor=actorAnim;f.tool=actorAnim.prop;actorAnim.phoneConfirmedAt=f.start;setPhoneScreen(f.tool,'connected');}
+   // A neutral status only: no floating colored cartridge and no readable opponent result.
+   if(!f.tool){f.tool=prop('vape');setPhoneScreen(f.tool,'connected');f.tool.rotation.set(Math.PI/2,0,0);f.tool.scale.setScalar(.85)}
  }else if(['scan','scan2','randomScan'].includes(kind)){
    f.tool=prop(id,0,-.10,.01);f.tool.rotation.x=.4;
    // Enemy inspections show only neutral metal shells, never its hidden knowledge.
    let n=side==='p'?(r.reveals?.length||0):0;f.shells=[];for(let j=0;j<n;j++){let q=fxShell(g,side==='p'?(r.reveals?.[j]??null):null);q.position.set((j-(n-1)/2)*.24,.26,.08);f.shells.push(q)}
-   if(id==='vape'){f.smoke=[];for(let i=0;i<7;i++){let m=new T.SpriteMaterial({map:fxSmokeTexture(),transparent:true,opacity:0,depthWrite:false}),q=new T.Sprite(m);g.add(q);f.owned.push(m);f.smoke.push(q)}}
    if(side==='p'&&r.reveals?.length)f.label=textPlate(r.reveals.map((v,i)=>(r.positions?.[i]?'№'+r.positions[i]+' ':'')+shellName(v)).join(' / '),0,.45,.08);
  }else if(kind==='eject'||kind==='last'){
    f.shell=fxShell(g,r.changed?.[0]??null);f.shell.position.set(0,.1,0);f.label=textPlate('ИЗВЛЕЧЁН: '+shellName(r.changed?.[0]),0,.44,.08);if(kind==='last'){
@@ -674,6 +682,7 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side=
 function updateObjectFx(now){secondaryFx=secondaryFx.filter(f=>{let t=(now-f.start)/f.duration;if(t>=1){releaseObjectFx(f);return false}t=Math.max(0,t);let k=Math.sin(t*Math.PI),sm=T.MathUtils.smoothstep;
  if(f.chamber){let lift=sm(t,.10,.32)*(1-sm(t,.72,.96));f.shell.position.y=-.045+.25*lift;f.shell.rotation.x=.52*lift;f.tool.position.set(.25-.11*lift,.04+.16*lift,.05);f.tool.rotation.z=-.20*lift;f.label.visible=t>.24&&t<.90;f.label.position.y=.30+.12*lift;}
  else if(f.camcorder){if(!f.cameraHeld){videoHinge(f.tool,1-sm(t,.82,1));drawVideoLCD(f.video,now-f.start,t>.08);}}
+ else if(f.phone){/* call pose is driven by the original held phone */}
  else if(['scan','scan2','randomScan'].includes(f.kind)){f.tool.rotation.y=.3*Math.sin(t*7);f.tool.position.y=-.10+.07*k;f.shells.forEach((q,i)=>{q.rotation.y=.6*Math.sin(t*5+i);q.position.y=.23+.08*k});if(f.smoke)f.smoke.forEach((q,i)=>{let a=Math.max(0,t-i*.045);q.position.set(.13*Math.sin(a*5+i),.16+a*.65,.05*Math.cos(i));q.scale.setScalar(.12+a*.38);q.material.opacity=Math.sin(Math.PI*a)*.53})}
  else if(f.kind==='eject'||f.kind==='last'){let u=sm(t,.10,.95);f.shell.position.set(.9*u,.05+.34*Math.sin(Math.PI*u),.10+.20*u);f.shell.rotation.set(u*4,u*6,u*2);if(f.smoke)f.smoke.forEach((q,i)=>{let a=Math.max(0,t-i*.028);q.position.set(.12*Math.sin(a*6+i),.04+a*.70,.04*Math.cos(i));q.scale.setScalar(.13+a*.43);q.material.opacity=Math.sin(Math.PI*Math.min(1,a))*.65})}
  else if(f.kind==='swap'||f.kind==='flip'){f.tool.rotation.y=k*.45;f.shells.forEach((q,i)=>{let dir=i===0?-1:1;q.position.set(f.kind==='swap'?dir*.28*Math.cos(Math.PI*t):0,.20+.16*k,f.kind==='swap'?dir*.15*Math.sin(Math.PI*t):0);q.rotation.y=(f.kind==='swap'?dir:1)*t*Math.PI})}
@@ -775,15 +784,54 @@ function animateItem(side,id,index=-1){
  if(id==='leyla'){if(leylaPet)leylaPet.rotation.z=-.12;return}
  let origin=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index);
  actorAnim={type:'item',side,id,start:performance.now(),duration:1150,source:origin,l:captureArm(leftArm),r:captureArm(rightArm)};
+ if(id==='vape')actorAnim.duration=1200+PHONE_REPLY_MS;
  if(id==='rocket'&&origin){actorAnim.prop=origin;actorAnim.button=true;actorAnim.origin=origin.getWorldPosition(new T.Vector3());return}
  if(effectGroup){let o=makeProp(id);effectGroup.add(o);actorAnim.prop=o;actorAnim.origin=origin?new T.Box3().setFromObject(origin).getCenter(new T.Vector3()):new T.Vector3(.17,1.32,-.6);
  let b=new T.Box3().setFromObject(o),size=b.getSize(new T.Vector3());actorAnim.center=b.getCenter(new T.Vector3()).divideScalar(o.scale.x);
  // Preserve the actual physical size of the table model when it becomes a hand prop.
- actorAnim.scale=id==='beer'&&origin?origin.userData.baseScale:(o.scale.x*.32/Math.max(size.x,size.y,size.z));
+ actorAnim.scale=id==='beer'&&origin?origin.userData.baseScale:id==='vape'?.295/Math.max(size.x,size.y,size.z):(o.scale.x*.32/Math.max(size.x,size.y,size.z));
  o.scale.setScalar(actorAnim.scale);o.position.copy(actorAnim.origin).sub(actorAnim.center.clone().multiplyScalar(actorAnim.scale));o.visible=false}
 }
+function finishPhoneActor(a){
+ if(actorAnim!==a)return;
+ restoreArm(leftArm,a.l);restoreArm(rightArm,a.r);
+ a.prop?.parent?.remove(a.prop);actorAnim=null;
+}
+function updateEnemyPhone(a,now){
+ const dt=now-a.start,sm=T.MathUtils.smoothstep,confirmed=a.phoneConfirmedAt;
+ const elapsed=confirmed==null?0:Math.max(0,now-confirmed);
+ if(confirmed!=null&&elapsed>=PHONE_REPLY_MS){finishPhoneActor(a);return}
+ const reach=sm(dt,0,300),lift=sm(dt,220,900),windup=sm(elapsed,PHONE_THROW_START,PHONE_THROW_RELEASE);
+ const flight=T.MathUtils.clamp((elapsed-PHONE_THROW_RELEASE)/(PHONE_REPLY_MS-PHONE_THROW_RELEASE),0,1),recover=sm(flight,0,.82);
+ if(!a.prop)return;
+ const head=new T.Box3().setFromObject(headPivot,true),headCenter=head.getCenter(new T.Vector3());
+ const ear=new T.Vector3(head.max.x+.073,head.min.y+(head.max.y-head.min.y)*.45,headCenter.z+.035);
+ const contact=ear.clone().add(new T.Vector3(.025,-.065,.01));
+ const launch=contact.clone().add(new T.Vector3(.10,.12,.12));
+ const point=a.origin.clone().lerp(contact,lift);point.y+=.10*Math.sin(Math.PI*lift);point.lerp(launch,windup);
+ const raised=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,-Math.PI/2+.24,-.10,'YXZ'));
+ const throwQ=raised.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(-.38,.20,.2)));
+ const table=new T.Quaternion().setFromEuler(new T.Euler(0,Math.PI,0));
+ const gripQ=table.clone().slerp(raised,lift).slerp(throwQ,windup);
+ // Once the fingers release, the same phone follows its own arc behind the shoulder.
+ const phonePoint=point.clone(),phoneQ=gripQ.clone();
+ if(flight>0){
+  phonePoint.copy(launch).add(new T.Vector3(.19*flight,.65*flight-2.05*flight*flight,-1.30*flight));
+  phoneQ.multiply(new T.Quaternion().setFromEuler(new T.Euler(3.8*flight,1.4*flight,-5.7*flight)));
+ }
+ a.prop.quaternion.copy(phoneQ);a.prop.scale.setScalar(a.scale);
+ a.prop.position.copy(phonePoint).sub(a.center.clone().multiplyScalar(a.scale).applyQuaternion(phoneQ));
+ a.prop.visible=dt>220&&flight<.99;if(a.source&&dt>220)a.source.visible=false;
+ setPhoneScreen(a.prop,flight>0?'idle':confirmed==null?'dial':'connected');
+ torso.updateWorldMatrix(true,true);
+ const relativeGrip=new T.Quaternion().setFromEuler(new T.Euler(.04,Math.PI+.20,Math.PI-.25));
+ const worldGrip=gripQ.clone().multiply(relativeGrip),localGrip=torso.getWorldQuaternion(new T.Quaternion()).invert().multiply(worldGrip);
+ const wrist=point.clone().add(new T.Vector3(.048,-.040,.085).applyQuaternion(gripQ));
+ solveClapArm(rightArm,a.r,1,torso.worldToLocal(wrist),reach*(1-recover),localGrip,.56*(1-sm(flight,0,.20)));
+ headPivot.rotation.z=-.035*lift*(1-windup);
+}
 function updateEnemyItem(now){
- let a=actorAnim;if(!a)return;let t=T.MathUtils.clamp((now-a.start)/a.duration,0,1),smooth=T.MathUtils.smoothstep;
+ let a=actorAnim;if(!a)return;if(a.id==='vape'){updateEnemyPhone(a,now);return}let t=T.MathUtils.clamp((now-a.start)/a.duration,0,1),smooth=T.MathUtils.smoothstep;
  if(t>=1){restoreArm(leftArm,a.l);restoreArm(rightArm,a.r);if(a.button){let cap=a.prop.getObjectByName('rocketButtonCap');if(cap)cap.position.y=.159;}else a.prop?.parent?.remove(a.prop);actorAnim=null;return}
  if(a.button){
   const reach=smooth(t,0,.28)*(1-smooth(t,.69,1)),slam=smooth(t,.32,.43)*(1-smooth(t,.53,.73));
@@ -792,7 +840,7 @@ function updateEnemyItem(now){
   torso.updateWorldMatrix(true,true);const side=point.x<0?-1:1,arm=side<0?leftArm:rightArm,base=side<0?a.l:a.r;
   solveClapArm(arm,base,side,torso.worldToLocal(point),reach);headPivot.rotation.x=-.11*reach;return;
  }
- const kind=ITEMS[a.id].kind,food=kind==='heal'||a.id==='vape'||a.id==='hookah'||a.id==='beer',both=['bag','slots','gpu','helmet','doll','plate'].includes(a.id);
+ const kind=ITEMS[a.id].kind,food=kind==='heal'||a.id==='hookah'||a.id==='beer',both=['bag','slots','gpu','helmet','doll','plate'].includes(a.id);
  let head=headPivot.getWorldPosition(new T.Vector3()),target=new T.Vector3(.21,1.91,-1.23);
  if(food)target.copy(head).add(new T.Vector3(.11,.12,.19));else if(kind==='armor')target.copy(head).add(new T.Vector3(0,.35,.08));else if(kind==='steal')target.set(.05,1.46,-.65);else if(kind==='swap'||kind==='flip')target.set(.04,1.62,-.80);else if(kind==='scan'||kind==='scan2'||kind==='mirror')target.copy(head).add(new T.Vector3(.12,.06,.36));
  let reach=smooth(t,0,.24),lift=smooth(t,.23,.55),relax=smooth(t,.83,1),act=Math.sin(Math.PI*smooth(t,.46,.88));
@@ -840,7 +888,7 @@ function updateShotFx(now){let a=shotAnim;if(!a)return 0;let t=Math.max(0,(now-a
  return hit
 }
 
-function cleanAnim(keepVoice=false){if(!keepVoice)voices.reset();clearStory();opponentFallen=false;playerFallen=false;setMonitorPark(0);lastShotVisual=null;transitionAnim=null;clearBossReaction();blockVisualHold=null;for(let f of secondaryFx)releaseObjectFx(f);secondaryFx=[];clearEnemyAim();dropHeld(true);resetLook();if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}if(actorAnim?.prop&&!actorAnim.button)effectGroup?.remove(actorAnim.prop);actorAnim=null;for(const o of itemModels)o.visible=true;finishCharge()}
+function cleanAnim(keepVoice=false){phoneSpeaker.reset();if(!keepVoice)voices.reset();clearStory();opponentFallen=false;playerFallen=false;setMonitorPark(0);lastShotVisual=null;transitionAnim=null;clearBossReaction();blockVisualHold=null;for(let f of secondaryFx)releaseObjectFx(f);secondaryFx=[];clearEnemyAim();dropHeld(true);resetLook();if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}if(actorAnim?.prop&&!actorAnim.button)effectGroup?.remove(actorAnim.prop);actorAnim=null;for(const o of itemModels)o.visible=true;finishCharge()}
 function chosen(side,index){chosenObject=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index)||null}
 function applyGraphics(){if(!renderer)return;let q=settings.quality;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q==='low'?.78:q==='high'?1.5:1.05));renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMappingExposure=settings.brightness;renderer.setSize($('viewport').clientWidth,$('viewport').clientHeight,false);$('grain').style.opacity=settings.grain?.26:0;game.classList.toggle('no-motion',!settings.motion)}
 function sizeScene(){if(!renderer)return;let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=w/h<.85?82:w/h<1.3?68:59;camera.updateProjectionMatrix()}
@@ -1293,8 +1341,54 @@ function drawVideoLCD(video,ms,confirmed){
  // Respect readability after reveal: interference remains mild, never shows a false color.
  video.texture.needsUpdate=true;
 }
+const PHONE_REPLY_MS=4800,PHONE_THROW_START=3650,PHONE_THROW_RELEASE=4050;
+function phoneDisplay(phase){
+ const key='phoneLCD-'+phase;if(texCache[key])return texCache[key];
+ const c=document.createElement('canvas');c.width=256;c.height=512;const x=c.getContext('2d');
+ x.fillStyle='#11191b';x.fillRect(0,0,256,512);
+ const g=x.createLinearGradient(0,0,256,512);g.addColorStop(0,'#2c3435');g.addColorStop(1,'#0c1012');x.fillStyle=g;x.fillRect(0,0,256,512);
+ x.fillStyle='#b9c9c4';x.font='bold 18px monospace';x.fillText('141',15,30);x.fillRect(205,19,32,12);
+ x.fillStyle='#060809';x.beginPath();x.roundRect(92,11,72,16,8);x.fill();
+ x.textAlign='center';x.fillStyle='#d5dbcd';
+ if(phase==='idle'){x.font='bold 44px monospace';x.fillText('23:61',128,143);x.font='14px monospace';x.fillText('ВХОДЯЩИЕ',128,182);x.fillStyle='#6d837c';x.fillRect(105,478,46,5)}
+ else{
+  x.fillStyle='#455a54';x.beginPath();x.arc(128,136,39,0,Math.PI*2);x.fill();
+  x.fillStyle='#c9d4c9';x.font='bold 40px monospace';x.fillText('?',128,149);
+  x.font='bold 24px monospace';x.fillText('НЕИЗВЕСТНЫЙ',128,221,238);
+  x.font='18px monospace';x.fillStyle=phase==='dial'?'#d8bd8c':'#a2d4b8';x.fillText(phase==='dial'?'ВЫЗОВ…':'СВЯЗЬ УСТАНОВЛЕНА',128,254,232);
+  for(let i=0;i<5;i++){x.fillStyle=phase==='dial'?'#6a716c':'#89aa94';x.fillRect(62+i*30,324-(i%3)*6,8,12+(i%3)*12)}
+  x.fillStyle='#b34c43';x.beginPath();x.arc(128,425,29,0,Math.PI*2);x.fill();x.fillStyle='#f0ded0';x.font='bold 28px sans-serif';x.fillText('×',128,435);
+ }
+ for(let i=0;i<7;i++){x.strokeStyle='rgba(190,221,210,.16)';x.lineWidth=1.5;x.beginPath();x.moveTo(244,65);x.lineTo(209-i*11,122+i*16);x.lineTo(192-i*12,140+i*18);x.stroke()}
+ const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;return texCache[key]=texture;
+}
+function setPhoneScreen(model,phase){
+ const screen=model?.getObjectByName('PhoneScreen');if(!screen)return;
+ // Shared immutable materials: changing one phone never lights another phone.
+ screen.material=matCache['phoneLCD-'+phase]??=new T.MeshBasicMaterial({map:phoneDisplay(phase),toneMapped:false});
+}
+function buildPhone(){
+ const g=group(null),frame=smoothMat(0x7d817e,.34,.82),back=mat(0x343d3a,.60,.25,'metal'),glass=smoothMat(0x101517,.20,.25),lens=smoothMat(0x172b32,.16,.55),black=BLACK();
+ g.name='CallPhone';
+ const body=bevel(g,.186,.368,.031,.013,frame,0,.032,0,-Math.PI/2);body.rotation.x=-Math.PI/2;
+ const front=bevel(g,.177,.359,.009,.004,glass,0,.051,0);front.rotation.x=-Math.PI/2;
+ const rear=bevel(g,.179,.36,.009,.004,back,0,.014,0);rear.rotation.x=-Math.PI/2;
+ const screen=mesh(g,new T.PlaneGeometry(.164,.338),new T.MeshBasicMaterial({map:phoneDisplay('idle'),toneMapped:false}),0,.056,0,-Math.PI/2);screen.name='PhoneScreen';screen.castShadow=screen.receiveShadow=false;
+ // Triple rear cameras, brushed metal rim, power/volume keys and speaker perforations.
+ const bump=bevel(g,.080,.086,.013,.008,back,-.042,.006,-.126);bump.rotation.x=Math.PI/2;
+ for(const [x,z] of [[-.063,-.147],[-.021,-.131],[-.063,-.106]]){
+  cyl(g,.019,.019,.009,frame,x,-.004,z,0,0,0,20);cyl(g,.014,.014,.006,black,x,-.009,z,0,0,0,20);cyl(g,.011,.011,.002,lens,x,-.013,z,0,0,0,20);ell(g,x-.004,-.014,z-.003,.004,.001,.003,smoothMat(0x9abdb9,.22,.5),8,5)
+ }
+ cyl(g,.006,.006,.004,smoothMat(0xe4ccb0,.50),-.022,-.005,-.098,0,0,0,12);
+ for(const z of [-.08,-.035])bevel(g,.008,.014,.032,.003,frame,-.097,.032,z);
+ bevel(g,.008,.014,.052,.003,frame,.097,.032,-.041);
+ for(let i=0;i<8;i++)cyl(g,.0025,.0025,.002,black,(i<4?-1:1)*(.037+(i%4)*.009),.031,.186,Math.PI/2,0,0,8);
+ bevel(g,.037,.009,.004,.002,black,0,.031,.187);
+ return g;
+}
 function buildPropModel(id){
  if(id==='beer')return makeBeer();
+ if(id==='vape')return buildPhone();
  if(id==='rocket'){
   const g=group(null),steel=mat(0x444143,.76,.44,'metal'),red=mat(0xa92420,.36,.15,'metal'),yellow=mat(0xb28949,.8);
   bevel(g,.36,.115,.34,.025,BLACK(),0,.06,0);bevel(g,.32,.036,.30,.012,steel,0,.126,0);
@@ -1320,11 +1414,6 @@ function buildPropModel(id){
    ring(g,.12,.008,steel,0,.074,0,Math.PI/2,0,0,32);
    for(let j=0;j<36;j++){let a=j*Math.PI/18;box(g,.01,.025,.012,steel,Math.cos(a)*.147,.034,Math.sin(a)*.147,0,-a,0)}
    let mark=sign(g,'141  •  ↗',.18,.095,0,.078,0,{bg:'#98703d',fg:'#251a12',border:'#d6ba7c',size:46});mark.rotation.x=-Math.PI/2;
- }else if(id==='vape'){
-   let shell=mat(0x66504e,.48,.38,'metal');bevel(g,.12,.17,.31,.025,shell,0,.10,0);bevel(g,.109,.12,.085,.014,BLACK(),0,.105,-.18);
-   bevel(g,.094,.013,.21,.012,mat(0x333e3e,.46,.38),0,.193,.025);
-   box(g,.056,.013,.071,glow(0x8db7bd,.36),0,.204,-.025);
-   cyl(g,.024,.024,.012,steel,0,.204,.062);for(let z of [.085,.110,.135])box(g,.066,.005,.006,gold,0,.198,z);
  }else if(id==='lens'){
    // Nested circular brass frame and glass with a smooth, physical-looking rim.
    g.clear();ring(g,.134,.016,gold,0,.043,0,Math.PI/2,0,0,36);ring(g,.145,.012,smoothMat(0xc3b88f,.38,.55),0,.047,0,Math.PI/2,0,0,36);ring(g,.121,.005,dull,0,.046,0,Math.PI/2,0,0,32);
@@ -1494,14 +1583,16 @@ function modelInGrip(type,id,source,side='p',index=-1){
  let end=type==='weapon'?new T.Vector3(.23,-.27,-.78):new T.Vector3(.18,-.16,-.59);
  let rot=type==='weapon'?new T.Euler(.03,-.20,-.11):new T.Euler(.8,-.35,.20);
  if(id==='lens'){rot.set(Math.PI*.5,-.05,.05);hand.scale.setScalar(.60);hand.position.set(.085,-.020,.105);hand.rotation.set(-.10,-Math.PI/2,.12)}
+ if(id==='vape'){rot.set(Math.PI/2,-.12,.08);end.set(.21,-.19,-.59);hand.scale.setScalar(.72);hand.position.set(.058,-.044,.065);hand.rotation.set(.04,Math.PI+.20,Math.PI-.25);setHandGrip(hand,.56);}
  if(id==='mirror'){rot.set(-.12,-.08,.04);end.set(.22,-.15,-.58);hand.scale.setScalar(.68);hand.position.set(.10,-.065,.044);hand.rotation.set(.04,Math.PI+.20,-.28);lhand.scale.setScalar(.64);lhand.position.set(-.14,-.17,.08);lhand.rotation.set(.05,Math.PI-.3,.38)}
  rig.position.copy(start);rig.rotation.copy(rot);rig.scale.setScalar(.62);
  held={rig,obj,hand,lhand,arms,armGroup,type,id,side,index,source,start,end,rot,started:performance.now(),phase:'pick',grips:arms.map(a=>({h:a.h,pos:a.h.position.clone(),q:a.h.quaternion.clone(),side:a.side})),selfBlend:0};if(source)source.visible=false;updateViewArms(held);
 }
 function holdWeapon(){if(held?.type==='weapon'&&held.phase!=='return')return;modelInGrip('weapon',s?.actor.p.boostId==='rocket'?'launcher':weaponKind,weapon)}
 function holdItem(index){let source=itemModels.find(o=>o.userData.interaction.side==='p'&&o.userData.interaction.index===index);if(source)modelInGrip('item',source.userData.interaction.id,source,'p',index)}
-function dropHeld(immediate=false){if(!held)return;if(immediate){disposeVideoLCD(held.video);if(held.source)held.source.visible=true;viewRig?.remove(held.rig);viewRig?.remove(held.armGroup);held=null;return}held.phase='return';held.started=performance.now();held.start=held.rig.position.clone()}
+function dropHeld(immediate=false){if(!held)return;if(immediate){held.phoneThrown?.parent?.remove(held.phoneThrown);disposeVideoLCD(held.video);if(held.source)held.source.visible=true;viewRig?.remove(held.rig);viewRig?.remove(held.armGroup);held=null;return}held.phase='return';held.started=performance.now();held.start=held.rig.position.clone()}
 function useHeld(id){if(!held||held.id!==id)return;
+ if(id==='vape'){held.phase='phone-call';held.started=performance.now();held.start=held.rig.position.clone();held.rig.scale.setScalar(1);held.phoneConfirmedAt=null;setPhoneScreen(held.obj,'dial');return;}
  if(id==='mirror'){held.phase='video-scan';held.started=performance.now();held.start=held.rig.position.clone();held.rig.scale.setScalar(1);held.video=createVideoLCD(held.obj);held.videoDuration=2300;return;}
  held.phase='use';held.started=performance.now();held.start=held.rig.position.clone();held.rig.scale.setScalar(1);
  let fxg=group(held.rig);held.detail=fxg;
@@ -1517,6 +1608,23 @@ function updateHeld(now){if(!held)return;let h=held,dt=(now-h.started),cl=T.Math
  if(h.phase==='pick'){let t=sm(dt/410);h.rig.position.copy(h.start).lerp(h.end,t);h.rig.position.y+=.07*Math.sin(Math.PI*t);h.rig.rotation.set(h.rot.x+.40*(1-t),h.rot.y-.35*(1-t),h.rot.z+.12*(1-t));h.rig.scale.setScalar(.65+.35*t);if(t>=1)h.phase='hold'}
  else if(h.phase==='hold'){h.rig.position.copy(h.end);if(settings.motion)h.rig.position.y+=Math.sin(animTime*2)*.003}
  else if(h.phase==='return'){let t=sm(dt/260),dest=h.source?camera.worldToLocal(new T.Box3().setFromObject(h.source).getCenter(new T.Vector3())):new T.Vector3(.1,-.6,-1.2);h.rig.position.copy(h.start).lerp(reachablePickup(dest),t);h.rig.scale.setScalar(1-.38*t);if(t>=1)dropHeld(true)}
+ else if(h.phase==='phone-call'){
+  const ready=sm(dt/560),toEar=sm((dt-280)/590),elapsed=h.phoneConfirmedAt==null?0:Math.max(0,now-h.phoneConfirmedAt);
+  const windup=sm((elapsed-PHONE_THROW_START)/(PHONE_THROW_RELEASE-PHONE_THROW_START)),flight=cl((elapsed-PHONE_THROW_RELEASE)/(PHONE_REPLY_MS-PHONE_THROW_RELEASE),0,1);
+  const look=new T.Vector3(.20,-.13,-.54),ear=new T.Vector3(.34,-.065,-.38),launch=new T.Vector3(.38,.09,-.32);
+  h.rig.position.copy(h.start).lerp(look,ready).lerp(ear,toEar).lerp(launch,windup);
+  h.rig.quaternion.setFromEuler(h.rot).slerp(new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,-Math.PI/2+.23,-.14,'YXZ')),toEar);
+  h.rig.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(-.38*windup,.20*windup,.2*windup)));
+  if(flight>0){
+   if(!h.phoneThrown){
+    viewRig.updateWorldMatrix(true,true);viewRig.attach(h.obj);h.phoneThrown=h.obj;h.throwOrigin=h.obj.position.clone();h.throwQ=h.obj.quaternion.clone();setPhoneScreen(h.obj,'idle');
+   }
+   h.phoneThrown.position.copy(h.throwOrigin).add(new T.Vector3(.35*flight,.42*flight-1.10*flight*flight,.85*flight));
+   h.phoneThrown.quaternion.copy(h.throwQ).multiply(new T.Quaternion().setFromEuler(new T.Euler(3.8*flight,1.4*flight,-5.7*flight)));
+   h.rig.position.lerp(new T.Vector3(.33,-.74,-.30),sm(flight/.85));setHandGrip(h.hand,.56*(1-sm(flight/.2)));
+  }
+  if(h.phoneConfirmedAt!=null&&elapsed>=PHONE_REPLY_MS){dropHeld(true);return}
+ }
  else if(h.phase==='video-scan'){
   const ready=sm(dt/600),opening=sm((dt-180)/470),nowResult=h.video?.confirmedAt,elapsed=nowResult==null?0:Math.max(0,now-nowResult),closing=nowResult==null?0:sm((elapsed-(h.videoDuration-420))/420);
   const position=new T.Vector3(.18,-.075,-.52),low=new T.Vector3(.26,-.37,-.63);
@@ -1613,10 +1721,13 @@ function applyMusicLevel(){
   musicFade=requestAnimationFrame(tick);
  }
 }
-const sounds={};for(let id of ['shot','dry','click','load','item','door']){if(ASSETS.audio[id]){let a=new Audio(ASSETS.audio[id]);a.preload='auto';sounds[id]=a;}}
-const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;applyMusicLevel()});
+const sounds={};for(let id of ['shot','dry','click','load','item','door','phone']){if(ASSETS.audio[id]){let a=new Audio(ASSETS.audio[id]);a.preload='auto';sounds[id]=a;}}
+let characterSpeaking=false,phoneSpeaking=false;
+const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;characterSpeaking=speaking;musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
+const phoneSpeaker=createPhoneSpeaker(undefined,speaking=>{phoneSpeaking=speaking;musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
+function speakPhone(side,r){if(r?.id!=='vape')return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r));}
 function playVitya(event,side,id){const cue=vityaVoiceCue(s,event,side,id);if(cue){voices.setVolume(settings.master*settings.voices);voices.play(cue)}}
-function volumes(){voices.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
+function volumes(){voices.setVolume(settings.master*settings.voices);phoneSpeaker.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
 async function startMusic(){if(audioStarting||musicSource||musicFallback){try{if(musicCtx?.state==='suspended')await musicCtx.resume();if(musicFallback?.paused)await musicFallback.play()}catch{}return}audioStarting=true;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('audio context unavailable');musicCtx=new AC();await musicCtx.resume();musicGain=musicCtx.createGain();musicGain.gain.value=musicLevel();musicGain.connect(musicCtx.destination);let bytes=await(await fetch(ASSETS.music)).arrayBuffer();let buffer=await musicCtx.decodeAudioData(bytes);musicSource=musicCtx.createBufferSource();musicSource.buffer=buffer;musicSource.loop=true;musicSource.connect(musicGain);musicSource.start()}catch(e){try{musicFallback=new Audio(ASSETS.music);musicFallback.loop=true;musicFallback.volume=musicLevel();await musicFallback.play()}catch{}}finally{audioStarting=false}}
 function sound(id,rocket=false){if(!settings.effects||!settings.master)return;let a=sounds[id];if(a)try{a.currentTime=0;a.playbackRate=rocket&&id==='shot'?.56:id==='shot'&&s?(ROOMDATA[s.roomStage??s.stage].weapon==='cannon'?.75:ROOMDATA[s.roomStage??s.stage].weapon==='rifle'?1.22:1):1;a.volume=settings.master*settings.effects;a.play().catch(()=>{})}catch{}}
 document.addEventListener('pointerdown',()=>{startMusic()},{once:true});
@@ -1651,7 +1762,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.16</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="small" style="letter-spacing:.15em">ПОСЛЕДНИЙ СТОЛ · 7.4.17</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'+(onlineUnlocked?'<div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>':'')}
 function showMenu(pause=false){if(online?.matched){if(!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));if($('online-btn'))$('online-btn').onclick=onlineMenu}
 function rules(back='play'){if(online?.matched){log('Правила доступны в меню.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}setModal('<div class="eyebrow">КАК ИГРАТЬ</div><h2>Правила стола</h2><ul><li>В начале каждой загрузки показаны количество боевых и холостых патронов. В хардкоре только общее количество. Запоминайте расклад: порядок и остаток скрыты.</li><li>Нажмите на оружие на столе или кнопку «Взять». Затем выберите «В себя» или «В соперника». Холостой по себе сохраняет ход и усилитель.</li><li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li><li>Начало дуэли: по четыре случайных предмета. После загрузки каждой стороне независимо выдаётся один или два (50/50), максимум пять. Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li><li>Каждый противник имеет только свой набор. Слоты Альфредо могут дополнительно выдать бронепластину, видеокамеру или жетон. Последний предмет защищён от уничтожения.</li></ul><div class="section">ПРЕДМЕТЫ ИГРОКА</div><ul>'+COMMON.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul><div class="row"><button id="back" class="btn primary">НАЗАД</button></div>','rules');$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 
@@ -1716,8 +1827,8 @@ function loadRound(){if(s.winner)return finish();if(s.queue.length)return route(
  delay(()=>{hideCinema();finishCharge();sound('click');busy=false;log('');route()},2200)}
 function route(){if(mode!=='play')return;if(s.online){busy=s.turn!=='p'||!!online?.processing;if(!busy)clearShotNotice();render();return}if(s.winner){finish();return}if(!s.queue.length){loadRound();return}armed=false;dropHeld(true);busy=false;clearShotNotice();
  if(s.turn==='e'){busy=true;render();delay(()=>enemyTurn(),560)}else{render()}}
-function playerItem(i){if(!active())return;clearShotNotice();if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i],expected=ammoSummary(s).revision;log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound('item');render();delay(()=>{let before=ammoSnapshot(s),r=localAction('p','item',i,expected);lastShotVisual=null;if(r&&!validInspection(before,s,r,'p')){dropHeld(true);busy=false;log('Не удалось подтвердить проверку патрона.');render();return}if(!r){if(mode==='play'){busy=false;route()}return}let fxms=objectFx('p',r);playVitya('item','p',r.id);if(r.id!=='mirror')dropHeld(true);render();log(r.id==='mirror'?'Видеокамера · поиск сигнала…':'Вы · '+ITEMS[r.id].name+' · '+r.msg);delay(()=>{if(r.id==='mirror'){dropHeld(true);log('Вы · '+ITEMS[r.id].name+' · '+r.msg)}if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
-function enemyTurn(){if(mode!=='play'||s.winner)return;let i=aiItem(s,'e');if(i>=0&&usable(s,'e',i)){let id=s.actor.e.inv[i],expected=ammoSummary(s).revision;log(CHAR[s.stage].name+' берёт '+ITEMS[id].name);animateItem('e',id,i);sound('item');delay(()=>{let r=localAction('e','item',i,expected),ms=0;if(!r&&mode!=='play')return;lastShotVisual=null;if(r){ms=objectFx('e',r);playVitya('item','e',r.id);render();log(CHAR[s.stage].name+' · '+ITEMS[id].name+'. '+r.msg)}if(r?.empty)delay(loadRound,ms);else delay(()=>r?.id==='lens'?enemyTurn():actShot('e',aiTarget(s,'e')),Math.max(390,ms))},1200);return}actShot('e',aiTarget(s,'e'))}
+function playerItem(i){if(!active())return;clearShotNotice();if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i],expected=ammoSummary(s).revision;log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound(id==='vape'?'phone':'item');render();delay(()=>{let before=ammoSnapshot(s),r=localAction('p','item',i,expected);lastShotVisual=null;if(r&&!validInspection(before,s,r,'p')){dropHeld(true);busy=false;log('Не удалось подтвердить проверку патрона.');render();return}if(!r){if(mode==='play'){busy=false;route()}return}let fxms=objectFx('p',r);playVitya('item','p',r.id);speakPhone('p',r);if(!['mirror','vape'].includes(r.id))dropHeld(true);render();log(r.id==='mirror'?'Видеокамера · поиск сигнала…':'Вы · '+ITEMS[r.id].name+' · '+(r.id==='vape'?phoneCallText('p',r):r.msg));delay(()=>{if(r.id==='mirror'){dropHeld(true);log('Вы · '+ITEMS[r.id].name+' · '+r.msg)}if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
+function enemyTurn(){if(mode!=='play'||s.winner)return;let i=aiItem(s,'e');if(i>=0&&usable(s,'e',i)){let id=s.actor.e.inv[i],expected=ammoSummary(s).revision;log(CHAR[s.stage].name+' берёт '+ITEMS[id].name);animateItem('e',id,i);sound(id==='vape'?'phone':'item');delay(()=>{let r=localAction('e','item',i,expected),ms=0;if(!r&&mode!=='play')return;lastShotVisual=null;if(r){ms=objectFx('e',r);playVitya('item','e',r.id);speakPhone('e',r);render();log(CHAR[s.stage].name+' · '+ITEMS[id].name+'. '+(r.id==='vape'?phoneCallText('e',r):r.msg))}if(r?.empty)delay(loadRound,ms);else delay(()=>r?.id==='lens'?enemyTurn():actShot('e',aiTarget(s,'e')),Math.max(390,ms))},1200);return}actShot('e',aiTarget(s,'e'))}
 function arm(){if(!active())return;clearShotNotice();log('');closeHint();if(armed&&held?.type==='weapon'){dropHeld(false);armed=false}else{holdWeapon();armed=held?.type==='weapon';}sound('click');render()}
 
 function actShot(a,target){if(mode!=='play'||s.winner||s.turn!==a||!s.queue.length)return;if(a==='p'&&!readyToShoot())return;if(s.online){if(a==='p')sendOnlineAction('shot',{target});return;}const expected=ammoSummary(s).revision;busy=true;armed=false;lastShotVisual=null;closeHint(true);if(a==='p')aimHeld(target);else prepareEnemyShot(target,s.actor[a].boostId==='rocket');render();log((a==='p'?'Вы':CHAR[s.stage].name)+' → '+(target===a?'своя мишень':'мишень соперника'));sound('click');delay(()=>{const before=ammoSnapshot(s);let r=localAction(a,'shot',target,expected);if(r?.skipped&&typeof blockVisualHold!=='undefined')blockVisualHold=other(a);if(!r){if(mode==='play'){busy=false;route()}return}if(!validShot(before,ammoSnapshot(s),r)){console.error('Ammo state mismatch');busy=false;dropHeld(true);log('Ошибка синхронизации патронов.');render();return}if(a==='p'&&held){updateHeld(held.started+500);recoilHeld(r.v)}else if(enemyAim)tickEnemyAim(enemyAim.start+(enemyAim.launcher?1080:600));animateShot(a,target,r.v,r.boostId==='rocket');lastShotVisual=r;log(shotNotice(r,s));sound(r.v===1?'shot':'dry',r.boostId==='rocket');if(r.v)fx(r.target==='p'&&r.loss?'damage':'live');render();if(r.winner){finish();return}delay(()=>{if(typeof blockVisualHold!=='undefined')blockVisualHold=null;dropHeld(true);let ms=typeof beginBossReaction==='function'?beginBossReaction(s.stage,r):0;let next=()=>{if(typeof clearBossReaction==='function')clearBossReaction();busy=false;if(r.winner)finish();else if(r.empty)loadRound();else route()};if(ms>0)delay(next,ms+60);else next()},950)},a==='p'?490:enemyAim?.launcher?1130:650)}
@@ -1840,9 +1951,9 @@ async function drainOnline(ctx){
     await wait(2200);if(online!==ctx)return;hideCinema();finishCharge();sound('click');log('');
    }else if(ev.kind==='item'){
     if(side==='p'&&(held?.id!==r.id||held?.index!==ev.index||held?.type!=='item'))holdItem(ev.index);
-    armed=false;closeHint(true);animateItem(side,r.id,ev.index);sound('item');log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name);
+    armed=false;closeHint(true);animateItem(side,r.id,ev.index);sound(r.id==='vape'?'phone':'item');log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name);
     await wait(side==='p'?980:1200);if(online!==ctx)return;
-    lastShotVisual=null;if(!validInspection(ammoSnapshot(s),ev.state,r,side))throw Error('Online inspection state mismatch');const duration=objectFx(side,r),cameraUse=side==='p'&&r.id==='mirror';if(!cameraUse)dropHeld(true);s=ev.state;playVitya('item',side,r.id);render();let notice=(side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка');log(cameraUse?'Видеокамера · поиск сигнала…':notice);await wait(duration);if(online!==ctx)return;if(cameraUse){dropHeld(true);log(notice)}
+    lastShotVisual=null;if(!validInspection(ammoSnapshot(s),ev.state,r,side))throw Error('Online inspection state mismatch');const duration=objectFx(side,r),cameraUse=side==='p'&&r.id==='mirror';if(!cameraUse&&r.id!=='vape')dropHeld(true);s=ev.state;playVitya('item',side,r.id);speakPhone(side,r);render();let notice=(side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+(r.id==='vape'?phoneCallText(side,r):r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка'));log(cameraUse?'Видеокамера · поиск сигнала…':notice);await wait(duration);if(online!==ctx)return;if(cameraUse){dropHeld(true);log(notice)}
    }else if(ev.kind==='shot'){
     if(!validAmmoView(ev.state)||!validShot(ammoSnapshot(s),ammoSnapshot(ev.state),r))throw Error('Online ammo state mismatch');
     if(side==='p'){if(held?.type!=='weapon')holdWeapon();aimHeld(r.target)}else prepareEnemyShot(r.target,r.boostId==='rocket');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -58,7 +58,24 @@ assert.match(code,/s=ev.state;playVitya\('item',side,r.id\)/);
 assert.match(code,/function finish\(\).*playVitya\('outcome'\)/);
 assert.match(code,/if\(r.winner\)\{playVitya\('outcome'\)/);
 assert.match(code,/leaveOnline\(true\);opponentFallen=won/);
-assert.match(code,/const voices=createVoicePlayer\(undefined,speaking=>\{musicDucked=speaking;applyMusicLevel\(\)\}/);
+assert.match(code,/const voices=createVoicePlayer\(undefined,speaking=>\{.*musicDucked=characterSpeaking\|\|phoneSpeaking;applyMusicLevel\(\)\}/);
 assert.match(code,/musicGain.gain.value=musicLevel\(\)/);
 assert.match(code,/musicFallback.volume=musicLevel\(\)/);
 console.log('PASS: ducking and restoration including mute, rejected playback, errors and reset; Vitya cues, valid events, online sides, outcomes, priority, volume, reset, all 5 audio assets and integration.');
+
+for(let pos=1;pos<=8;pos++)for(let v of [0,1]){
+ const r={id:'vape',positions:[pos],reveals:[v]};
+ assert.equal(phoneCallText('p',r),'Патрон номер '+pos+'. '+(v?'Боевой.':'Холостой.'));
+ assert.equal(phoneCallText('e',r),'Связь установлена. Ответ получен.');
+}
+assert.equal(phoneCallText('p',{id:'vape',positions:[],reveals:[]}),'Не удалось получить ответ.');
+let spoken=null,cancelled=0,speechStates=[];
+const api={getVoices:()=>[{lang:'ru-RU',localService:true}],speak(u){spoken=u;u.onstart()},cancel(){cancelled++}};
+const phone=createPhoneSpeaker(api,v=>speechStates.push(v),text=>({text}));
+phone.setVolume(.6);assert(phone.play(phoneCallText('p',{id:'vape',positions:[3],reveals:[1]})));
+assert.equal(spoken.text,'Патрон номер 3. Боевой.');assert.equal(spoken.lang,'ru-RU');assert.equal(spoken.volume,.6);assert.deepEqual(speechStates,[true]);
+spoken.onend();assert.deepEqual(speechStates,[true,false]);assert.equal(cancelled,1);
+phone.setVolume(0);assert(!phone.play('text'));phone.reset();
+assert.match(code,/speakPhone\(side,r\)/);assert.match(code,/sound\(r.id==='vape'\?'phone':'item'\)/);
+assert(fs.statSync(new URL('../assets/phone-ring.wav',import.meta.url)).size>1000);
+console.log('PASS: all 16 private phone lines, opponent redaction, speech volume and ducking lifecycle.');
