@@ -4,12 +4,13 @@ export const CHAR=[
  {id:'vitya',name:'ВИТЯ',title:'Витя',room:'БУФЕТ',hp:3,p:5,pool:['burger','chipmunk'],line:'«Ну что, поиграем?»',win:'Витя отодвигает стул. Первый замок открыт.'},
  {id:'rostik',name:'РОСТИК',title:'Ростик',room:'ГАЗЯВА',hp:5,p:5,pool:['hookah','cookie','doll','vape'],line:'«…»',win:'Ростик исчезает в дымке. Вторая дверь открыта.'},
  {id:'helin',name:'АЛЬФРЕДО',title:'Альфредо / Хелин',room:'ПОСТ 139',hp:5,p:5,pool:['gpu','leyla','slots'],line:'«Лейла, следи за ним.»',win:'Альфредо убирает руки со стола. Третий замок открыт.'},
- {id:'narek',name:'НАРЕК',title:'Нарек',room:'АРЕНА',hp:6,p:4,pool:['uga','king'],line:'«Сыграем по моим правилам.»',win:'Нарек опускает голову. Остался только главный.'},
- {id:'gleb',name:'ГЛЕБ',title:'Глеб / SASAVOT',room:'ОТДЕЛЕНИЕ 141',hp:6,p:6,pool:['helmet','candy','bag','beer'],line:'«Наконец-то. Посмотрим, чего ты стоишь.»',win:'Главный замок снят. Выход открыт.'}
+ {id:'narek',name:'НАРЕК',title:'Нарек',room:'АРЕНА',hp:6,p:5,pool:['uga','king'],line:'«Сыграем по моим правилам.»',win:'Нарек опускает голову. Остался только главный.'},
+ {id:'gleb',name:'ГЛЕБ',title:'Глеб / SASAVOT',room:'ОТДЕЛЕНИЕ 141',hp:6,p:6,pool:['helmet','candy','bag','beer','rocket'],line:'«Наконец-то. Посмотрим, чего ты стоишь.»',win:'Главный замок снят. Выход открыт.'}
 ];
 
 export const ITEMS={
  lens:{name:'Лупа',desc:'Показывает тип первого патрона.',kind:'scan'},
+ rocket:{name:'Красная кнопка',desc:'Активирует РПГ ×2. Холостой не наносит урона; холостой по себе сохраняет усиление.',kind:'boost'},
  power:{name:'Усилитель',desc:'Следующий выстрел ×2. Холостой по себе не расходует усилитель.',kind:'boost'},
  cuffs:{name:'Наручники',desc:'Соперник пропускает следующий ход целиком.',kind:'block'},
  med:{name:'Аптечка',desc:'Восстанавливает одно сердце, не выше максимума.',kind:'heal'},
@@ -32,18 +33,27 @@ export const ITEMS={
  candy:{name:'Конфетка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  bag:{name:'Рюкзак',desc:'Даёт шлем или конфетку. Другой рюкзак не выпадает.',kind:'bag'}
 };
-export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.8', AMMO_PROTOCOL=2;
+export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.9', AMMO_PROTOCOL=3;
 export const other=a=>a==='p'?'e':'p';
 const choice=(arr,rng=Math.random)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 export function initial(stage=0,hard=false,trophy=null){const c=CHAR[stage];
- const make=max=>({hp:max,max,inv:[],slots:[],shield:0,block:false,boost:false,know:[],usedItem:false});
+ const make=max=>({hp:max,max,inv:[],slots:[],shield:0,block:false,boost:false,boostId:null,know:[],usedItem:false});
  return {stage,hard,cycle:0,ammoRevision:0,history:[],queue:[],initialCounts:[0,0],turn:'p',winner:null,shots:0,spent:0,trophy,belief:[],actor:{p:make(c.p),e:make(c.hp)}};
 }
 // Six places on each table strip; only five may be occupied.
 export function addItem(a,id,rng=Math.random){if(a.inv.length>=cap||!ITEMS[id])return false;let free=[0,1,2,3,4,5].filter(n=>!a.slots.includes(n));a.inv.push(id);a.slots.push(choice(free,rng));return true}
 function removeItem(a,i){a.slots.splice(i,1);return a.inv.splice(i,1)[0]}
-function bossDraw(stage,rng){if(stage===0)return rng()<.22?'chipmunk':'burger';if(stage===1)return rng()<.10?'vape':choice(['hookah','doll','cookie'],rng);return choice(CHAR[stage].pool,rng)}
+export const HEAL_CAP=2;
+const directHeals=me=>me.inv.filter(id=>ITEMS[id].kind==='heal').length;
+function eligibleDraw(id,me){return (ITEMS[id].kind!=='heal'||directHeals(me)<HEAL_CAP)&&(id!=='rocket'||!me.inv.includes(id)&&!me.boost)}
+function bossDraw(stage,me,rng){
+ const available=CHAR[stage].pool.filter(id=>eligibleDraw(id,me));
+ if(stage===0)return available.includes('burger')&&rng()<.66?'burger':'chipmunk';
+ if(stage===1)return rng()<.10?'vape':choice(available.filter(id=>id!=='vape'),rng);
+ return choice(available,rng)
+}
+function playerDraw(me,rng){return directHeals(me)<HEAL_CAP&&rng()<.25?'med':choice(COMMON.filter(id=>id!=='med'),rng)}
 function initBeliefs(total,hot,hard){const q=[];for(let bits=1;bits<(1<<total)-1;bits++){let a=Array.from({length:total},(_,i)=>(bits>>i)&1),h=a.reduce((s,v)=>s+v,0);if(hard||h===hot)q.push(a)}return q}
 export function replenish(s,rng=Math.random){if(s.winner||s.queue.length)return null;
  const first=s.cycle===0;s.cycle++;s.history=[];
@@ -52,7 +62,11 @@ export function replenish(s,rng=Math.random){if(s.winner||s.queue.length)return 
  let blank=total-hot;s.queue=shuffle([...Array(hot).fill(1),...Array(blank).fill(0)],rng);s.initialCounts=[hot,blank];s.ammoAudit={loaded:s.queue.slice(),events:[]};s.ammoRevision++;s.belief=initBeliefs(total,hot,s.hard);
  for(let a of ['p','e']){let me=s.actor[a];me.know=s.queue.map(()=>null);
   const n=first?4:(rng()<.5?1:2);
-  for(let i=0;i<n;i++)if(me.inv.length<cap)addItem(me,s.online?bossDraw(s.characters[a],rng):a==='p'?choice(COMMON,rng):bossDraw(s.stage,rng),rng)
+  const character=s.online?s.characters[a]:a==='e'?s.stage:null;
+  for(let i=0;i<n;i++)if(me.inv.length<cap){
+   const id=first&&i===0&&character===4?'rocket':first&&i===0&&character===null?'med':character===null?playerDraw(me,rng):bossDraw(character,me,rng);
+   addItem(me,id,rng);
+  }
  }
  return {...ammoSummary(s)};
 }
@@ -67,7 +81,7 @@ export function ammoSummary(s){
  return {hot,blank,total:hot+blank,revision:s.ammoRevision??0};
 }
 export function counts(s){let {hot,blank}=ammoSummary(s);return {hot,blank}}
-export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},turn:s.turn,cycle:s.cycle}}
+export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},boost:Object.fromEntries(['p','e'].map(a=>[a,s.actor[a].boost?s.actor[a].boostId||'power':null])),turn:s.turn,cycle:s.cycle}}
 export const sameAmmo=(a,b)=>!!a&&!!b&&['revision','hot','blank','total'].every(k=>a[k]===b[k]);
 const equalKnowledge=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function validAmmoView(s){
@@ -113,7 +127,7 @@ export function validShot(before,after,r){
  const a=before.ammo,b=after.ammo;
  return sameAmmo(a,r.ammoBefore)&&sameAmmo(b,r.ammoAfter)&&equalKnowledge(before.knowledge.slice(1),after.knowledge)&&a.total>0&&b.total===a.total-1&&b.revision===a.revision+1&&b.hot===a.hot-(r.v===1?1:0)&&b.blank===a.blank-(r.v===0?1:0)&&b.hot>=0&&b.blank>=0&&
  (before.known==null||before.known===r.v)&&r.hpBefore===before.hp[r.target]&&r.hpAfter===after.hp[r.target]&&r.loss===r.hpBefore-r.hpAfter&&after.hp[other(r.target)]===before.hp[other(r.target)]&&
- (r.power===1||r.power===2)&&(r.blocked===0||r.blocked===1)&&r.loss===(r.v===0?0:Math.min(r.hpBefore,r.power-r.blocked))&&(r.v===1||r.blocked===0)&&r.empty===(b.total===0)&&r.kept===(r.actor===r.target&&r.v===0);
+ r.boostId===before.boost[r.actor]&&after.boost[r.actor]===(r.kept?r.boostId:null)&&r.power===(r.boostId?2:1)&&(r.blocked===0||r.blocked===1)&&r.loss===(r.v===0?0:Math.min(r.hpBefore,r.power-r.blocked))&&(r.v===1||r.blocked===0)&&r.empty===(b.total===0)&&r.kept===(r.actor===r.target&&r.v===0);
 }
 // The independent journal reconstructs the exact initially loaded sequence and all allowed mutations.
 export function auditAmmo(s){
@@ -149,7 +163,7 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  case 'scan2':for(let j=0;j<Math.min(2,s.queue.length);j++)reveal(j);msg=(a==='p'||s.online)?reveals.map(type).join(' → '):'Соперник проверил два патрона.';break;
  case 'mirror':reveal(s.queue.length-1);msg=(a==='p'||s.online)?'Последний патрон: '+type(reveals[0])+'.':'Соперник использовал видеокамеру.';break;
  case 'randomScan':reveal(Math.floor(rng()*s.queue.length));msg=(a==='p'||s.online)?'Патрон №'+positions[0]+': '+type(reveals[0])+'.':'Соперник увидел случайный патрон.';break;
- case 'boost':me.boost=true;msg='Следующий выстрел ×2.';break;
+ case 'boost':me.boost=true;me.boostId=id;msg=id==='rocket'?'Красная кнопка · РПГ ×2.':'Следующий выстрел ×2.';break;
  case 'block':r.block=true;msg='Следующий ход соперника пропущен.';break;
  case 'heal':me.hp=Math.min(me.max,me.hp+1);msg='+1 сердце.';break;
  case 'armor':me.shield=1;me.armorId=id;msg='Защита на 1 урон.';break;
@@ -157,18 +171,18 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  case 'flip':s.ammoRevision++;s.ammoAudit?.events.push({kind:'flip',before:s.queue[0]});s.queue[0]^=1;for(let k of ['p','e'])if(s.actor[k].know[0]!=null)s.actor[k].know[0]^=1;s.belief=s.belief.map(q=>[q[0]^1,...q.slice(1)]);msg='Тип первого патрона изменён. Состав обновлён.';break;
  case 'swap':{s.ammoRevision++;s.ammoAudit?.events.push({kind:'swap'});let j=s.queue.length-1;let swap=q=>{[q[0],q[j]]=[q[j],q[0]];return q};swap(s.queue);for(let k of ['p','e'])swap(s.actor[k].know);s.belief=s.belief.map(q=>swap(q.slice()));msg='Первый и последний поменялись местами.';break}
  case 'steal':{let j=Math.floor(rng()*r.inv.length),x=removeItem(r,j);changed=[j,x];msg='Убран предмет: '+ITEMS[x].name+'.';break}
- case 'bag':give(choice(['helmet','candy'],rng));msg='В рюкзаке: '+ITEMS[changed[0]].name+'.';break;
+ case 'bag':give(choice(directHeals(me)<HEAL_CAP?['helmet','candy']:['helmet'],rng));msg='В рюкзаке: '+ITEMS[changed[0]].name+'.';break;
  case 'slots':{let roll=rng();if(roll<.45&&me.hp<me.max){me.hp++;msg='139! +1 сердце.'}else if(roll<.80){give(choice(['plate','mirror','token'],rng));msg='Слоты выдали: '+ITEMS[changed[0]].name+'.'}else msg='Ничего не выпало.';break}
  }
  assertQueue(s);return{id,msg,changed,ammoBefore,ammoAfter:ammoSummary(s),reveals:(a==='p'||s.online)?reveals:[],positions:(a==='p'||s.online)?positions:[],empty:!s.queue.length};
 }
 export function shot(s,a,target){if(!s.queue.length||s.winner||s.turn!==a||!s.actor[target]||s.actor[a].block)return null;
- assertQueue(s);const ammoBefore=ammoSummary(s);const me=s.actor[a],t=s.actor[target];const hpBefore=t.hp;let v=take(s),power=me.boost?2:1,loss=0,blocked=0,kept=a===target&&v===0,skipped=false;
- if(!kept)me.boost=false;
+ assertQueue(s);const ammoBefore=ammoSummary(s);const me=s.actor[a],t=s.actor[target];const hpBefore=t.hp;let v=take(s),power=me.boost?2:1,boostId=me.boost?(me.boostId||'power'):null,loss=0,blocked=0,kept=a===target&&v===0,skipped=false;
+ if(!kept){me.boost=false;me.boostId=null;}
  if(v===1){blocked=t.shield?1:0;t.shield-=blocked;if(!t.shield)t.armorId=null;loss=Math.min(t.hp,power-blocked);t.hp=hpBefore-loss}
  s.history.push({v,kind:'shot',actor:a,target});if(a==='p')s.shots++;if(t.hp<=0)s.winner=other(target);
  if(!s.winner&&!kept){let next=other(a);if(s.actor[next].block){s.actor[next].block=false;s.actor[next].usedItem=false;skipped=true;s.turn=a}else s.turn=next;s.actor[s.turn].usedItem=false}
- assertQueue(s);return{v,ammoBefore,ammoAfter:ammoSummary(s),power,loss,blocked,hpBefore,hpAfter:t.hp,target,actor:a,kept,skipped,winner:s.winner,empty:!s.queue.length};
+ assertQueue(s);return{v,ammoBefore,ammoAfter:ammoSummary(s),power,boostId,loss,blocked,hpBefore,hpAfter:t.hp,target,actor:a,kept,skipped,winner:s.winner,empty:!s.queue.length};
 }
 export function aiItem(s,a,rng=Math.random){let me=s.actor[a],r=s.actor[other(a)],p=odds(s,a),last=odds(s,a,s.queue.length-1),best=-1,score=3;
  for(let i=0;i<me.inv.length;i++){if(!usable(s,a,i))continue;let d=ITEMS[me.inv[i]],w=0;

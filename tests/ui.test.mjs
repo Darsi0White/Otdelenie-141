@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const code=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
+const range=code.slice(code.indexOf('function countUnreadChat'),code.indexOf('async function sendChat'));
+const els=new Map();
+const el=()=>({hidden:true,textContent:'',scrollHeight:0,scrollTop:0,clientHeight:100,children:[],classes:new Set(),append(...children){this.children.push(...children)},replaceChildren(){this.children=[]},setAttribute(){},focus(){},classList:{toggle(){}}});
+function get(id){if(!els.has(id)){let o=el();o.classList.toggle=(k,v)=>v?o.classes.add(k):o.classes.delete(k);els.set(id,o)}return els.get(id)}
+const CHAR=[{title:'Глеб'}],s={stage:0},document={createElement:el};
+const ctx={chatSeq:0,chatUnread:0};let online=ctx;
+const {renderChat,toggleChat}=new Function('$','document','CHAR','s','online','storeOnline',range+'\nreturn {renderChat,toggleChat}')(get,document,CHAR,s,online,()=>{});
+const messages=[{id:1,side:'p',text:'Привет'},{id:2,side:'e',text:'Привет!'},{id:3,side:'e',text:'Играем'}];
+renderChat(ctx,messages);assert.equal(ctx.chatUnread,2);assert(get('chat-toggle').classes.has('chat-unread'));renderChat(ctx,messages);assert.equal(ctx.chatUnread,2);
+toggleChat(true);assert.equal(ctx.chatUnread,0);assert(!get('chat-toggle').classes.has('chat-unread'));
+messages.push({id:4,side:'e',text:'Открыт чат'});renderChat(ctx,messages);assert.equal(ctx.chatUnread,0);
+toggleChat(false);messages.push({id:5,side:'p',text:'Моё сообщение'});renderChat(ctx,messages);assert.equal(ctx.chatUnread,0);
+messages.push({id:6,side:'e',text:'Новое'});renderChat(ctx,messages);assert.equal(ctx.chatUnread,1);
+assert.match(code,/const defaults=\{master:\.85,music:\.50/);assert.match(code,/Object\.assign\(settings,JSON\.parse\(localStorage\.getItem\('141-v4-settings'\)/);
+console.log('PASS: closed chat, incoming only, deduplicated unread, opening/closing, music default and persistent settings.');
