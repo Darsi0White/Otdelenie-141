@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip} from '../voice.mjs';
+import {createVoicePlayer,vityaVoiceCue as cue,voiceMusicVolume,phoneCallText,createPhoneSpeaker,phoneClip,alfredoVoiceCue,characterVoiceCue} from '../voice.mjs';
 for(const [state,side] of [[{stage:0},'e'],[{stage:1,online:true,localChar:0},'p']]){
  for(const item of ['burger','chipmunk'])assert.equal(cue(state,'item',side,item),item);
  assert.equal(cue(state,'item',side,'lens'),null);
@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,5);
+assert.equal(clips.length,11);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -52,11 +52,11 @@ assert.equal(voiceMusicVolume(0,.5,false),0);
 const code=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
 assert.match(code,/voices:\.80/);
 assert.match(code,/\['voices','Реплики','Голос персонажей'\]/);
-assert.match(code,/transitionAnim===a\)playVitya\('entry'\)/);
-assert.match(code,/objectFx\('e',r\);playVitya\('item','e',r.id\)/);
-assert.match(code,/s=ev.state;playVitya\('item',side,r.id\)/);
-assert.match(code,/function finish\(\).*playVitya\('outcome'\)/);
-assert.match(code,/if\(r.winner\)\{playVitya\('outcome'\)/);
+assert.match(code,/transitionAnim===a\)playCharacterVoice\('entry'\)/);
+assert.match(code,/objectFx\('e',r\);playCharacterVoice\('item','e',r.id\)/);
+assert.match(code,/s=ev.state;playCharacterVoice\('item',side,r.id\)/);
+assert.match(code,/function finish\(\).*playCharacterVoice\('outcome'\)/);
+assert.match(code,/if\(r.winner\)\{playCharacterVoice\('outcome'\)/);
 // Result screen keeps the session alive for rematch and preserves the outcome voice.
 const resultBlock=code.slice(code.indexOf('function onlineResult(ctx)'),code.indexOf('function showOnlineWaiting'));
 assert.match(resultBlock,/opponentFallen=won;playerFallen=!won/);
@@ -99,3 +99,26 @@ for(let pos=1;pos<=8;pos++)for(let v of [0,1]){
 assert(recorded.play(phoneCallText('e',{id:'vape',positions:[8],reveals:[1]})));assert(recs.find(a=>!a.paused).url.includes('phone-remote.mp3'));
 recorded.setVolume(0);assert(recs.every(a=>a.paused));assert.equal(recStates.at(-1),false);assert.equal(phoneClip('Патрон номер 9. Боевой.'),null);
 console.log('PASS: all 16 recorded hints map to validated number/type; opponent receives only neutral clip; 18 files, mute and ducking.');
+
+// Alfredo: each file maps exactly to a validated event, never to a blank or absorbed shot.
+const af={stage:2};
+assert.equal(alfredoVoiceCue(af,'entry'),'alfredo-entry');
+assert.equal(alfredoVoiceCue({...af,winner:'p'},'outcome'),'alfredo-loss');
+assert.equal(alfredoVoiceCue({...af,winner:'e'},'outcome'),'alfredo-win');
+assert.equal(alfredoVoiceCue(af,'item','e','leyla'),'alfredo-leyla');
+assert.equal(alfredoVoiceCue(af,'item','e','slots'),'alfredo-slots');
+assert.equal(alfredoVoiceCue(af,'item','p','leyla'),null);
+assert.equal(alfredoVoiceCue(af,'item','e','gpu'),null);
+const hit={actor:'e',target:'p',v:1,loss:1,winner:null};
+assert.equal(alfredoVoiceCue(af,'damage','e',null,hit),'alfredo-damage');
+for(const r of [{...hit,v:0,loss:0},{...hit,loss:0},{...hit,target:'e'},{...hit,winner:'e'}])assert.equal(alfredoVoiceCue(af,'damage','e',null,r),null);
+const onlineAf={stage:0,online:true,localChar:2};
+assert.equal(alfredoVoiceCue(onlineAf,'item','p','leyla'),'alfredo-leyla');
+assert.equal(alfredoVoiceCue(onlineAf,'damage','p',null,{...hit,actor:'p',target:'e'}),'alfredo-damage');
+assert.equal(characterVoiceCue({...onlineAf,winner:'p'},'outcome'),'loss');
+assert.equal(characterVoiceCue({stage:2,online:true,localChar:0,winner:'p'},'outcome'),'alfredo-loss');
+player.reset();player.setVolume(.5);assert(player.play('alfredo-damage'));assert(player.play('alfredo-win'));assert(!player.play('alfredo-damage'));assert(!player.play('loss'));
+player.reset();
+assert.match(code,/playCharacterVoice\('damage',a,null,r\)/);
+assert.match(code,/playCharacterVoice\('damage',side,null,r\)/);
+console.log('PASS: six Alfredo recordings, item/entry/outcome routing, actual damage, local/remote online seats, outcome voice priority and ducking.');

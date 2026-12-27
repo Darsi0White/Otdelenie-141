@@ -1,7 +1,9 @@
 // Character voice cues are independent of game rules and never change match state.
 const FILES=Object.freeze({
  entry:'vitya-entry.mp3',burger:'vitya-burger.mp3',chipmunk:'vitya-chipmunk.mp3',
- loss:'vitya-loss.mp3',win:'vitya-win.mp3'
+ loss:'vitya-loss.mp3',win:'vitya-win.mp3',
+ 'alfredo-entry':'alfredo-entry.mp3','alfredo-leyla':'alfredo-leyla.mp3','alfredo-slots':'alfredo-slots.mp3',
+ 'alfredo-loss':'alfredo-loss.mp3','alfredo-win':'alfredo-win.mp3','alfredo-damage':'alfredo-damage.mp3'
 });
 
 export function vityaVoiceCue(state,event,side,id){
@@ -15,6 +17,26 @@ export function vityaVoiceCue(state,event,side,id){
   if(local)return state.winner==='p'?'win':'loss';
  }
  return null;
+}
+
+// The visible character takes precedence on entry/outcome; item and damage
+// cues are attached to the authoritative actor (including either online seat).
+export function alfredoVoiceCue(state,event,side,id,result){
+ if(!state)return null;
+ const opponent=state.stage===2,local=!!state.online&&state.localChar===2;
+ if(event==='entry')return opponent?'alfredo-entry':null;
+ const actorIsAlfredo=(side==='e'&&opponent)||(side==='p'&&local);
+ if(event==='item')return actorIsAlfredo&&['leyla','slots'].includes(id)?'alfredo-'+id:null;
+ if(event==='damage')return actorIsAlfredo&&result?.actor===side&&result?.target===(side==='e'?'p':'e')&&result.v===1&&result.loss>0&&!result.winner?'alfredo-damage':null;
+ if(event==='outcome'&&['p','e'].includes(state.winner)){
+  if(opponent)return state.winner==='e'?'alfredo-win':'alfredo-loss';
+  if(local)return state.winner==='p'?'alfredo-win':'alfredo-loss';
+ }
+ return null;
+}
+export function characterVoiceCue(state,event,side,id,result){
+ if(event==='outcome'&&state?.stage===2)return alfredoVoiceCue(state,event,side,id,result);
+ return vityaVoiceCue(state,event,side,id)||alfredoVoiceCue(state,event,side,id,result);
 }
 
 // Keep speech much clearer than the soundtrack without changing the saved volume.
@@ -34,7 +56,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.4.13');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.1');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
@@ -50,7 +72,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
   play(key){
    const a=Object.hasOwn(clips,key)?clips[key]:null;
    if(!a||terminalPlayed)return false;
-   if(key==='win'||key==='loss')terminalPlayed=true;
+   if(['win','loss','alfredo-win','alfredo-loss'].includes(key))terminalPlayed=true;
    halt(volume===0);
    if(volume===0)return false;
    active=a;const attempt=serial;
