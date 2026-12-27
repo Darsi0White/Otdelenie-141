@@ -31,3 +31,26 @@ const settingsSrc=code.slice(code.indexOf('const defaults='),code.indexOf('let s
 const loadSettings=stored=>new Function('localStorage',settingsSrc+'\nreturn settings')({getItem:()=>stored});
 assert.equal(loadSettings(null).master,.5);assert.equal(loadSettings('{"master":0.24}').master,.24);assert.equal(loadSettings('{"master":0}').master,0);assert.equal(loadSettings('{"music":0.1}').master,.5);
 console.log('PASS: always-visible online button; default master volume 50%, saved choices including mute preserved.');
+
+
+// Nicknames cannot be typed or persisted; existing profile identity is unchanged.
+assert(!code.includes('id="online-nick"'));assert(!code.includes('saveProfile('));
+assert(code.includes('id="online-name"'));
+assert(!/profileKey:p.key,name:/.test(code));
+const profileSrc=code.slice(code.indexOf('function onlineProfile(){'),code.indexOf('function onlineMenu(){'));
+const stored=new Map([['141-online-profile',JSON.stringify({key:'a'.repeat(64),name:'OLD NICK'})]]);
+const localStorage={getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)};
+const {onlineProfile,onlineProfileName,safeOnlineName}=new Function('localStorage','crypto','TextEncoder','let onlineProfileCache=null;'+profileSrc+';return {onlineProfile,onlineProfileName,safeOnlineName}')(localStorage,(await import('node:crypto')).webcrypto,TextEncoder);
+assert.equal(onlineProfile().key,'a'.repeat(64));
+assert.deepEqual(JSON.parse(stored.get('141-online-profile')),{key:'a'.repeat(64)});
+const {identify,playerName}=await import('../online-stats.mjs');
+assert.equal(await onlineProfileName(),playerName(identify('a'.repeat(64))));
+assert.equal(safeOnlineName('spoof'),'Игрок');
+assert.equal(safeOnlineName('Игрок 1234567890'),'Игрок 1234567890');
+console.log('PASS: no custom nickname input/storage and stable generated alias matches server.');
+
+assert(!code.includes('id="online-stats"'));
+assert(!code.includes('function onlineStats('));
+assert(!code.includes('/api/stats'));
+assert(!code.includes('учитывается в рейтинге'));
+console.log('PASS: online menu has no personal stats or leaderboard entry point.');

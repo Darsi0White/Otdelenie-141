@@ -21,7 +21,7 @@ try{
  assert.equal((await get('/api/presence',null,{id:id3,leave:true})).onlineCount,2);
  now+=46_000;assert.equal((await get('/api/presence')).onlineCount,0);
  await get('/api/presence',null,{id:id1});await get('/api/presence',null,{id:id2});
- let p=await get('/api/join',null,{char:2,presenceId:id1});assert.equal(p.onlineCount,2);assert.equal(p.status,'waiting');let e=await get('/api/join',null,{char:3,presenceId:id2});assert.equal(e.status,'matched');assert.equal(e.onlineCount,2);
+ let p=await get('/api/join',null,{char:2,presenceId:id1});assert.equal(p.onlineCount,2);assert.equal(p.status,'waiting');let e=await get('/api/join',null,{char:3,presenceId:id2});assert.equal(e.status,'matched');assert.equal(e.onlineCount,2);assert.match(p.playerName,/^Игрок \d{10}$/);assert.match(e.playerName,/^Игрок \d{10}$/);assert.equal(e.opponentName,p.playerName);assert.notEqual(e.playerName,p.playerName);
  let a=await get('/api/state?after=0',p.token),b=await get('/api/state?after=0',e.token),av=a.events[0].state,bv=b.events[0].state;
  assert.equal(a.room,b.room);assert.equal(av.localChar,2);assert.equal(bv.localChar,3);assert.equal(av.stage,3);assert.equal(bv.stage,2);assert.equal(av.roomStage,bv.roomStage);assert.equal(av.actor.p.max,5);
  assert(av.actor.p.inv.every(x=>CHAR[2].pool.includes(x)));assert(bv.actor.p.inv.every(x=>CHAR[3].pool.includes(x)));assert(av.queue.every(x=>x===null));assert(bv.queue.every(x=>x===null));assert(!('belief'in av));

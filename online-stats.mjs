@@ -9,10 +9,11 @@ export function weekOf(now){
 export function identify(key){
  return typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)?createHash('sha256').update(key).digest('hex'):null;
 }
-export function nickname(name){
- if(typeof name!=='string')return null;
- const n=name.trim().replace(/\s+/gu,' ');
- return n.length>=2&&n.length<=24&&!/[\p{C}<>]/u.test(n)?n:null;
+// The public label is a stable decimal alias, not a credential and not user input.
+export function playerName(id){
+ return typeof id==='string'&&/^[a-f0-9]{64}$/.test(id)
+  ?'Игрок '+String(BigInt('0x'+id.slice(0,16))%10000000000n).padStart(10,'0')
+  :null;
 }
 const fresh=()=>Array.from({length:5},()=>({wins:0,losses:0,rankWins:0,rankLosses:0}));
 export function createWeeklyStats({clock=Date.now,file=null}={}){
@@ -23,32 +24,38 @@ export function createWeeklyStats({clock=Date.now,file=null}={}){
   try{mkdirSync(dirname(file),{recursive:true});writeFileSync(file+'.tmp',JSON.stringify(state),{mode:0o600});renameSync(file+'.tmp',file)}catch(e){console.error('stats save:',e.message)}
  }
  function refresh(){let w=weekOf(clock());if(state.week!==w.key){state={week:w.key,players:{}};save()}return w}
- function get(id,name){
+ // Migrate old snapshots without touching the profile key or win/loss counters.
+ let changed=false;
+ for(const p of Object.values(state.players)){
+  if(p&&typeof p==='object'&&Object.hasOwn(p,'name')){delete p.name;changed=true}
+ }
+ if(changed)save();
+ function get(id,create=false){
   refresh();
-  if(!id)return null;
+  if(!playerName(id))return null;
   let p=state.players[id];
-  if(!p&&name&&Object.keys(state.players).length<50000){p=state.players[id]={name,chars:fresh()};save()}
-  if(p&&name&&p.name!==name){p.name=name;save()}
+  if(!p&&create&&Object.keys(state.players).length<50000){p=state.players[id]={chars:fresh()};save()}
   return p||null;
  }
- function profile(id,name){let p=get(id,name);return p?{name:p.name,chars:p.chars}:null}
+ function profile(id){let p=get(id,true);return p?{name:playerName(id),chars:p.chars}:null}
  function complete(winner,loser,ranked){
   refresh();
   for(const [seat,won] of [[winner,true],[loser,false]]){
-   const p=get(seat.profile,seat.name);
+   const p=get(seat.profile,true);
    if(p){const a=p.chars[seat.char];a[won?'wins':'losses']++;if(ranked)a[won?'rankWins':'rankLosses']++}
   }
   save();
  }
  function report(id,char=null){
   const week=refresh(),p=get(id),rows=[];
-  for(const player of Object.values(state.players)){
+  for(const [playerId,player] of Object.entries(state.players)){
+   const name=playerName(playerId);if(!name)continue;
    const selected=char===null?player.chars:[player.chars[char]];
    const wins=selected.reduce((sum,c)=>sum+c.rankWins,0),losses=selected.reduce((sum,c)=>sum+c.rankLosses,0);
-   if(wins>0)rows.push({name:player.name,wins,losses});
+   if(wins>0)rows.push({name,wins,losses});
   }
   rows.sort((a,b)=>b.wins-a.wins||a.losses-b.losses||a.name.localeCompare(b.name,'ru'));
-  return {week:week.key,endsAt:week.endsAt,profile:p?{name:p.name,chars:p.chars}:null,leaders:rows.slice(0,100),rankedOnly:true};
+  return {week:week.key,endsAt:week.endsAt,profile:p?{name:playerName(id),chars:p.chars}:null,leaders:rows.slice(0,100),rankedOnly:true};
  }
  return {profile,complete,report};
 }
