@@ -29,6 +29,15 @@ p.dispose();
 const f=createForest();
 assert.equal(f.root.name,'FreedomWoodland');assert.deepEqual(f.root.position.toArray(),[3.07,0,-4.75]);
 for(const name of ['ForestGround','BirchCanopies','PineCanopies','GrassBlades','Wildflowers','PathGravel'])assert(f.root.getObjectByName(name),name);
+const sky=f.root.getObjectByName('WoodlandSky');assert(sky&&sky.material.side===T.BackSide&&sky.geometry.parameters.radius===90);
+f.root.updateMatrixWorld(true);
+const cam=new T.PerspectiveCamera(82,9/16,.12,150);
+for(const t of [.54,.66,.82,1]){
+ const pose=freedomPose(t,3.75,2.36);cam.position.copy(pose.pos);cam.lookAt(pose.look);cam.updateMatrixWorld(true);
+ for(const x of [-.99,0,.99])for(const y of [-.99,0,.99]){
+  let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(x,y),cam);let hit=ray.intersectObject(sky)[0];assert(hit&&hit.point.clone().project(cam).z<1,'sky must cover every viewport corner without far-plane clipping');
+ }
+}
 const matrix=new T.Matrix4(),v=new T.Vector3();
 for(let name of ['BirchTrunks','PineTrunks']){
  let trees=f.root.getObjectByName(name);for(let i=0;i<trees.count;i++){trees.getMatrixAt(i,matrix);v.setFromMatrixPosition(matrix);assert(Math.abs(v.x)>1.1||v.z<-14,'tree blocks initial trail')}

@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,29);
+assert.equal(clips.length,31);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -56,7 +56,7 @@ assert.match(code,/transitionAnim===a\)playCharacterVoice\('entry'\)/);
 assert.match(code,/objectFx\('e',r\);playCharacterVoice\('item','e',r.id\)/);
 assert.match(code,/s=ev.state;playCharacterVoice\('item',side,r.id\)/);
 assert.match(code,/function finish\(\).*playCharacterVoice\('outcome'\)/);
-assert.match(code,/if\(r.winner\)\{playCharacterVoice\('outcome'\)/);
+assert.match(code,/if\(r.winner\)\{[^\n]*playCharacterVoice\('outcome'\)/);
 // Result screen keeps the session alive for rematch and preserves the outcome voice.
 const resultBlock=code.slice(code.indexOf('function onlineResult(ctx)'),code.indexOf('function showOnlineWaiting'));
 assert.match(resultBlock,/opponentFallen=won;playerFallen=!won/);
@@ -108,12 +108,14 @@ assert.equal(alfredoVoiceCue({...af,winner:'e'},'outcome'),'alfredo-win');
 assert.equal(alfredoVoiceCue(af,'item','e','leyla'),'alfredo-leyla');
 assert.equal(alfredoVoiceCue(af,'item','e','slots'),'alfredo-slots');
 assert.equal(alfredoVoiceCue(af,'item','p','leyla'),null);
-assert.equal(alfredoVoiceCue(af,'item','e','gpu'),null);
+assert.equal(alfredoVoiceCue(af,'item','e','gpu'),'alfredo-gpu');
+assert.equal(alfredoVoiceCue(af,'item','p','gpu'),null);
 const hit={actor:'e',target:'p',v:1,loss:1,winner:null};
 assert.equal(alfredoVoiceCue(af,'damage','e',null,hit),'alfredo-damage');
 for(const r of [{...hit,v:0,loss:0},{...hit,loss:0},{...hit,target:'e'},{...hit,winner:'e'}])assert.equal(alfredoVoiceCue(af,'damage','e',null,r),null);
 const onlineAf={stage:0,online:true,localChar:2};
 assert.equal(alfredoVoiceCue(onlineAf,'item','p','leyla'),'alfredo-leyla');
+assert.equal(characterVoiceCue(onlineAf,'item','p','gpu'),'alfredo-gpu');
 assert.equal(alfredoVoiceCue(onlineAf,'damage','p',null,{...hit,actor:'p',target:'e'}),'alfredo-damage');
 assert.equal(characterVoiceCue({...onlineAf,winner:'p'},'outcome'),'loss');
 assert.equal(characterVoiceCue({stage:2,online:true,localChar:0,winner:'p'},'outcome'),'alfredo-loss');
@@ -121,10 +123,13 @@ player.reset();player.setVolume(.5);assert(player.play('alfredo-damage'));assert
 player.reset();
 assert.match(code,/playCharacterVoice\('damage',a,null,r\)/);
 assert.match(code,/playCharacterVoice\('damage',side,null,r\)/);
-console.log('PASS: six Alfredo recordings, item/entry/outcome routing, actual damage, local/remote online seats, outcome voice priority and ducking.');
+console.log('PASS: seven Alfredo recordings, item/entry/outcome routing, actual damage, local/remote online seats, outcome voice priority and ducking.');
 
 const ro={stage:1};
 const localRo={stage:2,online:true,localChar:1};
+assert.equal(characterVoiceCue(ro,'entry'),'rostik-entry');
+assert.equal(rostikVoiceCue(localRo,'entry'),null);
+for(const file of ['alfredo-gpu.mp3','rostik-entry.mp3'])assert(fs.statSync(new URL('../assets/'+file,import.meta.url)).size>1000);
 for(const [state,side] of [[ro,'e'],[localRo,'p']]){
  for(const [item,key] of [['cookie','rostik-cookie'],['hookah','rostik-hookah'],['doll','rostik-doll'],['vape','rostik-phone']]){
   assert.equal(rostikVoiceCue(state,'item',side,item),key);
@@ -153,7 +158,7 @@ assert(recs.find(a=>!a.paused).url.includes('phone-remote.mp3'));recorded.reset(
 assert(recorded.play(hint,true));const stale=intro.onended;recorded.reset();stale();assert(recs.every(a=>a.paused));
 assert(ROSTIK_PHONE_INTRO_MS>=3031);
 assert.match(code,/phoneSpeaker\.play\(phoneCallText\(side,r\),!!phoneIntroOffset\(side\)\)/);
-console.log('PASS: seven Rostik cues, actual damage, outcome priority, sequential phone greeting and private response, continuous ducking, cancellation.');
+console.log('PASS: eight Rostik cues, actual damage, outcome priority, sequential phone greeting and private response, continuous ducking, cancellation.');
 
 // Gleb: two independently eligible beer variants, character ownership, actual applause.
 const gb={stage:4},localGb={stage:2,online:true,localChar:4};
