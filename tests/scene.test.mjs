@@ -20,7 +20,11 @@ renderer={setPixelRatio(){},shadowMap:{},setSize(){},toneMappingExposure:1};scen
 const assert=(v,msg)=>{if(!v)throw Error(msg)};
 function finite(o){o.traverse(x=>{assert([...x.position.toArray(),...x.quaternion.toArray(),...x.scale.toArray()].every(Number.isFinite),'invalid transform')})}
 let models=0,poses=0,shots=0;
-assert(reactionAllowed({actor:'e',target:'p',v:1,loss:1}),'boss damage reaction');for(let r of [{actor:'p',target:'p',v:1,loss:1},{actor:'e',target:'e',v:1,loss:1},{actor:'e',target:'p',v:1,loss:0},{actor:'e',target:'p',v:0,loss:0},null])assert(!reactionAllowed(r),'incorrect boss reaction');
+for(let stage=0;stage<5;stage++){
+ assert(reactionAllowed(stage,{actor:'e',target:'p',v:1,loss:1})===(stage!==3),'live damage reaction room '+stage);
+ assert(reactionAllowed(stage,{actor:'e',target:'p',v:0,loss:0})===(stage===3),'blank shot reaction room '+stage);
+ for(let v of [0,1])for(let r of [{actor:'p',target:'p',v,loss:v},{actor:'p',target:'e',v,loss:v},{actor:'e',target:'e',v,loss:v},{actor:'e',target:'p',v:1,loss:0},null])assert(!reactionAllowed(stage,r),'incorrect boss reaction room '+stage);
+}
 for(let stage=0;stage<5;stage++){
  s=initial(stage,false);replenish(s);syncScene(s);scene.updateMatrixWorld(true);
  assert(itemModels.length===8,'initial item count');
@@ -86,6 +90,18 @@ for(let stage=0;stage<5;stage++){
   let hit=new T.Raycaster(camera.position,world.clone().sub(camera.position).normalize()).intersectObjects(room.children,true).find(h=>h.object.visible&&h.distance<world.distanceTo(camera.position)+.15);
   assert(hit&&(()=>{for(let q=hit.object;q;q=q.parent)if(q===obj)return true;return false})(),'occluded '+name+' '+hit?.object?.parent?.name);
  }
+ }
+ if(stage===3){
+  assert(!beginBossReaction(3,{actor:'e',target:'p',v:1,loss:1},100),'Narek should not throw after live hit');
+  const ms=beginBossReaction(3,{actor:'e',target:'p',v:0,loss:0},100);
+  assert(ms>0&&bossReaction?.paper&&bossReaction?.words,'Narek throws after blank shot at player');
+  const reaction=bossReaction;
+  for(const t of [.2,.45,.6,.85]){
+   tickBossReaction(100+ms*t);ensureHandClearance();finite(reaction.paper);finite(leftArm.a);finite(rightArm.a);
+   if(t===.6)assert(reaction.paper.visible&&reaction.words.material.opacity>.9,'paper and words visible');
+  }
+  tickBossReaction(100+ms+1);
+  assert(!bossReaction&&!reaction.paper.parent&&!reaction.words.parent,'Narek reaction cleans up');
  }
  if(stage===4){s.actor.e.shield=1;s.actor.e.armorId='helmet';updateEquipment(s);scene.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(equipped.helmet);assert(bb.getSize(new T.Vector3()).x>.68&&bb.getSize(new T.Vector3()).x<.95,'wearable helmet size');assert(equipped.helmet.parent===headPivot,'helmet on head');s.actor.e.shield=0;updateEquipment(s);assert(!equipped.helmet,'helmet removed');
  let r={actor:'p',target:'e',v:1,power:2,loss:2};assert(!beginBossReaction(4,r,100),'player damage must not trigger RPG');
