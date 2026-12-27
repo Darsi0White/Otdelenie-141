@@ -1,6 +1,8 @@
 import http from 'node:http';
-import {randomBytes} from 'node:crypto';
-import {initialOnline,replenish,usable,item,shot,other,CHAR,ammoSummary} from './rules.mjs';
+import {readFileSync} from 'node:fs';
+import {randomBytes,createHash} from 'node:crypto';
+import {initialOnline,replenish,usable,item,shot,other,CHAR,ammoSummary,checkedAction,BUILD_VERSION,AMMO_PROTOCOL} from './rules.mjs';
+const rulesSha256=createHash('sha256').update(readFileSync(new URL('./rules.mjs',import.meta.url))).digest('hex');
 const token=()=>randomBytes(24).toString('hex');
 const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000, presenceTTL=45_000, presenceCap=4096;
 const validPresenceId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -44,7 +46,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   if(p.closed)return {status:'closed',onlineCount:onlineCount()};
   if(!p.match)return {status:'waiting',onlineCount:onlineCount()};
   const m=p.match;
-  return {onlineCount:onlineCount(),status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,state:playerView(m.s,p.seat),chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
+  return {protocol:AMMO_PROTOCOL,version:BUILD_VERSION,onlineCount:onlineCount(),status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),revision:m.revision,state:playerView(m.s,p.seat),chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
  }
  function handleJoin(char,presenceId){
   cleanup();if(sessions.size>=2*matchLimit+30||matches.size>=matchLimit)return null;
@@ -64,7 +66,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:'7.4.3'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
@@ -78,6 +80,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
     return send(200,{onlineCount:onlineCount()});
    }
    if(req.method==='POST'&&u.pathname==='/api/join'){
+    if(data.protocol!==AMMO_PROTOCOL)return send(426,{error:'update-required',version:BUILD_VERSION,protocol:AMMO_PROTOCOL});
     if(!Number.isInteger(data.char)||!CHAR[data.char])return send(400,{error:'character'});
     const p=handleJoin(data.char,data.presenceId);if(!p)return send(503,{error:'capacity'});
     return send(200,{token:p.token,...snapshot(p)});
@@ -100,13 +103,14 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
    if(!m||m.closed||p.closed)return send(409,{error:'closed'});
    if(typeof data.actionId!=='string'||data.actionId.length>80||!data.actionId)return send(400,{error:'action-id'});
    if(p.lastAction===data.actionId)return send(200,snapshot(p,Number(data.revision)||0));
-   if(data.revision!==m.revision||m.s.turn!==seat||m.s.winner)return send(409,{error:'turn',...snapshot(p,Number(data.revision)||0)});
+   if(data.protocol!==AMMO_PROTOCOL)return send(426,{error:'update-required',version:BUILD_VERSION,protocol:AMMO_PROTOCOL});
+   if(data.revision!==m.revision||data.ammoRevision!==m.s.ammoRevision||data.knownChamber!==(m.s.actor[seat].know[0]??null)||m.s.turn!==seat||m.s.winner)return send(409,{error:'turn',...snapshot(p,Number(data.revision)||0)});
    if(m.revision>500){m.closed='match-limit';return send(409,{error:'closed'})}
-   let r;
-   if(data.kind==='item'&&Number.isInteger(data.index)&&usable(m.s,seat,data.index))r=item(m.s,seat,data.index,rng);
-   if(data.kind==='shot'&&['p','e'].includes(data.target))r=shot(m.s,seat,data.target==='p'?seat:other(seat));
-   if(!r)return send(422,{error:'invalid-action'});
-   p.lastAction=data.actionId;record(m,data.kind,seat,r,data.kind==='item'?data.index:undefined);
+   let tx;
+   if(data.kind==='item'&&Number.isInteger(data.index)&&usable(m.s,seat,data.index))tx=checkedAction(m.s,seat,'item',data.index,rng);
+   if(data.kind==='shot'&&['p','e'].includes(data.target))tx=checkedAction(m.s,seat,'shot',data.target==='p'?seat:other(seat),rng);
+   if(!tx)return send(422,{error:'invalid-action'});
+   m.s=tx.state;const r=tx.result;p.lastAction=data.actionId;record(m,data.kind,seat,r,data.kind==='item'?data.index:undefined);
    if(!m.s.winner&&!m.s.queue.length)record(m,'load',null,replenish(m.s,rng));
    return send(200,snapshot(p,data.revision));
   }catch(err){console.error('request error',err.message);return send(500,{error:'server'})}

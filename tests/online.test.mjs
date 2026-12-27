@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import {createServer} from '../server.mjs';
-import {initial,replenish,item,shot,CHAR,ammoSnapshot,validShot} from '../rules.mjs';
+import {initial,replenish,item,shot,CHAR,ammoSnapshot,validShot,AMMO_PROTOCOL,BUILD_VERSION,validItem,validLoad} from '../rules.mjs';
 let n=0;
 for(let stage=0;stage<5;stage++)for(let seed=0;seed<1000;seed++){
  let x=seed+1,random=()=>((x=(x*1664525+1013904223)>>>0)/4294967296),s=initial(stage,seed%2===0);replenish(s,random);s.actor.p.inv=['lens'];s.actor.p.slots=[0];
  const r=item(s,'p',0,random);assert.equal(r.reveals[0],s.queue[0]);assert.equal(shot(s,'p',seed%2?'p':'e').v,r.reveals[0]);n++;
 }
 let now=Date.now();const sr=createServer({rng:()=>.13,clock:()=>now});await new Promise(r=>sr.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+sr.address().port;
-async function get(path,p,body){let res=await fetch(url+path,{method:body===undefined?'GET':'POST',headers:{...(p?{Authorization:'Bearer '+p}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {statusCode:res.status,...await res.json()}}
+const views=new Map();
+async function get(path,p,body){if(path==='/api/join')body={protocol:AMMO_PROTOCOL,...body};if(path==='/api/action'){let v=views.get(p);body={protocol:AMMO_PROTOCOL,ammoRevision:v?.ammo.revision,knownChamber:v?.actor.p.know[0]??null,...body}}let res=await fetch(url+path,{method:body===undefined?'GET':'POST',headers:{...(p?{Authorization:'Bearer '+p}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});let result={statusCode:res.status,...await res.json()};if(result.state)views.set(p||result.token,result.state);return result}
 try{
+ assert.equal((await get('/healthz')).version,BUILD_VERSION);assert.equal((await get('/api/join',null,{char:0,protocol:1})).statusCode,426);
  const id1='a'.repeat(32),id2='b'.repeat(32),id3='c'.repeat(32);
  assert.equal((await get('/api/presence')).onlineCount,0);
  assert.equal((await get('/api/presence',null,{id:id1})).onlineCount,1);
@@ -29,6 +31,8 @@ try{
  let first=await get('/api/action',p.token,req);assert.equal(first.statusCode,200);assert(first.events[0].result.reveals.length===2);
  let remote=await get('/api/state?after=1',e.token);assert.deepEqual(remote.events[0].result.reveals,[]);assert(remote.events[0].state.actor.e.know.every(v=>v===null));assert.deepEqual(remote.events[0].result.positions,[]);assert.deepEqual(remote.events[0].result.changed,[]);assert(!remote.events[0].result.msg.includes('БОЕВОЙ'));assert.deepEqual(remote.state.actor.e.know,[...remote.state.queue]);
  let duplicate=await get('/api/action',p.token,req);assert.equal(duplicate.revision,2);
+ let stale=await get('/api/action',p.token,{kind:'shot',target:'e',revision:2,ammoRevision:999,actionId:'stale'});assert.equal(stale.statusCode,409);assert.equal(stale.revision,2);assert.deepEqual(stale.state,first.state);
+ let wrong=await get('/api/action',p.token,{kind:'shot',target:'e',revision:2,knownChamber:1-first.state.actor.p.know[0],actionId:'wrong'});assert.equal(wrong.statusCode,409);assert.equal(wrong.revision,2);
  let fire=await get('/api/action',p.token,{kind:'shot',target:'e',revision:2,actionId:'shot'});
  assert(validShot(ammoSnapshot(first.state),ammoSnapshot(fire.events[0].state),fire.events[0].result));assert.equal(fire.events[0].result.v,first.events[0].result.reveals[0]);assert.equal(fire.events[0].actor,'p');
  let remoteShot=await get('/api/state?after=2',e.token);assert(validShot(ammoSnapshot(remote.state),ammoSnapshot(remoteShot.events[0].state),remoteShot.events[0].result));assert.equal(remoteShot.events[0].actor,'e');assert.equal(remoteShot.events[0].result.target,'p');assert.equal(remoteShot.events[0].result.v,fire.events[0].result.v);

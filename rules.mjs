@@ -32,7 +32,7 @@ export const ITEMS={
  candy:{name:'Конфетка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  bag:{name:'Рюкзак',desc:'Даёт шлем или конфетку. Другой рюкзак не выпадает.',kind:'bag'}
 };
-export const cap=5, ONLINE_HP=5;
+export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.7', AMMO_PROTOCOL=2;
 export const other=a=>a==='p'?'e':'p';
 const choice=(arr,rng=Math.random)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -49,7 +49,7 @@ export function replenish(s,rng=Math.random){if(s.winner||s.queue.length)return 
  const first=s.cycle===0;s.cycle++;s.history=[];
  let min=[4,5,5,6,6][s.roomStage??s.stage],total=min+Math.floor(rng()*3),hot=rng()<.10?(rng()<.5?1:total-1):2+Math.floor(rng()*(total-3));
  // Only 10% of loads contain exactly one shell of either type.
- let blank=total-hot;s.queue=shuffle([...Array(hot).fill(1),...Array(blank).fill(0)],rng);s.initialCounts=[hot,blank];s.ammoRevision++;s.belief=initBeliefs(total,hot,s.hard);
+ let blank=total-hot;s.queue=shuffle([...Array(hot).fill(1),...Array(blank).fill(0)],rng);s.initialCounts=[hot,blank];s.ammoAudit={loaded:s.queue.slice(),events:[]};s.ammoRevision++;s.belief=initBeliefs(total,hot,s.hard);
  for(let a of ['p','e']){let me=s.actor[a];me.know=s.queue.map(()=>null);
   const n=first?4:(rng()<.5?1:2);
   for(let i=0;i<n;i++)if(me.inv.length<cap)addItem(me,s.online?bossDraw(s.characters[a],rng):a==='p'?choice(COMMON,rng):bossDraw(s.stage,rng),rng)
@@ -67,19 +67,72 @@ export function ammoSummary(s){
  return {hot,blank,total:hot+blank,revision:s.ammoRevision??0};
 }
 export function counts(s){let {hot,blank}=ammoSummary(s);return {hot,blank}}
-export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,hp:{p:s.actor.p.hp,e:s.actor.e.hp},turn:s.turn,cycle:s.cycle}}
+export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},turn:s.turn,cycle:s.cycle}}
+export const sameAmmo=(a,b)=>!!a&&!!b&&['revision','hot','blank','total'].every(k=>a[k]===b[k]);
+const equalKnowledge=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+export function validAmmoView(s){
+ if(!s||!Array.isArray(s.queue)||!s.actor?.p||!s.actor?.e)return false;
+ const a=ammoSummary(s);
+ return ['hot','blank','total','revision'].every(k=>Number.isSafeInteger(a[k])&&a[k]>=0)&&a.hot+a.blank===a.total&&a.total===s.queue.length&&['p','e'].every(k=>{
+  const know=s.actor[k].know;return Array.isArray(know)&&know.length===a.total&&know.every(v=>v===null||isShell(v))&&know.filter(v=>v===1).length<=a.hot&&know.filter(v=>v===0).length<=a.blank;
+ });
+}
+export function validLoad(before,after,r){
+ if(!r||!validAmmoView(after)||!sameAmmo(ammoSummary(after),r)||r.total<2||r.hot<1||r.blank<1||after.actor.p.know.some(v=>v!==null)||after.actor.e.know.some(v=>v!==null))return false;
+ if(after.initialCounts[0]!==r.hot||after.initialCounts[1]!==r.blank)return false;
+ return !before||(before.ammo.total===0&&after.cycle===before.cycle+1&&r.revision===before.ammo.revision+1);
+}
+export function validItem(before,after,r,side){
+ if(!r||!ITEMS[r.id]||!['p','e'].includes(side)||before.turn!==side||before.cycle!==after.cycle||!validAmmoView(after))return false;
+ const a=before.ammo,b=ammoSummary(after),kind=ITEMS[r.id].kind,k=before.knowledge.slice(),known=after.actor.p.know;
+ if(!sameAmmo(a,r.ammoBefore)||!sameAmmo(b,r.ammoAfter)||r.empty!==(b.total===0)||before.turn!==after.turn)return false;
+ let hot=a.hot,blank=a.blank,revision=a.revision;
+ const scan=['scan','scan2','mirror','randomScan'].includes(kind);
+ if(scan&&side==='p'){
+  const n=kind==='scan2'?Math.min(2,a.total):1;
+  if(r.reveals?.length!==n||r.positions?.length!==n)return false;
+  for(let i=0;i<n;i++){let pos=r.positions[i]-1,v=r.reveals[i];
+   if(!Number.isInteger(pos)||pos<0||pos>=a.total||!isShell(v)||(k[pos]!==null&&k[pos]!==v)||(kind==='scan'&&pos!==0)||(kind==='scan2'&&pos!==i)||(kind==='mirror'&&pos!==a.total-1))return false;k[pos]=v;
+  }
+ }else if(r.reveals?.length||r.positions?.length)return false;
+ if(kind==='eject'||kind==='last'){
+  const v=r.changed?.[0],expected=kind==='last'?k.pop():k.shift();if(!isShell(v)||(expected!==null&&expected!==v))return false;
+  hot-=v===1?1:0;blank-=v===0?1:0;revision++;
+ }else if(kind==='flip'){
+  // The confirmed transformation changes exactly one shell type, never the number of shells.
+  const delta=b.hot-a.hot;if(Math.abs(delta)!==1||(k[0]!==null&&delta!==(k[0]===0?1:-1)))return false;
+  hot+=delta;blank-=delta;revision++;if(k[0]!==null)k[0]^=1;
+ }else if(kind==='swap'){
+  if(k.length<2)return false;[k[0],k[k.length-1]]=[k[k.length-1],k[0]];revision++;
+ }
+ return hot>=0&&blank>=0&&sameAmmo(b,{hot,blank,total:hot+blank,revision})&&equalKnowledge(k,known);
+}
+
 export function validShot(before,after,r){
  if(!r||!isShell(r.v)||!['p','e'].includes(r.actor)||!['p','e'].includes(r.target)||before.turn!==r.actor||before.cycle!==after.cycle)return false;
  const a=before.ammo,b=after.ammo;
- return a.total>0&&b.total===a.total-1&&b.revision===a.revision+1&&b.hot===a.hot-(r.v===1?1:0)&&b.blank===a.blank-(r.v===0?1:0)&&b.hot>=0&&b.blank>=0&&
+ return sameAmmo(a,r.ammoBefore)&&sameAmmo(b,r.ammoAfter)&&equalKnowledge(before.knowledge.slice(1),after.knowledge)&&a.total>0&&b.total===a.total-1&&b.revision===a.revision+1&&b.hot===a.hot-(r.v===1?1:0)&&b.blank===a.blank-(r.v===0?1:0)&&b.hot>=0&&b.blank>=0&&
  (before.known==null||before.known===r.v)&&r.hpBefore===before.hp[r.target]&&r.hpAfter===after.hp[r.target]&&r.loss===r.hpBefore-r.hpAfter&&after.hp[other(r.target)]===before.hp[other(r.target)]&&
  (r.power===1||r.power===2)&&(r.blocked===0||r.blocked===1)&&r.loss===(r.v===0?0:Math.min(r.hpBefore,r.power-r.blocked))&&(r.v===1||r.blocked===0)&&r.empty===(b.total===0)&&r.kept===(r.actor===r.target&&r.v===0);
 }
+// The independent journal reconstructs the exact initially loaded sequence and all allowed mutations.
+export function auditAmmo(s){
+ if(!s.ammoAudit)return true;
+ const {loaded,events}=s.ammoAudit,q=loaded.slice();
+ const initialHot=q.filter(v=>v===1).length;if(initialHot!==s.initialCounts[0]||q.length-initialHot!==s.initialCounts[1])return false;
+ for(const e of events){
+  if(e.kind==='pop'||e.kind==='shift'){if((e.kind==='pop'?q.pop():q.shift())!==e.v)return false;}
+  else if(e.kind==='flip'){if(!q.length||q[0]!==e.before)return false;q[0]^=1;}
+  else if(e.kind==='swap'){if(q.length<2)return false;[q[0],q[q.length-1]]=[q[q.length-1],q[0]];}
+  else return false;
+ }
+ return equalKnowledge(q,s.queue);
+}
 function assertQueue(s){
- if(!s.queue.every(isShell))throw Error('Invalid shell queue');
+ if(!s.queue.every(isShell)||!auditAmmo(s))throw Error('Invalid shell queue or round journal');
  for(const k of ['p','e']){let know=s.actor[k].know;if(know.length!==s.queue.length||know.some((v,i)=>v!==null&&v!==s.queue[i]))throw Error('Shell knowledge out of sync')}
 }
-function take(s,fromEnd=false){assertQueue(s);if(!s.queue.length)throw Error('Empty chamber');s.ammoRevision=(s.ammoRevision??0)+1;const n=fromEnd?s.queue.pop():s.queue.shift();
+function take(s,fromEnd=false){assertQueue(s);if(!s.queue.length)throw Error('Empty chamber');s.ammoRevision=(s.ammoRevision??0)+1;const n=fromEnd?s.queue.pop():s.queue.shift();s.ammoAudit?.events.push({kind:fromEnd?'pop':'shift',v:n});
  for(const a of ['p','e'])fromEnd?s.actor[a].know.pop():s.actor[a].know.shift();
  s.belief=(s.belief||[]).filter(q=>q[fromEnd?q.length-1:0]===n).map(q=>fromEnd?q.slice(0,-1):q.slice(1));return n}
 const type=shellName;
@@ -101,8 +154,8 @@ export function item(s,a,i,rng=Math.random){if(!usable(s,a,i))return null;
  case 'heal':me.hp=Math.min(me.max,me.hp+1);msg='+1 сердце.';break;
  case 'armor':me.shield=1;me.armorId=id;msg='Защита на 1 урон.';break;
  case 'eject':case 'last':{let v=take(s,d.kind==='last');changed=[v];s.history.push({v,kind:'eject',actor:a});msg=(d.kind==='last'?'Рассеян последний: ':'Извлечён первый: ')+type(v)+'.';break}
- case 'flip':s.ammoRevision++;s.queue[0]^=1;for(let k of ['p','e'])if(s.actor[k].know[0]!=null)s.actor[k].know[0]^=1;s.belief=s.belief.map(q=>[q[0]^1,...q.slice(1)]);msg='Тип первого патрона изменён. Состав обновлён.';break;
- case 'swap':{s.ammoRevision++;let j=s.queue.length-1;let swap=q=>{[q[0],q[j]]=[q[j],q[0]];return q};swap(s.queue);for(let k of ['p','e'])swap(s.actor[k].know);s.belief=s.belief.map(q=>swap(q.slice()));msg='Первый и последний поменялись местами.';break}
+ case 'flip':s.ammoRevision++;s.ammoAudit?.events.push({kind:'flip',before:s.queue[0]});s.queue[0]^=1;for(let k of ['p','e'])if(s.actor[k].know[0]!=null)s.actor[k].know[0]^=1;s.belief=s.belief.map(q=>[q[0]^1,...q.slice(1)]);msg='Тип первого патрона изменён. Состав обновлён.';break;
+ case 'swap':{s.ammoRevision++;s.ammoAudit?.events.push({kind:'swap'});let j=s.queue.length-1;let swap=q=>{[q[0],q[j]]=[q[j],q[0]];return q};swap(s.queue);for(let k of ['p','e'])swap(s.actor[k].know);s.belief=s.belief.map(q=>swap(q.slice()));msg='Первый и последний поменялись местами.';break}
  case 'steal':{let j=Math.floor(rng()*r.inv.length),x=removeItem(r,j);changed=[j,x];msg='Убран предмет: '+ITEMS[x].name+'.';break}
  case 'bag':give(choice(['helmet','candy'],rng));msg='В рюкзаке: '+ITEMS[changed[0]].name+'.';break;
  case 'slots':{let roll=rng();if(roll<.45&&me.hp<me.max){me.hp++;msg='139! +1 сердце.'}else if(roll<.80){give(choice(['plate','mirror','token'],rng));msg='Слоты выдали: '+ITEMS[changed[0]].name+'.'}else msg='Ничего не выпало.';break}
@@ -146,4 +199,13 @@ export function initialOnline(p,e,rng=Math.random){
  s.online=true;s.characters={p,e};s.roomStage=p;
  for(const a of ['p','e']){s.actor[a].hp=ONLINE_HP;s.actor[a].max=ONLINE_HP}
  s.turn=rng()<.5?'p':'e';return s;
+}
+
+export function checkedAction(state,a,kind,arg,rng=Math.random){
+ const next=structuredClone(state),before=ammoSnapshot(state);
+ const result=kind==='shot'?shot(next,a,arg):kind==='item'?item(next,a,arg,rng):null;
+ if(!result)return null;
+ const publicResult=kind==='item'&&a==='e'?{...result,reveals:[],positions:[]}:result;
+ if(!validAmmoView(next)||!(kind==='shot'?validShot(before,ammoSnapshot(next),result):validItem(before,next,publicResult,a)))throw Error('Ammo transaction mismatch');
+ return {state:next,result};
 }
