@@ -140,6 +140,11 @@ export function auditAmmo(s){
   if(e.kind==='pop'||e.kind==='shift'){if((e.kind==='pop'?q.pop():q.shift())!==e.v)return false;}
   else if(e.kind==='flip'){if(!q.length||q[0]!==e.before)return false;q[0]^=1;}
   else if(e.kind==='swap'){if(q.length<2)return false;[q[0],q[q.length-1]]=[q[q.length-1],q[0]];}
+  else if(e.kind==='shuffle'){
+   const order=e.order;
+   if(!Array.isArray(order)||order.length!==q.length||new Set(order).size!==q.length||order.some(i=>!Number.isInteger(i)||i<0||i>=q.length))return false;
+   q.splice(0,q.length,...order.map(i=>q[i]));
+  }
   else return false;
  }
  return equalKnowledge(q,s.queue);
@@ -151,6 +156,41 @@ function assertQueue(s){
 function take(s,fromEnd=false){assertQueue(s);if(!s.queue.length)throw Error('Empty chamber');s.ammoRevision=(s.ammoRevision??0)+1;const n=fromEnd?s.queue.pop():s.queue.shift();s.ammoAudit?.events.push({kind:fromEnd?'pop':'shift',v:n});
  for(const a of ['p','e'])fromEnd?s.actor[a].know.pop():s.actor[a].know.shift();
  s.belief=(s.belief||[]).filter(q=>q[fromEnd?q.length-1:0]===n).map(q=>fromEnd?q.slice(0,-1):q.slice(1));return n}
+// Solo final-boss ability: one atomic, audited rearrangement per duel.
+// It changes neither shell counts nor item counts, health, shields or boosts.
+// Each replacement respects the same healing/rocket limits as normal draws.
+export function slavikEligible(s){
+ return !!s&&!s.online&&s.stage===4&&!s.slavikUsed&&!s.winner&&s.turn==='e'&&s.actor.e.hp<=3&&!s.actor.e.block&&!s.actor.e.usedItem&&s.queue.length>=2;
+}
+export function slavikHelp(state,rng=Math.random){
+ if(!slavikEligible(state))return null;
+ const s=structuredClone(state);assertQueue(s);
+ const before=ammoSummary(s),order=shuffle(s.queue.map((_,i)=>i),rng);
+ s.queue=order.map(i=>s.queue[i]);
+ s.ammoAudit?.events.push({kind:'shuffle',order});s.ammoRevision++;
+ // After the new order, every previously revealed position is obsolete.
+ // In hardcore preserve all publicly possible remaining compositions, not the secret count.
+ const counts=new Set(s.hard?(s.belief||[]).filter(q=>q.length===s.queue.length).map(q=>q.reduce((n,v)=>n+v,0)):[before.hot]);
+ if(!counts.size)for(let k=0;k<=s.queue.length;k++)counts.add(k);
+ s.belief=[];
+ for(let bits=0;bits<1<<s.queue.length;bits++){
+  const q=Array.from({length:s.queue.length},(_,i)=>(bits>>i)&1);
+  if(counts.has(q.reduce((n,v)=>n+v,0)))s.belief.push(q);
+ }
+ for(const side of ['p','e']){
+  const a=s.actor[side],previous=a.inv.slice();a.know=s.queue.map(()=>null);a.inv=[];
+  const pool=side==='p'?COMMON:CHAR[4].pool;
+  for(const old of previous){
+   const available=pool.filter(id=>id!==old&&eligibleDraw(id,a));
+   const replacement=choice(available.length?available:pool.filter(id=>eligibleDraw(id,a)),rng);
+   a.inv.push(replacement);
+  }
+ }
+ s.actor.e.usedItem=true;s.slavikUsed=true;assertQueue(s);
+ const after=ammoSummary(s);
+ if(!sameAmmo(after,{...before,revision:before.revision+1})||!validAmmoView(s))throw Error('Slavik shuffle transaction mismatch');
+ return {state:s,result:{ammoBefore:before,ammoAfter:after}};
+}
 const type=shellName;
 export function usable(s,a,i){let me=s.actor[a],r=s.actor[other(a)],id=me?.inv[i],d=ITEMS[id];if(!d||s.winner||s.turn!==a||me.block||me.usedItem||(id==='lens'&&me.usedLens)||!s.queue.length)return false;
  switch(d.kind){case 'scan':return me.know[0]==null;case 'scan2':return me.know[0]==null||(s.queue.length>1&&me.know[1]==null);case 'mirror':return me.know.at(-1)==null;

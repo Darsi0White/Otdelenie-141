@@ -251,6 +251,7 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
    setSpeaking(true);timer=setTimeout(next,VOICE_WATCHDOG_MS);
    try{audio.currentTime=0;audio.volume=volume;const promise=audio.play();if(promise)promise.catch(next);return true}catch{next();return !!active}
   },
+  say(text){reset();return systemSpeak(text)},
   reset
  };
 }

@@ -140,8 +140,8 @@ for(let stage=0;stage<5;stage++){
 
  if(stage===4){
   const decor=room.getObjectByName('GlebInterior');
-  assert(decor,'final room missing its custom interior');
-  const props=['GlebWallCabinet','GlebModelCar','GlebIvy','GlebFigureRed','GlebFigureBlue','GlebFishBowl','GlebShelfPhoto','GlebNoirPoster','GlebComputer','GlebDisplayShelf','GlebComputerStand'];
+  assert(decor,'final room missing its custom interior');assert(!decor.getObjectByName('GlebComputer')&&!decor.getObjectByName('GlebComputerStand'),'white tower removed');assert(slavikRig?.root.name==='SlavikRobot'&&slavikRig.root.getObjectByName('SlavikHeart')&&slavikRig.root.getObjectByName('SlavikFace'),'Slavik reference features');
+  const props=['GlebWallCabinet','GlebModelCar','GlebIvy','GlebFigureRed','GlebFigureBlue','GlebFishBowl','GlebShelfPhoto','GlebNoirPoster','GlebDisplayShelf'];
   for(const name of props){const obj=decor.getObjectByName(name);assert(obj,'missing '+name);finite(obj);}
   // Objects must not be in the table or in the player's physical access aisle.
   const tableArea=new T.Box3(new T.Vector3(-2.39,0,-1.8),new T.Vector3(2.39,4,1.8));
@@ -160,7 +160,8 @@ for(let stage=0;stage<5;stage++){
     const hit=firstHit(dest);assert(hit?.object===screen,'Gleb TV blocked '+aspect+' '+hit?.object?.name+' '+hit?.object?.parent?.name);
    }
    if(aspect===1.777){
-    for(const name of props.slice(0,9)){
+    const face=slavikRig.root.getObjectByName('SlavikFace'),pt=face.localToWorld(new T.Vector3(0,.15,.035)),ndc=pt.clone().project(camera),hit=firstHit(pt);assert(Math.abs(ndc.x)<1&&Math.abs(ndc.y)<1&&hit&&descendant(hit.object,slavikRig.root),'Slavik face must be visible from seat');
+    for(const name of props.slice(0,8)){
      const obj=decor.getObjectByName(name),b=new T.Box3().setFromObject(obj),c=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3());let visible=0;
      for(let xx of [-.30,0,.30])for(let yy of [-.25,0,.25]){
       const dest=c.clone().add(new T.Vector3(xx*d.x,yy*d.y,0)),ndc=dest.clone().project(camera),hit=firstHit(dest);
@@ -170,7 +171,7 @@ for(let stage=0;stage<5;stage++){
     }
    }
    // The monitor retracts before the player reaches it; all new furniture stays out of the walking path.
-   const colliders=['GlebComputer','GlebComputerStand','GlebWallCabinet','GlebDisplayShelf','GlebNoirPoster'].map(n=>new T.Box3().setFromObject(decor.getObjectByName(n)).expandByScalar(.20));
+   const colliders=['GlebWallCabinet','GlebDisplayShelf','GlebNoirPoster'].map(n=>new T.Box3().setFromObject(decor.getObjectByName(n)).expandByScalar(.20));colliders.push(new T.Box3().setFromObject(slavikRig.root).expandByScalar(.20));
    for(let n=0;n<=100;n++){
     const t=n/100,pose=transitionPose('exit',t,z,y);setMonitorPark(T.MathUtils.smoothstep(t,0,.30));scene.updateMatrixWorld(true);
     assert(!new T.Box3().setFromObject(monitorRig).expandByScalar(.20).containsPoint(pose.pos),'Gleb monitor blocks exit '+aspect+' '+t);
@@ -403,10 +404,10 @@ s=initial(4);replenish(s);syncScene(s);scene.updateMatrixWorld(true);
 stateBefore=JSON.stringify(s);const glChair=opponentChair.position.clone(),glPos=opponent.position.clone();assert(beginHorror('gleb',0),'Gleb event starts');assert($('horror-black').style.opacity==='1'&&horror.lights.every(([l])=>l.intensity===0),'solid blackout');
 const glHorror=horror;
 tickHorror(1999,seat(),forward(),.016);assert($('horror-black').style.opacity==='1','two-second blackout');tickHorror(2000,seat(),forward(),.016);assert($('horror-black').style.opacity==='0'&&opponent.position.x>1.8&&glHorror.legs.visible,'Gleb near player');assert(opponentChair.position.equals(glChair),'chair stays behind table');tickHorror(4050,seat(),forward(),.016);assert($('horror-black').style.opacity==='1','second blackout');opponent.position.copy(glPos);tickHorror(4600,seat(),forward(),.016);assert(!glHorror.legs.visible&&$('horror-black').style.opacity==='0','returned to seat');tickHorror(5100,seat(),forward(),.016);assert(!horror&&!busy&&JSON.stringify(s)===stateBefore&&glHorror.lights.every(([l,n])=>l.intensity===n),'restore light and match');
-for(let stage=0;stage<5;stage++){s=initial(stage);replenish(s);syncScene(s);stateBefore=JSON.stringify(s);assert(beginHorror('door',0),'door event starts');const h=horror;tickHorror(2100,seat(),forward(),.016);assert(exitDoor.rotation.y<-.4&&h.hand.visible&&h.hand.parent===exitDoor.parent,'hand emerges from real door');finite(h.hand);scene.updateMatrixWorld(true);const center=h.fingers.getWorldPosition(new T.Vector3());assert(center.z>-4.7,'hand in doorway');
+for(let stage=0;stage<5;stage++){s=initial(stage);replenish(s);syncScene(s);stateBefore=JSON.stringify(s);if(stage===4){assert(!beginHorror('door',0),'no door hand in final room');continue}assert(beginHorror('door',0),'door event starts');const h=horror;tickHorror(2100,seat(),forward(),.016);assert(exitDoor.rotation.y<-.4&&h.hand.visible&&h.hand.parent===exitDoor.parent,'hand emerges from real door');finite(h.hand);scene.updateMatrixWorld(true);const center=h.fingers.getWorldPosition(new T.Vector3());assert(center.z>-4.7,'hand in doorway');
  const ray=new T.Raycaster(seat(),center.clone().sub(seat()).normalize()),hit=ray.intersectObjects(room.children,true).find(hit=>{for(let q=hit.object;q;q=q.parent)if(!q.visible)return false;return true});
  assert(hit&&(()=>{for(let q=hit.object;q;q=q.parent)if(q===h.hand)return true;return false})(),'door hand blocked in room '+stage+' by '+hit?.object?.name+' '+hit?.object?.parent?.name+' '+hit?.point?.toArray());tickHorror(4801,seat(),forward(),.016);assert(!horror&&!h.hand.parent&&Math.abs(exitDoor.rotation.y)<.01&&JSON.stringify(s)===stateBefore,'door restores and no rules change')}
-console.log('PASS horror scenes: timed lights, two collars, dog return, five doors, preserved state');
+console.log('PASS horror scenes: timed lights, two collars, dog return, four doors, no final-door hand, preserved state');
 // Actual Gleb room: the story's extended walk must clear the monitor and physical door.
 s=initial(4,false);syncScene(s);
 for(const depth of [3.04,3.45,3.75])for(let n=0;n<=200;n++){
@@ -417,6 +418,40 @@ for(const depth of [3.04,3.45,3.75])for(let n=0;n<=200;n++){
  if(pose.pos.z< -4.58&&pose.pos.z> -4.84)assert(Math.abs(pose.pos.x-3.07)<.36,'camera must pass through doorway');
 }
 setMonitorPark(0);exitDoor.rotation.y=0;
+// The detailed robot remains to the left of the table; its feet and body never cross the tabletop.
+const rob=slavikRig,bodyBounds=new T.Box3(),tableBounds=new T.Box3(new T.Vector3(-2.39,0,-1.78),new T.Vector3(2.39,1.22,1.78));
+const blockers=['GlebWallCabinet','GlebDisplayShelf'].map(n=>new T.Box3().setFromObject(room.getObjectByName(n)));
+for(let n=0;n<=535;n++){
+ const t=n/100,p=slavikPoseAt(t);poseSlavik(rob,p.pos,p.yaw,p.gait,p.strike,p.lean);scene.updateMatrixWorld(true);finite(rob.root);
+ // Rigid torso, head, legs avoid furniture, and remain outside the table.
+ for(const g of [rob.body,...rob.legs.map(l=>l.hip)]){
+  bodyBounds.setFromObject(g);assert(!bodyBounds.intersectsBox(tableBounds),'Slavik body hits table '+t);
+  assert(blockers.every(b=>!b.intersectsBox(bodyBounds)),'Slavik body hits scenery '+t);
+ }
+ const fist=rob.arms[1].fist,b=new T.Box3().setFromObject(fist);
+ if(t===2.6){assert(b.max.x>-2.37&&b.min.y>=1.12&&b.min.y<1.20,'fist meets tabletop '+b.min.toArray()+' '+b.max.toArray());assert(b.min.z>-.31&&b.max.z<.31,'fist hits clear center strip');}
+ if(b.intersectsBox(tableBounds))assert(b.min.y>=1.12,'fist penetrates table '+t+' '+b.min.toArray());
+ if(b.min.x< -2.265&&b.max.x> -2.375&&b.max.z> -1.78&&b.min.z<1.78)assert(b.min.y>=1.218,'fist crosses table rim too low '+t+' '+b.min.toArray());
+}
+resetSlavikPose();assert(rob.root.position.equals(SLAVIK_HOME),'Slavik returns home');
+console.log('PASS Slavik pose: 536 frames, clear path and strike, robot reference features');
+// Actual event integration: voice gates the walk; only the table impact changes the match.
+let pendingSlavik=null,afterSlavik=null,slavikLog='',shout='';
+const phoneSpeaker={setVolume(){},say(v){shout=v},reset(){}};
+function closeHint(){}function log(v){slavikLog=v}
+function delayAfterVoice(fn){pendingSlavik=fn}function delay(fn){afterSlavik=fn}
+function route(){}function enemyTurn(){}
+s=initial(4);replenish(s);s.turn='e';s.actor.e.hp=3;s.actor.p.know[0]=s.queue[0];syncScene(s);
+const beforeSlavik=ammoSummary(s);assert(startSlavikHelp()&&busy&&shout==='Славик, помоги!','Slavik voice and action lock');
+assert(slavikEvent.start===null&&!s.slavikUsed,'no early mutation');pendingSlavik();slavikEvent.start=0;
+tickSlavik(2599,seat(),forward());assert(!s.slavikUsed&&ammoSummary(s).revision===beforeSlavik.revision,'no mutation before hit');
+tickSlavik(2610,seat(),forward());assert(s.slavikUsed&&s.actor.p.know.every(v=>v===null)&&ammoSummary(s).revision===beforeSlavik.revision+1,'impact updates authoritative state');
+assert(tableRig.position.length()>0&&tableRig.position.equals(rootItems.position),'table and remaining items move together');assert(slavikLog.includes('проверки сброшены')&&soundCalls.filter(v=>v==='slavik-hit').length===1,'impact cue and knowledge notification');
+tickSlavik(2700,seat(),forward());assert(ammoSummary(s).revision===beforeSlavik.revision+1&&soundCalls.filter(v=>v==='slavik-hit').length===1,'impact never repeats');
+tickSlavik(5400,seat(),forward());assert(!slavikEvent&&afterSlavik===enemyTurn&&rob.root.position.equals(SLAVIK_HOME)&&tableRig.position.length()===0&&rootItems.position.length()===0,'restored scene and resumed enemy turn');
+assert(!startSlavikHelp(),'no second help');
+console.log('PASS Slavik integration: voice, atomic hit, shake, reset, no repeat.');
+
 const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;
 const host=makeStreamHost();
 assert(host.root.userData.character==='gleb','intro host is Gleb');

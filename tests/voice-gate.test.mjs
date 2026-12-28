@@ -75,3 +75,11 @@ assert(source.includes('delayAfterVoice(loadRound,ms)'));
 assert(source.includes("runTransition('playerFall',()=>delayAfterVoice(finishResults))"));
 assert(source.includes('await waitGameplay(duration)'));
 console.log('PASS: all character recordings, phone greeting+answer, actual end gates, watchdog, mute/error/cancel, epoch isolation and actual online queue / send lock.');
+
+// A temporary browser Russian voice for the new shout uses the same gate.
+let utterance=null;
+const synth={getVoices:()=>[{lang:'ru-RU',localService:true}],speak:u=>{utterance=u},cancel(){}};
+const shout=createPhoneSpeaker(synth,on=>voiceGate.set('phone',on),text=>({text}),null);
+shout.setVolume(.5);assert(shout.say('Славик, помоги!'));assert(voiceGate.busy&&utterance.text==='Славик, помоги!');
+utterance.onend();assert(!voiceGate.busy);shout.setVolume(0);assert(!shout.say('Славик, помоги!')&&!voiceGate.busy);
+console.log('PASS: Slavik shout respects volume and voice lock.');
