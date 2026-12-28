@@ -53,17 +53,7 @@ function deskScene(aspect,selectedViewer=null){
  chair(sc,cloth,metal);let victim=personAtDesk(sc,cloth,skin,hair,black);
  const arms=[-1,1].map(side=>{let base=group(sc,0,0,0,'MonitorArm');let armSkin=std(0x9b7460,.82);let upper=segment(base,.091,.145,armSkin),fore=segment(base,.077,.100,armSkin),elbow=ball(base,armSkin,0,0,0,.10,.10,.10);let h=portalHand(base,armSkin,side);return {side,base,upper,fore,elbow,h}});
  sc.add(new T.HemisphereLight(0xb09a83,0x21100d,.58));let screenLight=point(sc,0xffd5a5,7.6,5.1,0,2.0,-1.27);let rear=point(sc,0xe68c53,5.0,6.1,-1.9,3.0,2.5);point(sc,0xc44832,3.5,4.7,2.7,2.8,-1.8);
- let lastFrame=-1;function drawScreen(time){let frame=Math.floor(time*15);if(frame===lastFrame)return;lastFrame=frame;let r=rngFrom(frame+911),f=sm(time,2.05,3.0);ctx.fillStyle='#ab8e6e';ctx.fillRect(0,0,768,432);let grad=ctx.createRadialGradient(375,210,35,375,210,435);grad.addColorStop(0,f>.4?'#312124':'#e0c3a0');grad.addColorStop(.58,f>.4?'#5c413a':'#a78d72');grad.addColorStop(1,'#291c19');ctx.globalAlpha=.95;ctx.fillStyle=grad;ctx.fillRect(0,0,768,432);ctx.globalAlpha=1;
-  for(let n=0;n<620;n++){ctx.fillStyle=r()<.5?'rgba(0,0,0,.13)':'rgba(255,236,215,.12)';ctx.fillRect(r()*768,r()*432,2+r()*8,1+r()*3)}
-  for(let y=0;y<432;y+=4){ctx.fillStyle='rgba(12,9,8,.20)';ctx.fillRect(0,y,768,1)}
-  if(f>0){ctx.strokeStyle='rgba(218,168,132,'+(.34*f)+')';ctx.lineWidth=2;for(let n=0;n<7;n++){ctx.beginPath();ctx.ellipse(384,216,40+n*34,16+n*22,.1*Math.sin(time+n),0,Math.PI*2);ctx.stroke()}}
-  display.needsUpdate=true;
- }
- function sample(time,motion=true){drawScreen(time);let reach=sm(time,2.28,4.02),pull=sm(time,4.08,5.92),grab=sm(time,3.75,4.15);let wiggle=motion?Math.sin(time*8)*.012:0;victim.g.position.z=.55-1.78*pull;victim.g.position.y=.36*sm(time,4.3,5.25);victim.upper.rotation.x=-.13-.83*pull;victim.head.rotation.y=wiggle+.16*sm(time,2.6,3.3);
- for(let a of arms){let {side}=a;a.base.visible=time>2.25;let from=V(side*.94,2.04,-1.445),elbow=V(side*(.99+.22*reach),2.02-.23*reach,-1.42+1.06*reach-.34*pull),wrist=V(side*(.92-.51*reach),2.02-.37*reach+.28*pull,-1.43+1.89*reach-1.70*pull);poseSegment(a.upper,from,elbow);poseSegment(a.fore,elbow,wrist);a.elbow.position.copy(elbow);a.h.p.position.copy(wrist);a.h.p.rotation.set(.32*reach,-side*.65*reach,side*.28);for(let {f,tip} of a.h.fingers){f.rotation.x=.22+.65*grab;tip.rotation.x=.20+.58*grab}}
- screenLight.intensity=7.6+7.5*sm(time,2.2,3.4);screenLight.color.set(time<2.1?0xffd5a5:0xb8a5a1);
- let p=blendFrames(time,[[0,[0,2.38,4.12],[0,1.80,-1.44]],[2.25,[.16,2.25,3.02],[0,1.84,-1.44]],[3.95,[.08,2.12,2.18],[0,1.85,-1.44]],[4.30,[.16,2.17,1.71],[0,1.89,-1.45]],[5.60,[.04,2.03,-.89],[0,1.96,-1.47]],[6.15,[0,1.94,-1.36],[0,1.94,-1.8]]]);applyPose(cam,p);
- return {scene:sc,camera:cam,fade:Math.max(1-sm(time,0,.55),sm(time,5.45,6.0)),glare:0,subtitle:''};}
+ let lastFrame=-1;
  function sampleViewer(time,aspect,motion=true){
   setAspect(cam,aspect);
   // A real monitor in the viewer's room: selection appears inside the game
@@ -126,7 +116,7 @@ function deskScene(aspect,selectedViewer=null){
   applyPose(cam,pos);
   return {scene:sc,camera:cam,fade:Math.max(1-sm(time,0,.65),sm(time,10.85,11.38)),glare:0,subtitle:'',stream:null,phase:'viewer'};
  }
- return {scene:sc,camera:cam,sample,sampleViewer,arms,victim,surface};
+ return {scene:sc,camera:cam,sampleViewer,arms,victim,surface};
 }
 function guard(g,side,coat,pants,boots,skin,mask){
  let root=group(g,side*1.8,0,-3.3,'FacelessGuard'),body=group(root,0,0,0);ball(body,coat,0,1.35,0,.34,.47,.21,12);ball(body,coat,0,1.65,-.015,.33,.24,.21,12);
@@ -135,24 +125,6 @@ function guard(g,side,coat,pants,boots,skin,mask){
  const arms=[];for(let s of [-1,1]){let arm=group(body,s*.30,1.60,0);rod(arm,[0,0,0],[s*.10,-.36,0],.09,.12,coat);let elbow=group(arm,s*.10,-.36,0);rod(elbow,[0,0,0],[0,-.33,0],.077,.091,coat);ball(elbow,skin,0,-.37,0,.08,.105,.07);arms.push({arm,elbow})}
  let lamp=null,beam=null;if(side===1){lamp=group(body,-.25,1.42,.37,'Flashlight');cyl(lamp,.056,.064,.30,boots,0,0,0,12).rotation.x=Math.PI/2;cyl(lamp,.087,.07,.07,boots,0,0,.17,12).rotation.x=Math.PI/2;let lens=cyl(lamp,.065,.065,.011,basic(0xffefd1,{toneMapped:false}),0,0,.209);lens.rotation.x=Math.PI/2;arms[0].arm.rotation.x=-1.05;arms[0].elbow.rotation.x=-.85;beam=mesh(lamp,new T.ConeGeometry(.76,2.2,24,1,true),basic(0xffe6bd,{transparent:true,opacity:.055,depthWrite:false,side:T.DoubleSide}),0,0,1.31);beam.rotation.x=-Math.PI/2;beam.castShadow=false;beam.receiveShadow=false}
  return {root,body,legs,arms,lamp,beam,side};
-}
-function guardsScene(aspect){
- let sc=new T.Scene();sc.background=new T.Color(0x08090a);sc.fog=new T.FogExp2(0x08090a,.105);let cam=cameraFor(aspect);
- let wall=std(0xffffff,.97,0,tex('#423c36','wall',631)),metal=std(0x2d2b2a,.68,.42),floor=std(0xffffff,.96,0,tex('#51463e','wall',111)),coat=std(0xffffff,.94,0,tex('#29282b','cloth',76)),coat2=std(0xffffff,.94,0,tex('#342d2a','cloth',19)),pants=std(0x1b1b1b),boots=std(0x171716,.8),skin=std(0x67554a),mask=basic(0x070606);
- box(sc,7,.13,10,floor,0,-.06,-.8);box(sc,7,3.6,.18,wall,0,1.8,-5.7);box(sc,7,.14,10,metal,0,3.6,-.8);for(let x of [-3.45,3.45]){box(sc,.15,3.6,10,wall,x,1.8,-.8);for(let z of [-4.8,-2.4,0,2.4])box(sc,.19,3.6,.18,metal,x* .97,1.8,z)}
- box(sc,1.65,2.55,.13,metal,0,1.275,-5.56);for(let x of [-.85,.85])box(sc,.13,2.65,.18,boots,x,1.33,-5.45);box(sc,1.83,.14,.18,boots,0,2.64,-5.45);for(let x of [-2.4,2.4]){box(sc,.25,.16,.65,metal,x,3.43,-2.0);box(sc,.18,.018,.50,basic(0x98846f,{toneMapped:false}),x,3.335,-2.0)}
- sc.add(new T.HemisphereLight(0x9e9bac,0x201916,.34));point(sc,0xe1b691,9,7,0,2.70,-4.7);point(sc,0x8e3830,3.7,6,-2.8,2.4,-5.1);point(sc,0x9daaaf,1.5,4,0,1.3,3.9);
- let guards=[guard(sc,-1,coat,pants,boots,skin,mask),guard(sc,1,coat2,pants,boots,skin,mask)];
- function sample(time,motion=true){let approach=sm(time,.40,3.30),still=1-sm(time,2.8,3.30),lean=sm(time,3.15,4.1);let p=blendFrames(time,[[0,[0,.34,3.35],[0,1.20,-2.0]],[1.45,[.045,.39,3.35],[0,1.65,-1.5]],[3.3,[0,.40,3.35],[0,1.78,1.1]],[5.4,[0,.47,3.35],[0,1.88,1.1]]]);applyPose(cam,p);if(motion)cam.rotateZ(.035*(1-approach));
- for(let d of guards){let {side}=d,step=Math.sin(time*7+side*.6)*still;d.root.position.set(side*(1.60-.89*approach),Math.abs(step)*.055,-3.7+4.78*approach);d.root.rotation.y=-side*.13;d.body.rotation.x=.17*lean;d.legs[0].rotation.x=step*.37;d.legs[1].rotation.x=-step*.37;d.arms[1].arm.rotation.x=-step*.37-.18*lean;if(side===-1)d.arms[0].arm.rotation.x=step*.37}
- let flashlight=guards[1].lamp;sc.updateMatrixWorld(true);flashlight.lookAt(cam.position); // lamp local +Z points toward the viewer
- return {scene:sc,camera:cam,fade:Math.max(1-sm(time,0,.65),sm(time,4.95,5.5)),glare:(motion?.78:.36)*sm(time,3.45,4.35)*(1-sm(time,4.85,5.2)),subtitle:time>=.55&&time<3.6?'Огнев, Райзен, тащите его сюда.':''};}
- return {scene:sc,camera:cam,sample,guards};
-}
-export const PROLOGUE_DURATION=11650;
-export function createPrologue(aspect=16/9){
- const desk=deskScene(aspect),hall=guardsScene(aspect);
- return {desk,hall,sample(ms,aspect,motion=true){let t=Math.max(0,Math.min(PROLOGUE_DURATION,ms))/1000;if(t<6.15){setAspect(desk.camera,aspect);return desk.sample(t,motion)}setAspect(hall.camera,aspect);return hall.sample(t-6.15,motion)},dispose(){disposeTree(desk.scene);disposeTree(hall.scene)}};
 }
 export function disposeTree(root){let geos=new Set(),mats=new Set(),textures=new Set();root.traverse(o=>{if(o.isMesh){if(o.isInstancedMesh)o.dispose();geos.add(o.geometry);for(let m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);if(m.map)textures.add(m.map)}}});for(let g of geos)g.dispose();for(let t of textures)t.dispose();for(let m of mats)m.dispose();root.removeFromParent()}
 /* Bright, hand-coloured woodland beyond the physical exit door. Baked vertex colours
@@ -212,14 +184,8 @@ export function freedomPose(t,seatZ,seatY,exitPose){
  return blendFrames(t,[[.53,[3.07,2.25,-4.95],[3.07,1.75,-6.2]],[.66,[3.18,1.86,-7.0],[3.30,2.12,-13.6]],[.82,[3.40,1.77,-9.6],[2.65,2.65,-19.2]],[1,[3.48,1.74,-11.6],[3.1,3.15,-24.5]]]);
 }
 
-// Experimental prologue: a fictional live broadcast, followed by a first-person escort.
+// Campaign prologue: a fictional live broadcast, followed by a first-person escort.
 // The chat is narrative data, never a connection to a real streaming service.
-export const STREAM_TEST_CODE='2361';
-export function advanceStreamCode(previous,key){
- if(!/^\d$/.test(key))return {buffer:'',unlocked:false};
- const buffer=(String(previous)+key).slice(-STREAM_TEST_CODE.length);
- return {buffer,unlocked:buffer===STREAM_TEST_CODE};
-}
 export const STREAM_TIMING=Object.freeze({
  capture:11200,invite:21000,select:34000,connected:36500,viewer:38700,
  resume:50500,hall:57500,arrival:91500,end:108500

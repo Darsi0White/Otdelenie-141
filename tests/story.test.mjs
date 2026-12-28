@@ -1,31 +1,11 @@
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.mjs';
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,createStreamClock} from '../story.mjs';
+import {createForest,freedomPose,createStreamPrologue,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,createStreamClock} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
 globalThis.document={createElement:()=>createCanvas(256,256)};
-let samples=0;
 function finite(root){root.traverse(o=>assert([...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()].every(Number.isFinite)))}
-const p=createPrologue();
-for(const aspect of [9/16,4/3,16/9,21/9]){
- for(const motion of [false,true]){
-  for(let ms=0;ms<=PROLOGUE_DURATION;ms+=125){const f=p.sample(ms,aspect,motion);finite(f.camera);finite(f.scene);assert(f.fade>=0&&f.fade<=1);assert(f.glare>=0&&f.glare<=1);samples++}
- }
-}
-p.sample(1200,16/9);assert.equal(p.desk.arms.filter(a=>a.base.visible).length,0);
-const before=p.desk.victim.g.position.z;
-p.sample(3980,16/9);assert.equal(p.desk.arms.filter(a=>a.base.visible).length,2);
-for(const a of p.desk.arms)assert(a.h.p.position.z>0,'both arms reach out from monitor');
-p.sample(5550,16/9);assert(p.desk.victim.g.position.z<before-1.1,'victim pulled toward monitor');
-const guardEarly=p.sample(6500,16/9);assert.equal(guardEarly.subtitle,'');
-const early=p.hall.guards.map(g=>g.root.position.z);
-const guardLate=p.sample(8900,16/9);assert.equal(guardLate.subtitle,'Огнев, Райзен, тащите его сюда.');
-for(let i=0;i<2;i++)assert(p.hall.guards[i].root.position.z>early[i]+2,'both guards approach');
-const bright=p.sample(10600,16/9,true),dim=p.sample(10600,16/9,false);
-assert(bright.glare>.7&&dim.glare<bright.glare,'flashlight and reduced-motion setting');
-assert(p.sample(PROLOGUE_DURATION,16/9).fade>.99,'fade before first room');
-p.dispose();
 const f=createForest();
 assert.equal(f.root.name,'FreedomWoodland');assert.deepEqual(f.root.position.toArray(),[3.07,0,-4.75]);
 for(const name of ['ForestGround','BirchCanopies','PineCanopies','GrassBlades','Wildflowers','PathGravel'])assert(f.root.getObjectByName(name),name);
@@ -47,15 +27,11 @@ assert(a.pos.distanceTo(b.pos)<.002,'seamless doorway transition');
 assert(freedomPose(1,3.04,2.16).pos.z<-11,'camera exits building');
 let disposed=false;f.root.getObjectByName('ForestGround').geometry.addEventListener('dispose',()=>disposed=true);let sc=new T.Scene();sc.add(f.root);f.dispose();assert(disposed&&!sc.children.length,'forest cleanup');
 const code=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
-assert.match(code,/\$\('start'\)\.onclick=\(\)=>start\(0,false,true\)/);assert.match(code,/if\(withStory&&stage===0&&!isDemo\)beginPrologue\(enter\)/);
+assert.match(code,/\$\('start'\)\.onclick=\(\)=>start\(0,false,true\)/);assert.match(code,/if\(withStory&&stage===0&&!isDemo\)beginPrologue\(/);
 assert.match(code,/s\.stage===CHAR\.length-1&&!s\.online\).*runTransition\('freedom',finishResults\)/);
 assert.match(code,/if\(transitionAnim!==a\)return/);assert.match(code,/if\(skipStory\(\)\)/);
-console.log('PASS:',samples,'prologue samples, both hands, pull, guards, exact subtitle, glare, forest path, cleanup and campaign/online gating.');
+console.log('PASS: forest path, cleanup and campaign/online gating.');
 
-let buffer='';
-for (const key of '1236') {const a=advanceStreamCode(buffer,key);buffer=a.buffer;assert(!a.unlocked)}
-assert(advanceStreamCode(buffer,'1').unlocked);
-assert.equal(advanceStreamCode('236','x').buffer,'');
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>0),'tankist_141');
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>.999),'shum');
 assert.equal(chooseStreamViewer([{name:'x',text:'Hi'}]),null);
@@ -127,9 +103,9 @@ for(const [i,l] of lines.entries()){
 assert(lines[7].end<STREAM_TIMING.viewer&&lines[8].start>STREAM_TIMING.resume);
 assert(fs.statSync(new URL('../assets/gleb-prologue.mp3',import.meta.url)).size>200000);
 stream.dispose();assert(hostDisposed);assert(!sentinelDisposed&&sentinel.parent===liveScene);assert(!liveScene.getObjectByName('StreamArrivalActors'));assert.equal(entryDoor.rotation.y,0);
-assert.match(code,/withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked/);
+assert(!/streamTestUnlocked|createPrologue\b|withStory==='stream'/.test(code));
 assert.match(code,/createStreamPrologue\(camera.aspect,makeStreamHost\(\),Math.random,\{scene,entryDoor,playerChair\}\)/);
-console.log('PASS:',streamSamples,'stream frames, code, simulated selection, monitor abduction, resumed broadcast, waking, doorless corridor, pauses, dealer, live room, seamless seat, cleanup, sound cues, separate demo.');
+console.log('PASS:',streamSamples,'stream frames, simulated selection, monitor abduction, resumed broadcast, waking, doorless corridor, pauses, dealer, live room, seamless seat, cleanup, sound cues, campaign introduction.');
 
 const audio={currentTime:0,paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};
 const speaking=[];
@@ -155,3 +131,43 @@ assert.equal(muted.tick(1000),800);muted.dispose();
 const failed=createStreamClock({now:0,volume:1,makeAudio:()=>({...audio,play(){return Promise.reject(Error('blocked'))}}),onSpeaking(){assert.fail()}});
 await Promise.resolve();assert.equal(failed.tick(900),900);failed.dispose();
 console.log('PASS: all nine subtitles, narration clock, ducking, resume, skip, mute and playback fallback.');
+
+// Exercise the actual campaign start and cutscene cleanup path with stubbed rendering/audio.
+const startSrc=code.slice(code.indexOf('function start(stage,'),code.indexOf('function completeTransition('));
+const endSrc=code.slice(code.indexOf('function endPrologue(){'),code.indexOf('function tickPrologue('));
+const skipSrc=code.slice(code.indexOf('function skipStory(){'),code.indexOf('function start(stage,'));
+function exerciseStart(stage,isDemo,withStory,hard,skip){
+ const events=[],saved=[],fade={style:{}};
+ const deps={
+  $:()=>fade,game:{classList:{remove(){}}},CHAR:Array.from({length:5},()=>({line:'',name:'Витя'})),ROOMDATA:Array.from({length:5},()=>({sub:'',label:''})),
+  localStorage:{setItem:(k,v)=>saved.push([k,JSON.parse(v)])},
+  initial:(stage,hard)=>({stage,hard}),cleanAnim(){},hideCinema(){},closeHint(){},hideModal(){},log(){},startMusic(){},render(){},
+  sound:id=>events.push(id),runTransition:(type,done)=>{events.push(type);done()},cinematic(){},
+  beginPrologue:done=>{events.push('prologue');return {done,narration:{dispose(){events.push('stopVoice')}},visual:{dispose(){events.push('dispose')}}}},
+  stopStreamEffects(){events.push('stopEffects')},storyControls(show){events.push('storyControls:'+show)},
+  settleEntryCamera(){events.push('seat')},playCharacterVoice:event=>events.push('voice:'+event),
+  delayAfterVoice:done=>done(),loadRound(){events.push('load')}
+ };
+ return new Function(...Object.keys(deps),'stage','isDemo','withStory','hard','skip','events','saved',
+  `let online=null,epoch=0,demo=false,s,busy,armed,checkpoint,prologue=null,transitionAnim=null;
+   const begin=beginPrologue;beginPrologue=done=>{prologue=begin(done)};
+   ${startSrc}\n${endSrc}\n${skipSrc}
+   start(stage,isDemo,withStory);
+   if(prologue){if(skip)assertSkip();else endPrologue()}
+   function assertSkip(){if(!skipStory()||skipStory())throw Error('skip must finish exactly once')}
+   return {events,saved,demo,stage:s.stage,hard:s.hard};`
+ )(...Object.values(deps),stage,isDemo,withStory,hard,skip,events,saved);
+}
+for(const hard of [false,true])for(const skip of [false,true]){
+ const result=exerciseStart(0,false,true,hard,skip);
+ assert.deepEqual(result.events,['prologue','stopVoice','stopEffects','dispose','storyControls:false','seat','voice:entry','load']);
+ assert.deepEqual(result.saved,[['141-v4-checkpoint',{stage:0,hard}]]);
+ assert.equal(result.demo,false);assert.equal(result.hard,hard);
+}
+for(const [stage,demo] of [[0,true],[0,false],[2,false],[4,true]]){
+ const result=exerciseStart(stage,demo,false,true,false);
+ assert.deepEqual(result.events,['door','entry','load']);
+ assert.equal(result.saved.length,demo?0:1);
+ assert.equal(result.stage,stage);
+}
+console.log('PASS: new campaign starts and saves, normal completion and skip enter Vitya once; checkpoint, retry and demo bypass story.');

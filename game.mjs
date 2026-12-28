@@ -1,7 +1,7 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.14";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.15";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.7";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
@@ -15,7 +15,6 @@ const T=THREE;
 let renderer,scene,camera,room,opponent,headPivot,torso,leftArm,rightArm,weapon,weaponKind,weaponHomeY=1.17,monitorTexture,monitorCanvas,rootItems,targets,stage3d=-1;
 let entryDoor=null,exitDoor=null,leylaPet=null,leylaPets=[],opponentChair=null,playerChair=null,transitionAnim=null,opponentFallen=false,playerFallen=false;
 let prologue=null,forest=null,freedomComplete=false;
-let streamTestUnlocked=false,streamCodeBuffer='',streamVersionTaps=0,streamLastTap=0;
 let interact=[],itemModels=[],targetModels=[],effectGroup,monitorRig,monitorMount,monitorSignature='',lastShotVisual=null,sceneMode='idle',actorAnim=null,shotAnim=null,loadAnim=null,hoverObject=null,chosenObject=null,mouse=new T.Vector2(),raycaster=new T.Raycaster(),clock=new T.Clock(),pointer={x:0,y:0},visible=true,frameCount=0,animTime=0;
 const ROOMDATA=[
  {accent:0xb9844d,wall:0x503a2c,light:0xffba78,sign:'БУФЕТ • 01',weapon:'pump',label:'ПОМПА',sub:'БУФЕТ',floor:0x403930},
@@ -2060,24 +2059,8 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.14</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
-function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}streamCodeBuffer='';streamVersionTaps=0;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamTestMenu()}
-function unlockStreamTest(){
- if(mode!=='menu'||menuPaused||streamTestUnlocked)return;
- streamTestUnlocked=true;streamCodeBuffer='';streamVersionTaps=0;showMenu(menuPaused);
-}
-function bindStreamTestMenu(){
- const label=$('build-label'),box=$('stream-code-box'),input=$('stream-code'),close=$('stream-code-close'),btn=$('stream-test');
- if(btn)btn.onclick=()=>{if(mode==='menu'&&streamTestUnlocked)start(0,true,'stream')};
- if(label)label.onclick=()=>{if(menuPaused||streamTestUnlocked)return;const now=performance.now();streamVersionTaps=now-streamLastTap<1800?streamVersionTaps+1:1;streamLastTap=now;if(streamVersionTaps>=3){streamVersionTaps=0;box.hidden=false;input.value='';input.focus()}};
- if(input)input.oninput=()=>{input.value=input.value.replace(/[^0-9]/g,'').slice(0,4);if(input.value===STREAM_TEST_CODE)unlockStreamTest()};
- if(close)close.onclick=()=>{box.hidden=true;input.value='';streamCodeBuffer=''};
-}
-function processStreamMenuKey(e){
- if(mode!=='menu'||menuPaused||e.repeat||streamTestUnlocked||e.ctrlKey||e.altKey||e.metaKey)return false;
- const next=advanceStreamCode(streamCodeBuffer,e.key);streamCodeBuffer=next.buffer;
- if(next.unlocked){unlockStreamTest();return true}return false;
-}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="build-label">ПОСЛЕДНИЙ СТОЛ · 7.5.15</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
 function rulesMarkup(){
  const itemList=ids=>'<ul class="rules-items">'+ids.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul>';
  const heroItems=CHAR.map(c=>'<section class="rules-hero"><h3>'+c.name+' · '+c.room+'</h3>'+itemList(c.pool)+'</section>').join('');
@@ -2157,45 +2140,40 @@ function storyControls(show){
 }
 function stopStreamEffects(){for(const [id,a] of Object.entries(sounds))if(id.startsWith('story-')){a.pause();a.currentTime=0}}
 function clearStory(){
- if(prologue){prologue.narration?.dispose();if(prologue.variant==='stream')stopStreamEffects();prologue.visual.dispose();prologue=null}
+ if(prologue){prologue.narration?.dispose();stopStreamEffects();prologue.visual.dispose();prologue=null}
  if(forest){forest.dispose();forest=null}
  if(camera&&camera.far!==40){camera.far=40;camera.updateProjectionMatrix()}
  freedomComplete=false;storyControls(false);game.classList.remove('outdoors');
 }
-function beginPrologue(done,variant='classic'){
- const visual=variant==='stream'?createStreamPrologue(camera.aspect,makeStreamHost(),Math.random,{scene,entryDoor,playerChair}):createPrologue(camera.aspect);
- prologue={visual,variant,start:performance.now(),done,lastCue:0,nextCue:0};
- if(variant==='stream')prologue.narration=createStreamClock({
+function beginPrologue(done){
+ const visual=createStreamPrologue(camera.aspect,makeStreamHost(),Math.random,{scene,entryDoor,playerChair});
+ prologue={visual,start:performance.now(),done,nextCue:0};
+ prologue.narration=createStreamClock({
   now:prologue.start,volume:settings.master*settings.voices,context:musicCtx,
   onSpeaking(value){streamSpeaking=value;applyMusicLevel()}
  });
  busy=true;armed=false;game.classList.add('cutscene');storyControls(true);$('cut-fade').style.opacity='1';render();
 }
 function endPrologue(){
- const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();if(p.variant==='stream')stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity=p.variant==='stream'?'0':'1';p.done();
+ const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity='0';p.done();
 }
 function tickPrologue(now){
  const p=prologue;if(!p)return;const elapsed=p.narration?.tick(now)??Math.max(0,now-p.start);
- if(elapsed>=(p.visual.duration||PROLOGUE_DURATION)){endPrologue();return}
+ if(elapsed>=p.visual.duration){endPrologue();return}
  const shot=p.visual.sample(elapsed,camera.aspect,settings.motion);
  $('cut-fade').style.opacity=String(shot.fade);$('story-glare').style.opacity=String(shot.glare);
  const line=$('story-subtitle');if(line.textContent!==shot.subtitle)line.textContent=shot.subtitle;
  // Reuse the game's own atmospheric sound cues rather than changing the soundtrack.
  updateStreamOverlay(shot.stream||null,shot.fade);
- if(p.variant==='stream'){
-  while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450)sound(cue.id)}
-  if(renderer.shadowMap.enabled&&now-lastShadowAt>100){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
- }else{
-  const cue=elapsed>=10000?3:elapsed>=6150?2:elapsed>=2280?1:0;
-  if(cue>p.lastCue){p.lastCue=cue;sound(cue===2?'door':'click')}
- }
+ while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450)sound(cue.id)}
+ if(renderer.shadowMap.enabled&&now-lastShadowAt>100){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
  renderer.render(shot.scene,shot.camera);
 }
 function skipStory(){if(prologue){endPrologue();return true}if(transitionAnim?.type==='freedom'){completeTransition(transitionAnim);return true}return false}
 function start(stage,isDemo=false,withStory=false){if(online)leaveOnline();epoch++;cleanAnim();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';hideCinema();closeHint();demo=isDemo;s=initial(stage,hard,null);busy=true;armed=false;hideModal();if(!demo){checkpoint={stage,hard};try{localStorage.setItem('141-v4-checkpoint',JSON.stringify(checkpoint))}catch{}}
  log(CHAR[stage].line);startMusic();render();
  const enter=()=>{sound('door');runTransition('entry',()=>{cinematic('КОМНАТА '+(stage+1)+' / 5','<div class="cinema-text" style="font-size:27px">'+CHAR[stage].name+'</div>',ROOMDATA[stage].sub+' · '+ROOMDATA[stage].label);delayAfterVoice(()=>{hideCinema();loadRound()},650)})};
- if(withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked)beginPrologue(()=>{settleEntryCamera();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';playCharacterVoice('entry');delayAfterVoice(loadRound,350)},'stream');else if(withStory&&stage===0&&!isDemo)beginPrologue(enter);else enter();
+ if(withStory&&stage===0&&!isDemo)beginPrologue(()=>{settleEntryCamera();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';playCharacterVoice('entry');delayAfterVoice(loadRound,350)});else enter();
 }
 function completeTransition(a){
  if(transitionAnim!==a)return;
@@ -2432,5 +2410,5 @@ $('chat-toggle').onclick=()=>toggleChat($('online-chat').hidden);$('chat-close')
 // Do not leave on reload/pagehide: the seat and match remain reserved until server timeout or explicit exit.
 
 $('look-reset').onclick=resetLook;$('items').onclick=e=>{let b=e.target.closest('[data-item]');if(b)inspect(+b.dataset.item)};$('weapon').onclick=arm;$('self').onclick=()=>actShot('p','p');$('rival').onclick=()=>actShot('p','e');$('menu').onclick=()=>{if(mode==='play')showMenu(true);else if(mode==='settings'||mode==='rules')showMenu(!!s&&!s.winner)};$('help').onclick=()=>{if(mode==='play')rules('play');else if(mode==='menu')rules('menu')};$('settings-btn').onclick=()=>{if(mode==='play')settingsPage('play');else if(mode==='menu')settingsPage('menu')};
-window.addEventListener('keydown',e=>{if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(processStreamMenuKey(e)){e.preventDefault();return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
+window.addEventListener('keydown',e=>{if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
 if(initScene()){s=initial(0,false);syncScene(s);render();if(!resumeOnline())showMenu(false);volumes()}
