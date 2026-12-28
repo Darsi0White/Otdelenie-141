@@ -5,7 +5,7 @@ import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamCl
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.19";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
-import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.5.19';
+import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell,certainShellAt,inspectionProof,proofCurrent,sameAmmo} from './rules.mjs?v=7.5.20';
 if(BUILD_VERSION!=='7.4.10'||AMMO_PROTOCOL!==4)throw Error('Ammo rules version mismatch; reload the page');
 // Presentation alias: preserve the deployed server's stable item ID and rules checksum.
 ITEMS.vape.name='Айфон';ITEMS.vape.desc='Позвоните: собеседник назовёт номер и тип случайного патрона. Очередь не меняется.';
@@ -635,7 +635,7 @@ function tickSlavik(now,cpos,dir){
  if(t>=2.60&&!f.hit){
   // Exactly one transaction, at impact. Never draw/predict a shell in the renderer.
   f.hit=true;const tx=slavikHelp(s);
-  if(tx){s=f.state=tx.state;lastShotVisual=null;closeHint();sound('slavik-hit');render();log('СЛАВИК · Предметы заменены. Патроны перемешаны. Все прежние проверки сброшены.')}
+  if(tx){s=f.state=tx.state;lastShotVisual=null;discardStaleAmmoFx();dropHeld(true);closeHint();sound('slavik-hit');render();log('СЛАВИК · Предметы заменены. Патроны перемешаны. Все прежние проверки сброшены.')}
  }
  if(f.hit&&t<3.35&&settings.motion){
   const d=t-2.60,k=Math.max(0,1-d/.75)*Math.exp(-d*3),x=Math.sin(d*82)*.038*k,z=Math.sin(d*65)*.025*k;
@@ -756,12 +756,31 @@ function shotNotice(r,state,compact=false){
 }
 // The HUD and monitor share the same current chamber reading, never a previous shot.
 function currentChamber(state){if(!ammoSummary(state).total)return null;const known=state.actor.p.know[0];return isShell(known)?known:null}
-function currentChamberText(state){return 'ПРОВЕРЕН СЛЕДУЮЩИЙ: '+shellName(currentChamber(state))}
-function visibleChamber(state,waiting=false,result=null){return waiting||result||state.turn!=='p'?null:currentChamber(state)}
+function displayedChamber(state){const direct=currentChamber(state);return direct??(state.actor.p.know.some(isShell)?certainShellAt(state,0):null)}
+function currentChamberText(state){return (currentChamber(state)!=null?'СЛЕДУЮЩИЙ (ПРОВЕРЕН): ':'СЛЕДУЮЩИЙ (ПО СОСТАВУ): ')+shellName(displayedChamber(state))}
+function visibleChamber(state,waiting=false,result=null){return waiting||result||state.turn!=='p'?null:displayedChamber(state)}
+function visibleLast(state,waiting=false,result=null){return waiting||result||state.turn!=='p'||state.queue.length<2?null:state.actor.p.know.at(-1)??null}
+function inspectionPositionsText(state){return state.actor.p.know.map((v,i)=>isShell(v)&&i>0&&i<state.queue.length-1?'№'+(i+1)+' '+shellName(v):'').filter(Boolean).join(' · ')}
 function validInspection(before,after,r,side){return validItem(before,after,r,side)}
+function ammoItemNotice(state,side,r){
+ const kind=ITEMS[r.id].kind;
+ if(['scan','scan2','mirror','randomScan'].includes(kind)){
+  if(side!=='p')return 'Соперник проверил патрон.';
+  const proof=inspectionProof(state,r);if(!proof)return 'Проверка устарела.';
+  if(kind==='mirror')return (proof.ammo.total===1?'Последний и следующий: ':'Последний (№'+proof.positions[0]+', не следующий): ')+shellName(proof.values[0])+'.';
+  if(kind==='scan')return 'Следующий патрон: '+shellName(proof.values[0])+'.';
+  if(kind==='randomScan')return phoneCallText(side,r);
+  return proof.values.map((v,i)=>'№'+proof.positions[i]+': '+shellName(v)).join(' · ');
+ }
+ if(kind==='eject'||kind==='last')return 'Извлечён '+(kind==='last'?'последний':'первый')+' патрон: '+shellName(r.changed[0])+' (уже вне оружия).';
+ if(kind==='swap')return 'Первый и последний поменялись местами. Показания обновлены.';
+ if(kind==='flip')return 'Тип первого патрона изменён. Состав обновлён.';
+ return r.msg;
+}
+
 function updateMonitor(state){
- if(!monitorTexture||!state)return;const ammo=ammoSummary(state),known=visibleChamber(state,busy,lastShotVisual);
- const sig=JSON.stringify([state.stage,state.localChar,ammo,state.hard,known,lastShotVisual,...['p','e'].map(k=>{let a=state.actor[k];return [a.hp,a.max,a.shield,a.boost,a.block,a.usedItem,a.usedLens]})]);
+ if(!monitorTexture||!state)return;const ammo=ammoSummary(state),known=visibleChamber(state,busy,lastShotVisual),last=visibleLast(state,busy,lastShotVisual);
+ const sig=JSON.stringify([state.stage,state.localChar,ammo,state.hard,known,last,inspectionPositionsText(state),lastShotVisual,...['p','e'].map(k=>{let a=state.actor[k];return [a.hp,a.max,a.shield,a.boost,a.block,a.usedItem,a.usedLens]})]);
  if(sig===monitorSignature)return;monitorSignature=sig;let c=monitorCanvas.getContext('2d');c.fillStyle='#100808';c.fillRect(0,0,768,470);c.fillStyle='#4b1617';for(let y of [16,176,336])c.fillRect(18,y,732,2);
  for(let [k,y] of [['p',82],['e',242]]){
   let a=state.actor[k],name=k==='p'?(state.localChar==null?'ИГРОК':CHAR[state.localChar].name):CHAR[state.stage].name;
@@ -772,6 +791,7 @@ function updateMonitor(state){
  }
  c.font='bold 27px monospace';c.fillStyle='#e3d3bd';c.fillText(!ammo.total?'ПУСТО • ПЕРЕЗАРЯДКА':(lastShotVisual?'ПОСЛЕ: ':'ОСТАЛОСЬ: ')+(state.hard?ammo.total+' ПАТР.':ammo.hot+' БОЕВ. / '+ammo.blank+' ХОЛ.'),36,371,696);
  c.font='bold 25px monospace';c.fillStyle=known===1?'#ff8b67':known===0?'#84cfff':'#b0a49a';if(isShell(known))c.fillText(currentChamberText(state),36,408,696);
+ if(isShell(last)){c.font='bold 23px monospace';c.fillStyle=last===1?'#ff8b67':'#84cfff';c.fillText('ПОСЛЕДНИЙ: '+shellName(last),36,447,696)}
  if(lastShotVisual){c.font='20px monospace';c.fillStyle=lastShotVisual.v===1?'#ff8b67':'#84cfff';c.fillText(shotNotice(lastShotVisual,state,true),36,447,696)}
  c.shadowBlur=0;c.fillStyle='#0003';for(let y=0;y<470;y+=6)c.fillRect(0,y,768,1);monitorTexture.needsUpdate=true
 }
@@ -1054,10 +1074,14 @@ const FX_MS={scan:1850,scan2:1000,mirror:2300,randomScan:1050,boost:800,block:80
 function fxShell(parent,v){let p=group(parent);p.userData.shellType=v;let body=v===1?0xde362f:v===0?0x6ab8ed:0x51483e;cyl(p,.045,.045,.22,v==null?smoothMat(body,.65,.3):(matCache['shell-'+v]??=new T.MeshBasicMaterial({color:body})),0,0,0,Math.PI/2,0,0,20);cyl(p,.047,.047,.044,BRASS(),0,0,.11,Math.PI/2,0,0,20);return p}
 function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(200,192,185,.72)');g.addColorStop(.38,'rgba(181,175,169,.36)');g.addColorStop(1,'rgba(155,146,141,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return texCache.fxSmoke=new T.CanvasTexture(c)}
 function releaseObjectFx(f){if(f.phoneHeld&&held===f.phoneHeld)dropHeld(true);if(f.phoneActor&&actorAnim===f.phoneActor)finishPhoneActor(f.phoneActor);if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet){f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
-function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
+function discardStaleAmmoFx(){secondaryFx=secondaryFx.filter(f=>{if(f.ammoStamp&&(!s||s.cycle!==f.ammoStamp.cycle||!sameAmmo(ammoSummary(s),f.ammoStamp.ammo))||f.proof&&!proofCurrent(s,f.proof)){releaseObjectFx(f);return false}return true})}
+function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind;
+ const inspection=side==='p'&&['scan','scan2','mirror','randomScan'].includes(kind),proof=inspection?inspectionProof(s,r):null;
+ if(inspection&&!proof){dropHeld(true);return 0}
+ let g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
  if(id==='chipmunk')duration=2900;
  if(id==='vape')duration=PHONE_REPLY_MS+phoneIntroOffset(side);
- let f={g,kind,id,side,duration,start:performance.now(),parts:[],owned:[]};let p=f.parts,dir=side==='p'?1:-1;
+ let f={g,kind,id,side,proof,ammoStamp:['scan','scan2','mirror','randomScan','eject','last','swap','flip'].includes(kind)&&r.ammoAfter?{cycle:s.cycle,ammo:{...r.ammoAfter}}:null,duration,start:performance.now(),parts:[],owned:[]};let p=f.parts,dir=side==='p'?1:-1;
  if(id==='chipmunk'){f.sixSeven=true;if(side==='p'&&viewRig)makeSixSevenView(f)}
  function prop(id,x=0,y=0,z=0){let a=makeProp(id);a.position.set(x,y,z);g.add(a);p.push(a);return a}
  function textPlate(label,x=0,y=.4,z=.08){let a=sign(g,label,.45,.115,x,y,z,{bg:'#211b19',fg:'#d9cbbb',size:48,emit:.28});a.material.map&&f.owned.push(a.material);return a}
@@ -1078,7 +1102,7 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side=
    }else{
     viewRig.add(g);g.position.set(.20,-.08,-.59);f.tool=prop(id);f.tool.scale.setScalar(.78);videoHinge(f.tool,1);f.video=createVideoLCD(f.tool);
    }
-   if(f.video&&isShell(r.reveals?.[0])&&Number.isInteger(r.positions?.[0])){f.video.v=r.reveals[0];f.video.pos=r.positions[0];f.video.confirmedAt=f.start;f.video.frame=-1;}
+   if(f.video&&isShell(r.reveals?.[0])&&Number.isInteger(r.positions?.[0])){f.video.proof=proof;f.video.v=proof.values[0];f.video.pos=proof.positions[0];f.video.confirmedAt=f.start;f.video.frame=-1;}
  }else if(id==='vape'){
    f.phone=true;
    if(side==='p'&&held?.id==='vape'&&held.phase==='phone-call'){f.phoneHeld=held;f.tool=held.obj;held.phoneConfirmedAt=f.start;held.phoneIntroOffset=phoneIntroOffset(side);setPhoneScreen(f.tool,'connected');}
@@ -1118,7 +1142,7 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side=
  }
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});secondaryFx.push(f);return duration;
 }
-function updateObjectFx(now){secondaryFx=secondaryFx.filter(f=>{let t=(now-f.start)/f.duration;if(t>=1){releaseObjectFx(f);return false}t=Math.max(0,t);let k=Math.sin(t*Math.PI),sm=T.MathUtils.smoothstep;
+function updateObjectFx(now){discardStaleAmmoFx();secondaryFx=secondaryFx.filter(f=>{let t=(now-f.start)/f.duration;if(t>=1){releaseObjectFx(f);return false}t=Math.max(0,t);let k=Math.sin(t*Math.PI),sm=T.MathUtils.smoothstep;
  if(f.chamber){let lift=sm(t,.10,.32)*(1-sm(t,.72,.96));f.shell.position.y=-.045+.25*lift;f.shell.rotation.x=.52*lift;f.tool.position.set(.25-.11*lift,.04+.16*lift,.05);f.tool.rotation.z=-.20*lift;f.label.visible=t>.24&&t<.90;f.label.position.y=.30+.12*lift;}
  else if(f.camcorder){if(!f.cameraHeld){videoHinge(f.tool,1-sm(t,.82,1));drawVideoLCD(f.video,now-f.start,t>.08);}}
  else if(f.phone){/* call pose is driven by the original held phone */}
@@ -1886,23 +1910,25 @@ function createVideoLCD(model){
 }
 function disposeVideoLCD(video){if(!video||video.disposed)return;video.screen.material=video.original;video.texture.dispose();video.material.dispose();video.disposed=true;}
 function drawVideoLCD(video,ms,confirmed){
- if(!video||video.disposed)return;const frame=Math.floor(Math.max(0,ms)/75),key=frame*2+(confirmed?1:0);if(video.frame===key)return;video.frame=key;
- const c=video.canvas.getContext('2d'),w=512,h=284,has=confirmed&&isShell(video.v),random=srand(7153+frame*31);
+ if(!video||video.disposed)return;const frame=Math.floor(Math.max(0,ms)/75),valid=proofCurrent(s,video.proof),has=confirmed&&valid,stale=confirmed&&!!video.proof&&!valid,key=frame*3+(has?1:stale?2:0);if(video.frame===key)return;video.frame=key;
+ video.displayed=has?video.proof.values[0]:null;
+ const c=video.canvas.getContext('2d'),w=512,h=284,random=srand(7153+frame*31);
  c.fillStyle='#101719';c.fillRect(0,0,w,h);
  // Reticle and tape-style scanline/noise. No random shell result is ever drawn.
  c.strokeStyle='#66807b';c.lineWidth=2;c.strokeRect(14,14,w-28,h-28);
  c.fillStyle='#a5babb';c.font='bold 20px monospace';c.textAlign='left';c.fillText('VHS  •  141',24,39);
  c.textAlign='right';c.fillStyle='#e48163';c.fillText('● REC',488,39);
  if(has){
-  c.textAlign='center';c.fillStyle='#d2dbca';c.font='bold 27px monospace';c.fillText('ПОСЛЕДНИЙ  №'+video.pos,w/2,76);
+  c.textAlign='center';c.fillStyle='#d2dbca';c.font='bold 27px monospace';c.fillText('ПОСЛЕДНИЙ  №'+video.proof.positions[0],w/2,76);
   // Large colored shell on the LCD, derived only from the server-validated reveal.
-  const col=video.v===1?'#e35348':'#70c3fa';c.fillStyle=col;c.fillRect(146,98,220,72);
-  c.fillStyle=video.v===1?'#ac2c29':'#377bb6';c.fillRect(146,154,220,16);c.fillStyle='#c1a06b';c.fillRect(146,98,37,72);c.fillStyle='#efd4a1';c.fillRect(146,98,8,72);
+  const col=video.displayed===1?'#e35348':'#70c3fa';c.fillStyle=col;c.fillRect(146,98,220,72);
+  c.fillStyle=video.displayed===1?'#ac2c29':'#377bb6';c.fillRect(146,154,220,16);c.fillStyle='#c1a06b';c.fillRect(146,98,37,72);c.fillStyle='#efd4a1';c.fillRect(146,98,8,72);
   c.fillStyle='#d0d6cb';c.fillRect(348,98,18,72);c.strokeStyle='#171d1d';c.lineWidth=4;c.strokeRect(145,97,222,74);
-  c.font='bold 43px monospace';c.fillStyle=col;c.fillText(shellName(video.v),w/2,232,460);
+  c.font='bold 40px monospace';c.fillStyle=col;c.fillText(shellName(video.displayed),w/2,218,460);
+  const next=displayedChamber(s);if(isShell(next)&&s.queue.length>1){c.font='bold 20px monospace';c.fillStyle=next===1?'#ff8b67':'#a7d9ff';c.fillText('СЛЕДУЮЩИЙ: '+shellName(next),w/2,252,460)}
  }else{
   c.strokeStyle='#65817b';c.lineWidth=2;c.beginPath();c.moveTo(205,130);c.lineTo(244,130);c.moveTo(268,130);c.lineTo(307,130);c.moveTo(256,91);c.lineTo(256,118);c.moveTo(256,142);c.lineTo(256,169);c.stroke();
-  c.fillStyle='#96a9a4';c.textAlign='center';c.font='bold 29px monospace';c.fillText('ПОИСК СИГНАЛА',w/2,226);
+  c.fillStyle='#96a9a4';c.textAlign='center';c.font='bold 29px monospace';c.fillText(stale?'ПРОВЕРКА УСТАРЕЛА':'ПОИСК СИГНАЛА',w/2,226,460);
  }
  for(let y=0;y<h;y+=4){c.fillStyle='rgba(0,0,0,.20)';c.fillRect(0,y,w,1);}
  for(let j=0;j<(has?65:165);j++){let x=random()*w,y=random()*h,a=(has?.06:.10)+random()*(has?.08:.36);c.fillStyle='rgba(177,211,197,'+a+')';c.fillRect(x,y,4+random()*(has?27:90),1+random()*3);}
@@ -2338,7 +2364,7 @@ let characterSpeaking=false,phoneSpeaking=false;
 const voiceGate=createVoiceGate();
 const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;characterSpeaking=speaking;voiceGate.set('character',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
 const phoneSpeaker=createPhoneSpeaker(undefined,speaking=>{phoneSpeaking=speaking;voiceGate.set('phone',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
-function speakPhone(side,r){if(r?.id!=='vape')return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r),!!phoneIntroOffset(side));voices.stop();}
+function speakPhone(side,r){if(r?.id!=='vape'||side==='p'&&!inspectionProof(s,r))return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r),!!phoneIntroOffset(side));voices.stop();}
 function playCharacterVoice(event,side,id,result){const cue=characterVoiceCue(s,event,side,id,result);if(cue&&cue!=='rostik-phone'){voices.setVolume(settings.master*settings.voices);voices.play(cue);phoneSpeaker.reset();if(voiceGate.busy&&mode==='play'&&!s.winner)$('turn').textContent='РЕПЛИКА…'}}
 function volumes(){prologue?.narration?.setVolume(settings.master*settings.voices);voices.setVolume(settings.master*settings.voices);phoneSpeaker.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
 async function startMusic(){if(audioStarting||musicSource||musicFallback){try{if(musicCtx?.state==='suspended')await musicCtx.resume();if(musicFallback?.paused)await musicFallback.play()}catch{}return}audioStarting=true;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('audio context unavailable');musicCtx=new AC();await musicCtx.resume();musicGain=musicCtx.createGain();musicGain.gain.value=musicLevel();musicGain.connect(musicCtx.destination);let bytes=await(await fetch(ASSETS.music)).arrayBuffer();let buffer=await musicCtx.decodeAudioData(bytes);musicSource=musicCtx.createBufferSource();musicSource.buffer=buffer;musicSource.loop=true;musicSource.connect(musicGain);musicSource.start()}catch(e){try{musicFallback=new Audio(ASSETS.music);musicFallback.loop=true;musicFallback.volume=musicLevel();await musicFallback.play()}catch{}}finally{audioStarting=false}}
@@ -2356,18 +2382,23 @@ function log(msg){$('log').textContent=msg}
 function clearShotNotice(){lastShotVisual=null;if($('log').textContent.startsWith('ПРОШЛЫЙ ВЫСТРЕЛ:'))log('')}
 function localAction(a,kind,arg,expected){
  try{
-  if(expected!==undefined&&ammoSummary(s).revision!==expected)throw Error('Stale chamber revision');
+  if(expected!=null){
+   const current=ammoSnapshot(s);
+   if(typeof expected==='number'?current.ammo.revision!==expected:current.cycle!==expected.cycle||!sameAmmo(current.ammo,expected.ammo)||current.certain!==expected.certain||current.known!==expected.known)throw Error('Stale chamber revision');
+  }
   const tx=checkedAction(s,a,kind,arg);
-  if(!tx)return null;s=tx.state;return tx.result;
+  if(!tx)return null;s=tx.state;discardStaleAmmoFx();return tx.result;
  }catch(e){console.error('Ammo transaction stopped',e);dropHeld(true);armed=false;busy=true;render();setModal('<h2>Проверка патронов</h2><p>Действие отменено до выстрела. Начните комнату заново.</p><div class="row"><button id="restart-ammo" class="btn primary">ПОВТОРИТЬ КОМНАТУ</button></div>','ammo-error');$('restart-ammo').onclick=()=>start(s.stage,demo);return null;}
 }
 function active(){return mode==='play'&&!busy&&!voiceGate.busy&&s&&!s.winner&&s.queue.length>0&&s.turn==='p'&&(!s.online||!!online?.matched)}
 function render(){if(!s)return;const chatEnabled=mode==='play'&&s.online&&!!online?.matched;$('chat-toggle').hidden=!chatEnabled;if(!chatEnabled)$('online-chat').hidden=true;game.classList.toggle('show-shortcuts',settings.shortcuts);game.classList.toggle('armed',armed);game.classList.toggle('busy',busy||voiceGate.busy);let p=s.actor.p,e=s.actor.e,c=CHAR[s.stage],ready=active(),rd=ROOMDATA[s.roomStage??s.stage];
- if(renderer)syncScene(s);
+ discardStaleAmmoFx();if(renderer)syncScene(s);
  $('game-title').textContent=rd.sub;$('room-label').textContent=s.online?'ОНЛАЙН · '+rd.sub.toUpperCase():String(s.stage+1).padStart(2,'0')+' / 05';$('progress').innerHTML=s.online?'':CHAR.map((x,j)=>'<i title="'+x.title+'" class="'+(j<s.stage?'done':j===s.stage?'current':'')+'"></i>').join('');
  $('health').textContent='Игрок '+p.hp+' из '+p.max+'; '+c.name+' '+e.hp+' из '+e.max;
  $('hud').textContent='';const ammo=ammoSummary(s),known=visibleChamber(s,busy,lastShotVisual);let status=$('ammo-status');
  status.textContent=ammo.total?((lastShotVisual?'ПОСЛЕ ВЫСТРЕЛА: ':'ОСТАЛОСЬ: ')+(s.hard?ammo.total:ammo.hot+' БОЕВ. · '+ammo.blank+' ХОЛ.')):'ПУСТО';const next=$('next-shell');next.textContent=currentChamberText(s);next.dataset.known=isShell(known)?String(known):'';next.hidden=!isShell(known)||s.winner!=null;
+ const last=visibleLast(s,busy,lastShotVisual),lastEl=$('last-shell');lastEl.textContent='ПОСЛЕДНИЙ: '+shellName(last);lastEl.dataset.known=isShell(last)?String(last):'';lastEl.hidden=!isShell(last)||s.winner!=null;
+ const positions=$('checked-shells');positions.textContent=inspectionPositionsText(s);positions.hidden=busy||!!lastShotVisual||s.turn!=='p'||!!s.winner||!positions.textContent;
  status.dataset.known='';status.hidden=!ammo.total||s.winner!=null;const allowance=$('lens-allowance');allowance.textContent=lensAllowance(s,ready);allowance.hidden=!allowance.textContent;
  $('turn').textContent=s.winner?(s.winner==='p'?'ПОБЕДА':'ПОРАЖЕНИЕ' ):voiceGate.busy?'РЕПЛИКА…':busy?(s.turn==='p'?'ОЖИДАЙТЕ':'ХОД · '+c.name):(s.turn==='p'?'ВАШ ХОД':'ХОД · '+c.name);$('turn').classList.toggle('enemy',s.turn==='e');
  $('items').innerHTML=p.inv.length?p.inv.map((id,i)=>'<button class="itemchip'+(selected===i?' chosen':'')+'" data-item="'+i+'" '+(!ready?'disabled':'')+' title="'+ITEMS[id].desc+'"><i>'+String(i+1).padStart(2,'0')+'</i><span>'+ITEMS[id].name+'</span></button>').join(''):'<span class="small">ПРЕДМЕТОВ НЕТ</span>';
@@ -2380,7 +2411,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){clearSlavik();clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="build-label">ПОСЛЕДНИЙ СТОЛ · 7.5.19</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="build-label">ПОСЛЕДНИЙ СТОЛ · 7.5.20</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
 function rulesMarkup(){
  const itemList=ids=>'<ul class="rules-items">'+ids.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul>';
@@ -2520,11 +2551,11 @@ function loadRound(){if(voiceGate.busy){busy=true;delayAfterVoice(loadRound);ret
  delay(()=>{hideCinema();finishCharge();sound('click');busy=false;log('');route()},2200)}
 function route(){if(mode!=='play')return;if(voiceGate.busy){busy=true;render();delayAfterVoice(route);return}if(s.online){busy=s.turn!=='p'||!!online?.processing;if(!busy)clearShotNotice();render();return}if(s.winner){finish();return}if(!s.queue.length){loadRound();return}armed=false;dropHeld(true);busy=false;clearShotNotice();
  if(s.turn==='e'){busy=true;render();delay(()=>enemyTurn(),560)}else{render()}}
-function playerItem(i){if(!active())return;clearShotNotice();if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i],expected=ammoSummary(s).revision;log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound(id==='vape'?'phone':'item');render();delay(()=>{let before=ammoSnapshot(s),r=localAction('p','item',i,expected);lastShotVisual=null;if(r&&!validInspection(before,s,r,'p')){dropHeld(true);busy=false;log('Не удалось подтвердить проверку патрона.');render();return}if(!r){if(mode==='play'){busy=false;route()}return}let fxms=objectFx('p',r);playCharacterVoice('item','p',r.id);speakPhone('p',r);if(!['mirror','vape'].includes(r.id))dropHeld(true);render();log(r.id==='mirror'?'Видеокамера · поиск сигнала…':'Вы · '+ITEMS[r.id].name+' · '+(r.id==='vape'?phoneCallText('p',r):r.msg));delayAfterVoice(()=>{if(r.id==='mirror'){dropHeld(true);log('Вы · '+ITEMS[r.id].name+' · '+r.msg)}if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
-function enemyTurn(){if(mode!=='play'||s.winner)return;if(voiceGate.busy){busy=true;delayAfterVoice(enemyTurn);return}if(startSlavikHelp())return;let i=aiItem(s,'e');if(i>=0&&usable(s,'e',i)){let id=s.actor.e.inv[i],expected=ammoSummary(s).revision;log(CHAR[s.stage].name+' берёт '+ITEMS[id].name);animateItem('e',id,i);sound(id==='vape'?'phone':'item');delay(()=>{let r=localAction('e','item',i,expected),ms=0;if(!r&&mode!=='play')return;lastShotVisual=null;if(r){ms=objectFx('e',r);playCharacterVoice('item','e',r.id);speakPhone('e',r);render();log(CHAR[s.stage].name+' · '+ITEMS[id].name+'. '+(r.id==='vape'?phoneCallText('e',r):r.msg))}if(r?.empty)delayAfterVoice(loadRound,ms);else delayAfterVoice(()=>r?.id==='lens'?enemyTurn():actShot('e',aiTarget(s,'e')),Math.max(390,ms))},1200);return}actShot('e',aiTarget(s,'e'))}
+function playerItem(i){if(!active())return;clearShotNotice();if(!usable(s,'p',i)){log(itemUnavailable(i));return}if(s.online){sendOnlineAction('item',{index:i});return;}if(held?.type!=='item'||held.index!==i)holdItem(i);busy=true;armed=false;closeHint(true);let id=s.actor.p.inv[i],expected=ammoSummary(s).revision;log('Используем: '+ITEMS[id].name);animateItem('p',id,i);sound(id==='vape'?'phone':'item');render();delay(()=>{let before=ammoSnapshot(s),r=localAction('p','item',i,expected);lastShotVisual=null;if(r&&!validInspection(before,s,r,'p')){dropHeld(true);busy=false;log('Не удалось подтвердить проверку патрона.');render();return}if(!r){if(mode==='play'){busy=false;route()}return}let fxms=objectFx('p',r);playCharacterVoice('item','p',r.id);speakPhone('p',r);if(!['mirror','vape'].includes(r.id))dropHeld(true);render();log(r.id==='mirror'?'Видеокамера · поиск сигнала…':'Вы · '+ITEMS[r.id].name+' · '+ammoItemNotice(s,'p',r));delayAfterVoice(()=>{if(r.id==='mirror'){dropHeld(true);log(inspectionProof(s,r)?'Вы · '+ITEMS[r.id].name+' · '+ammoItemNotice(s,'p',r):'Проверка устарела.')}if(r.empty)loadRound();else{busy=false;render()}},fxms)},980)}
+function enemyTurn(){if(mode!=='play'||s.winner)return;if(voiceGate.busy){busy=true;delayAfterVoice(enemyTurn);return}if(startSlavikHelp())return;let i=aiItem(s,'e');if(i>=0&&usable(s,'e',i)){let id=s.actor.e.inv[i],expected=ammoSummary(s).revision;log(CHAR[s.stage].name+' берёт '+ITEMS[id].name);animateItem('e',id,i);sound(id==='vape'?'phone':'item');delay(()=>{let r=localAction('e','item',i,expected),ms=0;if(!r&&mode!=='play')return;lastShotVisual=null;if(r){ms=objectFx('e',r);playCharacterVoice('item','e',r.id);speakPhone('e',r);render();log(CHAR[s.stage].name+' · '+ITEMS[id].name+'. '+ammoItemNotice(s,'e',r))}if(r?.empty)delayAfterVoice(loadRound,ms);else delayAfterVoice(()=>r?.id==='lens'?enemyTurn():actShot('e',aiTarget(s,'e')),Math.max(390,ms))},1200);return}actShot('e',aiTarget(s,'e'))}
 function arm(){if(!active())return;clearShotNotice();log('');closeHint();if(armed&&held?.type==='weapon'){dropHeld(false);armed=false}else{holdWeapon();armed=held?.type==='weapon';}sound('click');render()}
 
-function actShot(a,target){if(mode!=='play'||voiceGate.busy||s.winner||s.turn!==a||!s.queue.length)return;if(a==='p'&&!readyToShoot())return;if(s.online){if(a==='p')sendOnlineAction('shot',{target});return;}const expected=ammoSummary(s).revision;busy=true;armed=false;lastShotVisual=null;closeHint(true);if(a==='p')aimHeld(target);else prepareEnemyShot(target,s.actor[a].boostId==='rocket');render();log((a==='p'?'Вы':CHAR[s.stage].name)+' → '+(target===a?'своя мишень':'мишень соперника'));sound('click');delay(()=>{const before=ammoSnapshot(s);let r=localAction(a,'shot',target,expected);if(r?.skipped&&typeof blockVisualHold!=='undefined')blockVisualHold=other(a);if(!r){if(mode==='play'){busy=false;route()}return}if(!validShot(before,ammoSnapshot(s),r)){console.error('Ammo state mismatch');busy=false;dropHeld(true);log('Ошибка синхронизации патронов.');render();return}if(a==='p'&&held){updateHeld(held.started+500);recoilHeld(r.v)}else if(enemyAim)tickEnemyAim(enemyAim.start+(enemyAim.launcher?1080:600));animateShot(a,target,r.v,r.boostId==='rocket');lastShotVisual=r;log(shotNotice(r,s));sound(r.v===1?'shot':'dry',r.boostId==='rocket');if(r.v){if(r.boostId==='rocket')delay(()=>fx(r.target==='p'&&r.loss?'damage':'live'),ROCKET_FLIGHT_MS);else fx(r.target==='p'&&r.loss?'damage':'live')}render();if(r.winner){if(r.boostId==='rocket'&&r.v)delay(()=>{if(r.target==='e')clearEnemyAim();finish()},ROCKET_FLIGHT_MS);else finish();return}playCharacterVoice('damage',a,null,r);delay(()=>{if(typeof blockVisualHold!=='undefined')blockVisualHold=null;dropHeld(true);let ms=typeof beginBossReaction==='function'?beginBossReaction(s.stage,r):0;if(ms>0)playCharacterVoice('emotion','e',null,r);let next=()=>{if(typeof clearBossReaction==='function')clearBossReaction();busy=false;if(r.winner)finish();else if(r.empty)loadRound();else route()};delayAfterVoice(next,ms>0?ms+60:0)},950)},a==='p'?490:enemyAim?.launcher?1130:650)}
+function actShot(a,target){if(mode!=='play'||voiceGate.busy||s.winner||s.turn!==a||!s.queue.length)return;if(a==='p'&&!readyToShoot())return;if(s.online){if(a==='p')sendOnlineAction('shot',{target});return;}const expected=ammoSnapshot(s);busy=true;armed=false;lastShotVisual=null;closeHint(true);if(a==='p')aimHeld(target);else prepareEnemyShot(target,s.actor[a].boostId==='rocket');render();log((a==='p'?'Вы':CHAR[s.stage].name)+' → '+(target===a?'своя мишень':'мишень соперника'));sound('click');delay(()=>{const before=ammoSnapshot(s);let r=localAction(a,'shot',target,expected);if(r?.skipped&&typeof blockVisualHold!=='undefined')blockVisualHold=other(a);if(!r){if(mode==='play'){busy=false;route()}return}if(!validShot(before,ammoSnapshot(s),r)){console.error('Ammo state mismatch');busy=false;dropHeld(true);log('Ошибка синхронизации патронов.');render();return}if(a==='p'&&held){updateHeld(held.started+500);recoilHeld(r.v)}else if(enemyAim)tickEnemyAim(enemyAim.start+(enemyAim.launcher?1080:600));animateShot(a,target,r.v,r.boostId==='rocket');lastShotVisual=r;log(shotNotice(r,s));sound(r.v===1?'shot':'dry',r.boostId==='rocket');if(r.v){if(r.boostId==='rocket')delay(()=>fx(r.target==='p'&&r.loss?'damage':'live'),ROCKET_FLIGHT_MS);else fx(r.target==='p'&&r.loss?'damage':'live')}render();if(r.winner){if(r.boostId==='rocket'&&r.v)delay(()=>{if(r.target==='e')clearEnemyAim();finish()},ROCKET_FLIGHT_MS);else finish();return}playCharacterVoice('damage',a,null,r);delay(()=>{if(typeof blockVisualHold!=='undefined')blockVisualHold=null;dropHeld(true);let ms=typeof beginBossReaction==='function'?beginBossReaction(s.stage,r):0;if(ms>0)playCharacterVoice('emotion','e',null,r);let next=()=>{if(typeof clearBossReaction==='function')clearBossReaction();busy=false;if(r.winner)finish();else if(r.empty)loadRound();else route()};delayAfterVoice(next,ms>0?ms+60:0)},950)},a==='p'?490:enemyAim?.launcher?1130:650)}
 function finish(){if(!s||!s.winner)return;playCharacterVoice('outcome');if(s.winner==='p'){markCleared();let next=nextRoomAfterVictory(s),wasDemo=demo;runTransition('fall',()=>delayAfterVoice(()=>{if(next!==null){sound('door');runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===CHAR.length-1&&!s.online){sound('door');runTransition('freedom',finishResults)}else finishResults()}));return}runTransition('playerFall',()=>delayAfterVoice(finishResults))}
 function finishResults(){if(!s||!s.winner)return;busy=false;armed=false;closeHint();render();if(s.winner==='p')sound('door');let c=CHAR[s.stage];
  if(s.winner==='e'){setModal('<div class="eyebrow">КОМНАТА '+(s.stage+1)+'</div><h2>Побег сорван</h2><p>'+c.name+' победил. Можно попробовать с начала этой комнаты.</p><div class="row"><button id="retry" class="btn primary">ПОВТОРИТЬ</button><button id="home" class="btn">МЕНЮ</button></div>','loss');$('retry').onclick=()=>start(s.stage,demo);$('home').onclick=()=>showMenu(false);return}
@@ -2697,7 +2728,7 @@ async function drainOnline(ctx){
     if(side==='p'&&(held?.id!==r.id||held?.index!==ev.index||held?.type!=='item'))holdItem(ev.index);
     armed=false;closeHint(true);animateItem(side,r.id,ev.index);sound(r.id==='vape'?'phone':'item');log((side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name);
     await wait(side==='p'?980:1200);if(online!==ctx)return;
-    lastShotVisual=null;if(!validInspection(ammoSnapshot(s),ev.state,r,side))throw Error('Online inspection state mismatch');const duration=objectFx(side,r),cameraUse=side==='p'&&r.id==='mirror';if(!cameraUse&&r.id!=='vape')dropHeld(true);s=ev.state;playCharacterVoice('item',side,r.id);speakPhone(side,r);render();let notice=(side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+(r.id==='vape'?phoneCallText(side,r):r.msg.replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка'));log(cameraUse?'Видеокамера · поиск сигнала…':notice);await waitGameplay(duration);if(online!==ctx)return;if(cameraUse){dropHeld(true);log(notice)}
+    lastShotVisual=null;if(!validInspection(ammoSnapshot(s),ev.state,r,side))throw Error('Online inspection state mismatch');s=ev.state;discardStaleAmmoFx();const duration=objectFx(side,r),cameraUse=side==='p'&&r.id==='mirror';if(!cameraUse&&r.id!=='vape')dropHeld(true);playCharacterVoice('item',side,r.id);speakPhone(side,r);render();let notice=(side==='p'?'Вы':CHAR[s.stage].name)+' · '+ITEMS[r.id].name+' · '+ammoItemNotice(s,side,r).replaceAll('Кальян','Калик').replaceAll('Печенька','Хрумка');log(cameraUse?'Видеокамера · поиск сигнала…':notice);await waitGameplay(duration);if(online!==ctx)return;if(cameraUse){dropHeld(true);log(inspectionProof(s,r)?notice:'Проверка устарела.')}
    }else if(ev.kind==='shot'){
     if(!validAmmoView(ev.state)||!validShot(ammoSnapshot(s),ammoSnapshot(ev.state),r))throw Error('Online ammo state mismatch');
     if(side==='p'){if(held?.type!=='weapon')holdWeapon();aimHeld(r.target)}else prepareEnemyShot(r.target,r.boostId==='rocket');

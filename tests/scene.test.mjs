@@ -366,6 +366,12 @@ for(let stage=0;stage<5;stage++)for(let v of [0,1]){
  const before=ammoSnapshot(s),q=s.queue.slice(),tx=checkedAction(s,'p','item',0);assert(tx&&validInspection(before,tx.state,tx.result,'p'),'validated camera result');s=tx.state;assert(s.queue.every((x,j)=>x===q[j]),'inspection never changes queue');assert(tx.result.reveals[0]===v,'last shell, not first shell');
  const ms=objectFx('p',tx.result),f=secondaryFx.at(-1);assert(f.cameraHeld===originalHeld&&f.tool===originalObj,'same camcorder from pickup to reveal');assert(f.video.v===v&&f.video.pos===3,'LCD reveals authoritative last shell');
  updateHeld(f.start+500);const pixel=f.video.canvas.getContext('2d').getImageData(230,130,1,1).data;assert(v===1?pixel[0]>pixel[2]:pixel[2]>pixel[0],'LCD uses correct shell color');
+ assert(f.video.displayed===v,'LCD proof is current');const confirmedState=s;
+ // Same frame, same shell type, different ammunition revision: old pixels must be replaced immediately.
+ s=structuredClone(s);s.ammoRevision++;drawVideoLCD(f.video,500,true);
+ assert(f.video.displayed===null,'stale LCD cannot show old shell even at the same frame');
+ s=confirmedState;drawVideoLCD(f.video,500,true);assert(f.video.displayed===v,'fresh state renders again');
+
  for(const t of [0,180,500,1300,2000,2250]){updateHeld(f.start+t);finite(originalHeld.rig);for(let a of originalHeld.arms)assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.90,'camera grip arm length');}
  updateHeld(f.start+ms+1);updateObjectFx(f.start+ms+1);assert(!held&&f.video.disposed,'last scan cleanup');
  s=initial(stage);s.queue=[1-v,v];s.actor.p.know=[null,null];s.actor.e.know=[null,null];s.actor.e.inv=['mirror'];s.actor.e.slots=[0];s.turn='e';syncScene(s);animateItem('e','mirror',0);let a=actorAnim;updateEnemyItem(a.start+650);assert(a.prop.visible&&a.prop.getObjectByName('videoHinge').rotation.y<.03,'enemy opens camera');assert(a.prop.getObjectByName('videoLCD').material.map==null,'opponent display private');assert(objectFx('e',{id:'mirror',reveals:[v],positions:[2]})===0,'no leaked enemy inspection effect');updateEnemyItem(a.start+1151);
@@ -468,6 +474,16 @@ assert(tableRig.position.length()>0&&tableRig.position.equals(rootItems.position
 tickSlavik(2700,seat(),forward());assert(ammoSummary(s).revision===beforeSlavik.revision+1&&soundCalls.filter(v=>v==='slavik-hit').length===1,'impact never repeats');
 tickSlavik(5400,seat(),forward());assert(!slavikEvent&&afterSlavik===enemyTurn&&rob.root.position.equals(SLAVIK_HOME)&&tableRig.position.length()===0&&rootItems.position.length()===0,'restored scene and resumed enemy turn');
 assert(!startSlavikHelp(),'no second help');
+// Exact reported two-shell scenario after a real shuffle and a new camera inspection.
+for(const last of [0,1]){
+ s=initial(4);s.queue=[1-last,last];s.actor.p.know=[null,null];s.actor.e.know=[null,null];s.actor.p.inv=['mirror'];s.actor.p.slots=[0];s.turn='p';syncScene(s);
+ holdItem(0);useHeld('mirror');const tx=checkedAction(s,'p','item',0);s=tx.state;const ms=objectFx('p',tx.result),f=secondaryFx.at(-1);
+ updateHeld(f.start+500);assert(f.video.displayed===last,'camera shows last shell, not chamber');
+ assert(displayedChamber(s)===1-last&&visibleLast(s,false,null)===last,'HUD separates next and last');
+ const result=checkedAction(s,'p','shot','p');assert(result.result.v===1-last&&result.result.loss===1-last,'next shot opposite last shell');
+ s=result.state;discardStaleAmmoFx();assert(!secondaryFx.includes(f)&&f.video.disposed,'mutating queue closes obsolete camera');
+}
+
 console.log('PASS Slavik integration: voice, atomic hit, shake, reset, no repeat.');
 
 const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;

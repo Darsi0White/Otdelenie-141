@@ -81,15 +81,42 @@ export function ammoSummary(s){
  return {hot,blank,total:hot+blank,revision:s.ammoRevision??0};
 }
 export function counts(s){let {hot,blank}=ammoSummary(s);return {hot,blank}}
-export function ammoSnapshot(s){return {ammo:ammoSummary(s),known:s.actor.p.know[0]??null,knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},boost:Object.fromEntries(['p','e'].map(a=>[a,s.actor[a].boost?s.actor[a].boostId||'power':null])),itemUse:Object.fromEntries(['p','e'].map(a=>[a,{lens:!!s.actor[a].usedLens,item:!!s.actor[a].usedItem}])),turn:s.turn,cycle:s.cycle}}
+// Deduce only from information available to this player. In hardcore, counts
+// are deliberately excluded; a directly inspected position remains valid.
+function certainFrom(ammo,knowledge,hard,index){
+ if(!Number.isInteger(index)||index<0||index>=ammo.total)return null;
+ if(isShell(knowledge[index]))return knowledge[index];
+ if(hard)return null;
+ const hot=ammo.hot-knowledge.filter(v=>v===1).length,blank=ammo.blank-knowledge.filter(v=>v===0).length;
+ return hot===0&&blank>0?0:blank===0&&hot>0?1:null;
+}
+export function certainShellAt(s,index,side='p'){return certainFrom(ammoSummary(s),s.actor[side].know,s.hard,index)}
+export function ammoSnapshot(s){return {ammo:ammoSummary(s),hard:s.hard,known:s.actor.p.know[0]??null,certain:certainShellAt(s,0),knowledge:s.actor.p.know.slice(),hp:{p:s.actor.p.hp,e:s.actor.e.hp},boost:Object.fromEntries(['p','e'].map(a=>[a,s.actor[a].boost?s.actor[a].boostId||'power':null])),itemUse:Object.fromEntries(['p','e'].map(a=>[a,{lens:!!s.actor[a].usedLens,item:!!s.actor[a].usedItem}])),turn:s.turn,cycle:s.cycle}}
 export const sameAmmo=(a,b)=>!!a&&!!b&&['revision','hot','blank','total'].every(k=>a[k]===b[k]);
 const equalKnowledge=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function validAmmoView(s){
  if(!s||!Array.isArray(s.queue)||!s.actor?.p||!s.actor?.e)return false;
- const a=ammoSummary(s);
+ let a;try{a=ammoSummary(s)}catch{return false}
+ const projected=s.online&&s.queue.every(v=>v===null);
+ if(!projected&&!s.queue.every(isShell))return false;
+ if(projected&&s.actor.e.know?.some(v=>v!==null))return false;
  return ['hot','blank','total','revision'].every(k=>Number.isSafeInteger(a[k])&&a[k]>=0)&&a.hot+a.blank===a.total&&a.total===s.queue.length&&['p','e'].every(k=>{
-  const know=s.actor[k].know;return Array.isArray(know)&&know.length===a.total&&know.every(v=>v===null||isShell(v))&&know.filter(v=>v===1).length<=a.hot&&know.filter(v=>v===0).length<=a.blank;
+  const know=s.actor[k].know;return Array.isArray(know)&&know.length===a.total&&know.every((v,i)=>v===null||(isShell(v)&&(projected||v===s.queue[i])))&&know.filter(v=>v===1).length<=a.hot&&know.filter(v=>v===0).length<=a.blank;
  });
+}
+// A reveal is a statement about one exact loading cycle and ammo revision.
+export function inspectionProof(state,r){
+ if(!r||!['scan','scan2','mirror','randomScan'].includes(ITEMS[r.id]?.kind)||!sameAmmo(ammoSummary(state),r.ammoAfter))return null;
+ const proof={cycle:state.cycle,ammo:{...r.ammoAfter},id:r.id,positions:r.positions?.slice(),values:r.reveals?.slice()};
+ return proofCurrent(state,proof)?proof:null;
+}
+export function proofCurrent(state,proof){
+ if(!state||!proof||state.cycle!==proof.cycle||!validAmmoView(state)||!sameAmmo(ammoSummary(state),proof.ammo))return false;
+ const kind=ITEMS[proof.id]?.kind,n=proof.ammo.total;
+ const expected=kind==='scan2'?Math.min(n,2):1;
+ if(!['scan','scan2','mirror','randomScan'].includes(kind)||!n||proof.positions?.length!==expected||proof.values?.length!==expected)return false;
+ return proof.positions.every((pos,i)=>Number.isInteger(pos)&&pos>=1&&pos<=n&&isShell(proof.values[i])&&state.actor.p.know[pos-1]===proof.values[i]&&
+ (kind!=='scan'||pos===1)&&(kind!=='scan2'||pos===i+1)&&(kind!=='mirror'||pos===n));
 }
 export function validLoad(before,after,r){
  if(!r||!validAmmoView(after)||!sameAmmo(ammoSummary(after),r)||r.total<2||r.hot<1||r.blank<1||after.actor.p.know.some(v=>v!==null)||after.actor.e.know.some(v=>v!==null))return false;
@@ -108,15 +135,15 @@ export function validItem(before,after,r,side){
   const n=kind==='scan2'?Math.min(2,a.total):1;
   if(r.reveals?.length!==n||r.positions?.length!==n)return false;
   for(let i=0;i<n;i++){let pos=r.positions[i]-1,v=r.reveals[i];
-   if(!Number.isInteger(pos)||pos<0||pos>=a.total||!isShell(v)||(k[pos]!==null&&k[pos]!==v)||(kind==='scan'&&pos!==0)||(kind==='scan2'&&pos!==i)||(kind==='mirror'&&pos!==a.total-1))return false;k[pos]=v;
+   if(!Number.isInteger(pos)||pos<0||pos>=a.total||!isShell(v)||(certainFrom(a,before.knowledge,before.hard,pos)!=null&&certainFrom(a,before.knowledge,before.hard,pos)!==v)||(kind==='scan'&&pos!==0)||(kind==='scan2'&&pos!==i)||(kind==='mirror'&&pos!==a.total-1))return false;k[pos]=v;
   }
  }else if(r.reveals?.length||r.positions?.length)return false;
  if(kind==='eject'||kind==='last'){
-  const v=r.changed?.[0],expected=kind==='last'?k.pop():k.shift();if(!isShell(v)||(expected!==null&&expected!==v))return false;
+  const v=r.changed?.[0],expected=certainFrom(a,k,before.hard,kind==='last'?k.length-1:0);if(!isShell(v)||(expected!==null&&expected!==v))return false;kind==='last'?k.pop():k.shift();
   hot-=v===1?1:0;blank-=v===0?1:0;revision++;
  }else if(kind==='flip'){
   // The confirmed transformation changes exactly one shell type, never the number of shells.
-  const delta=b.hot-a.hot;if(Math.abs(delta)!==1||(k[0]!==null&&delta!==(k[0]===0?1:-1)))return false;
+  const delta=b.hot-a.hot;const expected=certainFrom(a,k,before.hard,0);if(Math.abs(delta)!==1||(expected!==null&&delta!==(expected===0?1:-1)))return false;
   hot+=delta;blank-=delta;revision++;if(k[0]!==null)k[0]^=1;
  }else if(kind==='swap'){
   if(k.length<2)return false;[k[0],k[k.length-1]]=[k[k.length-1],k[0]];revision++;
@@ -128,7 +155,7 @@ export function validShot(before,after,r){
  if(!r||!isShell(r.v)||!['p','e'].includes(r.actor)||!['p','e'].includes(r.target)||before.turn!==r.actor||before.cycle!==after.cycle)return false;
  const a=before.ammo,b=after.ammo;
  return sameAmmo(a,r.ammoBefore)&&sameAmmo(b,r.ammoAfter)&&equalKnowledge(before.knowledge.slice(1),after.knowledge)&&a.total>0&&b.total===a.total-1&&b.revision===a.revision+1&&b.hot===a.hot-(r.v===1?1:0)&&b.blank===a.blank-(r.v===0?1:0)&&b.hot>=0&&b.blank>=0&&
- (before.known==null||before.known===r.v)&&r.hpBefore===before.hp[r.target]&&r.hpAfter===after.hp[r.target]&&r.loss===r.hpBefore-r.hpAfter&&after.hp[other(r.target)]===before.hp[other(r.target)]&&
+ (before.known==null||before.known===r.v)&&(before.certain==null||before.certain===r.v)&&r.hpBefore===before.hp[r.target]&&r.hpAfter===after.hp[r.target]&&r.loss===r.hpBefore-r.hpAfter&&after.hp[other(r.target)]===before.hp[other(r.target)]&&
  r.boostId===before.boost[r.actor]&&after.boost[r.actor]===(r.kept?r.boostId:null)&&r.power===(r.boostId?2:1)&&(r.blocked===0||r.blocked===1)&&r.loss===(r.v===0?0:Math.min(r.hpBefore,r.power-r.blocked))&&(r.v===1||r.blocked===0)&&r.empty===(b.total===0)&&r.kept===(r.actor===r.target&&r.v===0);
 }
 // The independent journal reconstructs the exact initially loaded sequence and all allowed mutations.
