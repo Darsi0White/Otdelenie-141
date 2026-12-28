@@ -143,6 +143,24 @@ for(let stage=0;stage<5;stage++){
   assert(decor,'final room missing its custom interior');assert(!decor.getObjectByName('GlebComputer')&&!decor.getObjectByName('GlebComputerStand'),'white tower removed');assert(slavikRig?.root.name==='SlavikRobot'&&slavikRig.root.getObjectByName('SlavikHeart')&&slavikRig.root.getObjectByName('SlavikFace'),'Slavik reference features');
   const props=['GlebWallCabinet','GlebModelCar','GlebIvy','GlebFigureRed','GlebFigureBlue','GlebFishBowl','GlebShelfPhoto','GlebNoirPoster','GlebDisplayShelf'];
   for(const name of props){const obj=decor.getObjectByName(name);assert(obj,'missing '+name);finite(obj);}
+  assert(glebFishRig?.root.name==='GlebBetta'&&glebFishRig.root.getObjectByName('BettaTailFin'),'red-blue animated betta');
+  assert(tolikRig?.root.name==='Tolik'&&tolikRig.root.getObjectByName('TolikHead'),'original animated Tolik');
+  const bowl=decor.getObjectByName('GlebFishBowl'),tankInverse=new T.Matrix4(),fishPoint=new T.Vector3(),worldPoint=new T.Vector3();
+  const profile=[[0,.03],[.007,.17],[.055,.224],[.145,.262],[.265,.244],[.355,.182],[.385,.147]];
+  function radiusAt(y){for(let i=1;i<profile.length;i++)if(y<=profile[i][0])return T.MathUtils.lerp(profile[i-1][1],profile[i][1],(y-profile[i-1][0])/(profile[i][0]-profile[i-1][0]));return 0}
+  const fixtures=[...[-2.05,2.05].flatMap(x=>[-1.40,1.40].map(z=>new T.Box3(new T.Vector3(x-.12,0,z-.12),new T.Vector3(x+.12,.90,z+.12)))),new T.Box3(new T.Vector3(-.44,0,2.78),new T.Vector3(.44,.8,4)),new T.Box3(new T.Vector3(-3.64,0,-2.90),new T.Vector3(-2.78,2.9,-1.98))];
+  const top=new T.Box3(new T.Vector3(-2.39,.90,-1.78),new T.Vector3(2.39,1.24,1.78));
+  let swimMin=Infinity,swimMax=-Infinity,ranLeft=false,ranRight=false,ranUnder=false;
+  for(let n=0;n<640;n++){
+   poseBetta(glebFishRig,n/40);poseTolik(tolikRig,n/40);scene.updateMatrixWorld(true);finite(glebFishRig.root);finite(tolikRig.root);tankInverse.copy(bowl.matrixWorld).invert();
+   glebFishRig.root.traverse(o=>{if(!o.isMesh)return;const pos=o.geometry.attributes.position;for(let j=0;j<pos.count;j++){fishPoint.fromBufferAttribute(pos,j).applyMatrix4(o.matrixWorld).applyMatrix4(tankInverse);const r=Math.hypot(fishPoint.x,fishPoint.z);assert(fishPoint.y>.06&&fishPoint.y<.294&&r<radiusAt(fishPoint.y)-.004,'betta leaves water '+n+' '+fishPoint.toArray())}});
+   swimMin=Math.min(swimMin,glebFishRig.root.position.x);swimMax=Math.max(swimMax,glebFishRig.root.position.x);
+   const b=new T.Box3().setFromObject(tolikRig.root,true);assert(b.min.y>=-.002&&b.max.y<.88,'Tolik floor/height '+n+' '+b.min.y+' '+b.max.y);assert(b.min.x>-4&&b.max.x<4&&b.min.z>-1.2&&b.max.z<2.78,'Tolik leaves free path '+n+' '+b.min.toArray()+' '+b.max.toArray());
+   assert(!top.intersectsBox(b)&&fixtures.every(f=>!f.intersectsBox(b)),'Tolik intersects furniture '+n+' '+b.min.toArray()+' '+b.max.toArray());ranLeft ||= tolikRig.root.position.x<-2.6;ranRight ||= tolikRig.root.position.x>2.8;ranUnder ||= Math.abs(tolikRig.root.position.x)<1&&tolikRig.root.position.z<1;
+  }
+  assert(swimMax-swimMin>.14&&ranLeft&&ranRight&&ranUnder,'complete ambient swim/run loops');
+  poseBetta(glebFishRig,0);poseTolik(tolikRig,0);scene.updateMatrixWorld(true);
+  console.log('PASS: 640 frames: betta stays submerged inside glass; Tolik runs on floor beneath table and across side aisles without furniture collisions.');
   // Objects must not be in the table or in the player's physical access aisle.
   const tableArea=new T.Box3(new T.Vector3(-2.39,0,-1.8),new T.Vector3(2.39,4,1.8));
   for(const name of props){const box=new T.Box3().setFromObject(decor.getObjectByName(name));assert(!box.intersectsBox(tableArea),'decor on table '+name);}

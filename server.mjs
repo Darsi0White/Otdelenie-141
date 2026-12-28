@@ -2,15 +2,14 @@ import http from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes,createHash,randomInt} from 'node:crypto';
 import {initialOnline,replenish,usable,item,shot,other,CHAR,ammoSummary,checkedAction,BUILD_VERSION,AMMO_PROTOCOL} from './rules.mjs';
-import {createWeeklyStats,identify,playerName} from './online-stats.mjs';
+import {identify,playerName} from './online-identity.mjs';
 const rulesSha256=createHash('sha256').update(readFileSync(new URL('./rules.mjs',import.meta.url))).digest('hex');
 const token=()=>randomBytes(24).toString('hex');
 const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000, presenceTTL=45_000, presenceCap=4096;
 const validPresenceId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const own=(a,seat)=>a==null?null:a===seat?'p':'e';
-export function createServer({rng=Math.random,clock=Date.now,statsFile=null,statsEnabled=false}={}){
+export function createServer({rng=Math.random,clock=Date.now}={}){
  const sessions=new Map(),matches=new Map(),waiting=[],presence=new Map(),invites=new Map();
- const stats=statsEnabled?createWeeklyStats({clock,file:statsFile}):null;
  const inviteCode=()=>{let code;do{code=String(randomInt(100000,1000000))}while(invites.has(code));return code};
  function onlineCount(){
   const now=clock(),ids=new Set();
@@ -50,10 +49,10 @@ export function createServer({rng=Math.random,clock=Date.now,statsFile=null,stat
   if(!p.match)return {status:'waiting',onlineVersion:2,onlineCount:onlineCount(),private:!!p.private,code:p.code||null,playerName:p.name};
   const m=p.match,peer=m.players[other(p.seat)];
   if(round!==null&&String(round)!==String(m.round))after=0;
-  return {protocol:AMMO_PROTOCOL,version:BUILD_VERSION,onlineVersion:2,onlineCount:onlineCount(),status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),round:m.round,private:m.private,ranked:m.ranked,playerName:p.name,opponentName:peer.name,revision:m.revision,state:playerView(m.s,p.seat),rematch:m.s.winner?{me:m.rematch[p.seat],peer:m.rematch[other(p.seat)],available:!peer.closed&&!p.closed&&!m.closed}:null,chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
+  return {protocol:AMMO_PROTOCOL,version:BUILD_VERSION,onlineVersion:2,onlineCount:onlineCount(),status:m.closed&&!m.s.winner?'closed':'matched',reason:m.closed||null,room:m.id.slice(0,8),round:m.round,private:m.private,playerName:p.name,opponentName:peer.name,revision:m.revision,state:playerView(m.s,p.seat),rematch:m.s.winner?{me:m.rematch[p.seat],peer:m.rematch[other(p.seat)],available:!peer.closed&&!p.closed&&!m.closed}:null,chat:m.chat.map(v=>({id:v.id,side:own(v.side,p.seat),text:v.text,ts:v.ts})),events:m.events[p.seat].filter(e=>e.revision>after)};
  }
  function startMatch(a,b,priv=false,round=1){
-  const m={id:token(),round,private:priv,ranked:!!stats&&!priv&&round===1&&!!a.profile&&!!b.profile,players:{p:a,e:b},s:initialOnline(a.char,b.char,rng),revision:0,chat:[],chatSeq:0,events:{p:[],e:[]},touched:clock(),closed:null,rematch:{p:null,e:null},recorded:false};
+  const m={id:token(),round,private:priv,players:{p:a,e:b},s:initialOnline(a.char,b.char,rng),revision:0,chat:[],chatSeq:0,events:{p:[],e:[]},touched:clock(),closed:null,rematch:{p:null,e:null}};
   for(const [seat,p] of [['p',a],['e',b]]){if(p.code)invites.delete(p.code);p.code=null;p.seat=seat;p.match=m;p.lastAction=null}
   matches.set(m.id,m);record(m,'load',null,replenish(m.s,rng));return m;
  }
@@ -69,7 +68,6 @@ export function createServer({rng=Math.random,clock=Date.now,statsFile=null,stat
   const joinToken=token();
   const name=playerName(profile||createHash('sha256').update('anonymous:'+joinToken).digest('hex'));
   const p={token:joinToken,char,touched:clock(),closed:false,presenceId:validPresenceId(presenceId)?presenceId:null,profile,name,private:kind!=='public'};
-  if(profile)stats?.profile(profile);
   if(p.presenceId)presence.delete(p.presenceId);sessions.set(p.token,p);
   if(kind==='create'){p.code=inviteCode();invites.set(p.code,p);return {p}}
   if(kind==='public')rival=waiting.shift();
@@ -85,7 +83,7 @@ export function createServer({rng=Math.random,clock=Date.now,statsFile=null,stat
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256,onlineVersion:2,stats:stats?'weekly':'disabled',names:'numeric-auto'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256,onlineVersion:2,names:'numeric-auto'});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
@@ -98,13 +96,7 @@ export function createServer({rng=Math.random,clock=Date.now,statsFile=null,stat
     else return send(503,{error:'presence-capacity'});
     return send(200,{onlineCount:onlineCount()});
    }
-   if(req.method==='POST'&&u.pathname==='/api/stats'){
-    if(!stats)return send(404,{error:'stats-disabled'});
-    const id=identify(data.profileKey);
-    if(!id)return send(400,{error:'profile'});
-    if(data.char!=null&&(!Number.isInteger(data.char)||!CHAR[data.char]))return send(400,{error:'character'});
-    stats.profile(id);return send(200,stats.report(id,data.char??null));
-   }
+   if(u.pathname==='/api/stats')return send(404,{error:'not-found'});
    if(req.method==='POST'&&u.pathname==='/api/join'){
     if(data.protocol!==AMMO_PROTOCOL)return send(426,{error:'update-required',version:BUILD_VERSION,protocol:AMMO_PROTOCOL});
     if(!Number.isInteger(data.char)||!CHAR[data.char])return send(400,{error:'character'});
@@ -153,11 +145,10 @@ export function createServer({rng=Math.random,clock=Date.now,statsFile=null,stat
    if(data.kind==='shot'&&['p','e'].includes(data.target))tx=checkedAction(m.s,seat,'shot',data.target==='p'?seat:other(seat),rng);
    if(!tx)return send(422,{error:'invalid-action'});
    m.s=tx.state;const r=tx.result;p.lastAction=data.actionId;record(m,data.kind,seat,r,data.kind==='item'?data.index:undefined);
-   if(m.s.winner&&!m.recorded){m.recorded=true;stats?.complete(m.players[m.s.winner],m.players[other(m.s.winner)],m.ranked)}
    if(!m.s.winner&&!m.s.queue.length)record(m,'load',null,replenish(m.s,rng));
    return send(200,snapshot(p,data.revision));
   }catch(err){console.error('request error',err.message);return send(500,{error:'server'})}
  });
  const timer=setInterval(cleanup,30_000);timer.unref();server.on('close',()=>clearInterval(timer));return server;
 }
-if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1])createServer({statsFile:process.env.STATS_FILE||'./data/weekly-stats.json'}).listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('141 matchmaking ready'));
+if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1])createServer().listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('141 matchmaking ready'));

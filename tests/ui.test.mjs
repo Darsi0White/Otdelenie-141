@@ -43,7 +43,7 @@ const localStorage={getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)};
 const {onlineProfile,onlineProfileName,safeOnlineName}=new Function('localStorage','crypto','TextEncoder','let onlineProfileCache=null;'+profileSrc+';return {onlineProfile,onlineProfileName,safeOnlineName}')(localStorage,(await import('node:crypto')).webcrypto,TextEncoder);
 assert.equal(onlineProfile().key,'a'.repeat(64));
 assert.deepEqual(JSON.parse(stored.get('141-online-profile')),{key:'a'.repeat(64)});
-const {identify,playerName}=await import('../online-stats.mjs');
+const {identify,playerName}=await import('../online-identity.mjs');
 assert.equal(await onlineProfileName(),playerName(identify('a'.repeat(64))));
 assert.equal(safeOnlineName('spoof'),'Игрок');
 assert.equal(safeOnlineName('Игрок 1234567890'),'Игрок 1234567890');
