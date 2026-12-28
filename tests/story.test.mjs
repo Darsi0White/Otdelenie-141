@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.mjs';
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION} from '../story.mjs';
+import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
@@ -60,29 +60,60 @@ assert.equal(chooseStreamViewer(STREAM_CHAT,()=>0),'tankist_141');
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>.999),'shum');
 assert.equal(chooseStreamViewer([{name:'x',text:'Hi'}]),null);
 let hostDisposed=false;
-const stream=createStreamPrologue(16/9,{root:new T.Group(),chair:new T.Group(),sample(){},dispose(){hostDisposed=true}},()=>.999);
+const liveScene=new T.Scene(),entryDoor=new T.Group(),playerChair=new T.Group(),sentinel=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+liveScene.add(entryDoor,playerChair,sentinel);
+let sentinelDisposed=false;sentinel.geometry.addEventListener('dispose',()=>sentinelDisposed=true);
+const stream=createStreamPrologue(16/9,{root:new T.Group(),chair:new T.Group(),sample(){},dispose(){hostDisposed=true}},()=>.999,{scene:liveScene,entryDoor,playerChair});
 let streamSamples=0;
 for(const aspect of [9/16,4/3,16/9,21/9])for(const motion of [true,false]){
- for(let ms=0;ms<=STREAM_PROLOGUE_DURATION;ms+=200){
+ for(let ms=0;ms<=STREAM_PROLOGUE_DURATION;ms+=400){
   const shot=stream.sample(ms,aspect,motion);
   finite(shot.scene);finite(shot.camera);
   assert(shot.fade>=0&&shot.fade<=1);assert(shot.glare>=0&&shot.glare<=1);
-  if(ms>=29400){assert(Math.abs(shot.camera.position.x)<2.5&&shot.camera.position.z>-13.88);assert.equal(shot.stream,null)}
-  else{assert(shot.stream.chat.every(m=>m.at<=ms));assert.equal(shot.stream.invited,ms>=15200)}
+  if(shot.stream){assert(shot.stream.chat.every(m=>m.at<=ms));assert.equal(shot.stream.invited,ms>=STREAM_TIMING.invite&&ms<STREAM_TIMING.viewer)}
+  if(shot.phase==='hall')assert(Math.abs(shot.camera.position.x)<2.5&&shot.camera.position.z>-22.85);
   streamSamples++;
  }
 }
 assert.equal(stream.sample(1000,16/9).stream.phase,'host');
 assert.equal(stream.sample(10000,16/9).stream.phase,'capture');
-assert.equal(stream.sample(26000,16/9).stream.selected,'shum');
-assert.equal(stream.sample(26000,16/9).stream.connected,false);
-assert.equal(stream.sample(28000,16/9).stream.connected,true);
-stream.sample(29800,16/9);const initialGuardZ=stream.hall.guards.map(g=>g.root.position.z);
-const command=stream.sample(33300,16/9);assert.equal(command.subtitle,'Огнев, Райзен, тащите его сюда.');
+assert.equal(stream.sample(30500,16/9).stream.selected,'shum');
+assert.equal(stream.sample(30500,16/9).stream.connected,false);
+assert.equal(stream.sample(33000,16/9).stream.connected,true);
+const firstViewer=stream.sample(35000,16/9);assert.equal(firstViewer.phase,'viewer');
+assert(stream.viewer.arms.every(a=>!a.base.visible));
+const beforePull=stream.viewer.victim.g.position.z;
+stream.sample(43950,16/9);assert(stream.viewer.arms.every(a=>a.base.visible));assert(stream.viewer.arms.every(a=>a.h.p.position.z>0));
+stream.sample(45200,16/9);assert(stream.viewer.victim.g.position.z<beforePull-1.6);
+assert.equal(stream.sample(49000,16/9).phase,'resume');assert.equal(stream.sample(49000,16/9).stream.phase,'host');
+const low=stream.sample(55100,16/9);assert(low.camera.position.y<.5);
+const initialGuardZ=stream.hall.guards.map(g=>g.root.position.z);
+const command=stream.sample(68900,16/9);assert.equal(command.subtitle,'Огнев, Райзен, тащите его сюда.');
 assert(stream.hall.guards.every((g,i)=>g.root.position.z>initialGuardZ[i]+3));
-const dealer=stream.sample(43200,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
-assert(stream.hall.dealer.arms[1].arm.rotation.z>1);
-assert(stream.sample(STREAM_PROLOGUE_DURATION,16/9).fade>.99);
-stream.dispose();assert(hostDisposed);
+assert.equal(stream.hall.doors.length,14);
+const left=stream.sample(74200,16/9).camera.getWorldDirection(new T.Vector3()).x;
+const right=stream.sample(76100,16/9).camera.getWorldDirection(new T.Vector3()).x;
+assert(left<-.5&&right>.5);
+const pause1=stream.sample(77900,16/9).camera.position.z,pause2=stream.sample(78600,16/9).camera.position.z;
+assert(Math.abs(pause2-pause1)<.45);
+const dealer=stream.sample(92000,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
+assert.equal(dealer.scene,liveScene);assert(stream.arrival.dealer.arms[0].arm.rotation.z<-1);assert(entryDoor.rotation.y<-1.5);
+let lastDir=null;
+for(let ms=STREAM_TIMING.arrival;ms<=STREAM_PROLOGUE_DURATION;ms+=50){
+ const d=stream.sample(ms,16/9).camera.getWorldDirection(new T.Vector3());
+ if(lastDir)assert(d.angleTo(lastDir)<.32,'no sudden camera reversal at the doorway');lastDir=d;
+}
+for(const aspect of [9/16,4/3,16/9,21/9]){
+ const final=stream.sample(STREAM_PROLOGUE_DURATION,aspect);
+ assert.equal(final.fade,0);assert.equal(final.scene,liveScene);assert.equal(entryDoor.rotation.y,0);
+ assert(stream.arrival.guards.every(g=>!g.root.visible)&&!stream.arrival.dealer.root.visible);
+ const z=aspect<.85?3.75:aspect<1.25?3.45:aspect<1.65?3.20:3.04,y=aspect<.85?2.36:2.16;
+ assert(final.camera.position.distanceTo(new T.Vector3(0,y,z))<1e-8);
+ assert.equal(final.camera.fov,aspect<.85?82:aspect<1.3?68:59);
+}
+assert(STREAM_CUES.every((cue,i)=>cue.at>=0&&cue.at<STREAM_PROLOGUE_DURATION&&(!i||cue.at>=STREAM_CUES[i-1].at)));
+for(const cue of STREAM_CUES)if(cue.id.startsWith('story-'))assert(fs.existsSync(new URL('../assets/'+cue.id+'.mp3',import.meta.url)));
+stream.dispose();assert(hostDisposed);assert(!sentinelDisposed&&sentinel.parent===liveScene);assert(!liveScene.getObjectByName('StreamArrivalActors'));assert.equal(entryDoor.rotation.y,0);
 assert.match(code,/withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked/);
-console.log('PASS:',streamSamples,'stream frames, code, simulated chat participant selection, exact lines, escort, safe camera, dealer, cleanup, separate demo.');
+assert.match(code,/createStreamPrologue\(camera.aspect,makeStreamHost\(\),Math.random,\{scene,entryDoor,playerChair\}\)/);
+console.log('PASS:',streamSamples,'stream frames, code, simulated selection, monitor abduction, resumed broadcast, waking, closed doors, pauses, dealer, live room, seamless seat, cleanup, sound cues, separate demo.');

@@ -1,9 +1,9 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE} from "./story.mjs?v=7.5.8";
+import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE,STREAM_CUES} from "./story.mjs?v=7.5.13";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.7";
-const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3"}, "music": "./assets/music.ogg"};
+const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.10';
 if(BUILD_VERSION!=='7.4.10'||AMMO_PROTOCOL!==4)throw Error('Ammo rules version mismatch; reload the page');
@@ -2012,7 +2012,7 @@ function applyMusicLevel(){
   musicFade=requestAnimationFrame(tick);
  }
 }
-const sounds={};for(let id of ['shot','dry','click','load','item','door','phone','bark']){if(ASSETS.audio[id]){let a=new Audio(ASSETS.audio[id]);a.preload='auto';sounds[id]=a;}}
+const sounds={};for(let id of Object.keys(ASSETS.audio)){if(ASSETS.audio[id]){let a=new Audio(ASSETS.audio[id]);a.preload='auto';sounds[id]=a;}}
 let characterSpeaking=false,phoneSpeaking=false;
 const voiceGate=createVoiceGate();
 const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;characterSpeaking=speaking;voiceGate.set('character',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
@@ -2059,7 +2059,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.12</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.13</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}streamCodeBuffer='';streamVersionTaps=0;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamTestMenu()}
 function unlockStreamTest(){
  if(mode!=='menu'||menuPaused||streamTestUnlocked)return;
@@ -2117,12 +2117,13 @@ function makeStreamHost(){
  const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b);
  function sample(t,motion){
   const m=motion?1:.40;restoreArm(l,l.rest);restoreArm(r,r.rest);
-  head.rotation.set(.022*Math.sin(t*2.7)*m,.065*Math.sin(t*1.35)*m,.032*Math.sin(t*1.8)*m);
+  const chatLook=(ease(9.4,10.4,t)*(1-ease(12.5,13.4,t))+ease(14,14.8,t)*(1-ease(16.4,17.4,t))+ease(23.2,24.0,t)*(1-ease(29.3,30.1,t))+ease(48.4,49,t)*(1-ease(50.7,51.4,t)));
+  head.rotation.set(.022*Math.sin(t*2.7)*m-.055*chatLook,.065*Math.sin(t*1.35)*m+.42*chatLook,.032*Math.sin(t*1.8)*m);
   body.rotation.y=.028*Math.sin(t*.8)*m;
   const greet=ease(.45,1.05,t)*(1-ease(2.2,3.05,t));
-  const explain=ease(4.0,4.6,t)*(1-ease(7.5,8.35,t))*.82;
-  const chat=ease(15.1,15.8,t)*(1-ease(20.3,21.5,t))*.76;
-  const react=ease(25.8,26.35,t)*(1-ease(27.5,28.05,t))*.70;
+  const explain=ease(4.0,4.6,t)*(1-ease(12.8,13.7,t))*.77;
+  const chat=Math.max(ease(17.5,18.3,t)*(1-ease(22,22.7,t)),ease(25.0,25.6,t)*(1-ease(26.9,27.7,t)))*.76;
+  const react=Math.max(ease(30.1,30.8,t)*(1-ease(32.8,33.6,t)),ease(49.4,50.0,t)*(1-ease(52.4,53.0,t)))*.70;
   const lift=Math.max(greet,explain,chat,react);
   if(lift>.001){
    const q=new T.Quaternion().setFromEuler(new T.Euler(-.18,0,-.82));
@@ -2153,19 +2154,20 @@ function storyControls(show){
  game.classList.toggle('story',show);
  if(!show){updateStreamOverlay(null);const line=$('story-subtitle'),glare=$('story-glare');if(line)line.textContent='';if(glare)glare.style.opacity='0'}
 }
+function stopStreamEffects(){for(const [id,a] of Object.entries(sounds))if(id.startsWith('story-')){a.pause();a.currentTime=0}}
 function clearStory(){
- if(prologue){prologue.visual.dispose();prologue=null}
+ if(prologue){if(prologue.variant==='stream')stopStreamEffects();prologue.visual.dispose();prologue=null}
  if(forest){forest.dispose();forest=null}
  if(camera&&camera.far!==40){camera.far=40;camera.updateProjectionMatrix()}
  freedomComplete=false;storyControls(false);game.classList.remove('outdoors');
 }
 function beginPrologue(done,variant='classic'){
- const visual=variant==='stream'?createStreamPrologue(camera.aspect,makeStreamHost()):createPrologue(camera.aspect);
- prologue={visual,variant,start:performance.now(),done,lastCue:0};
+ const visual=variant==='stream'?createStreamPrologue(camera.aspect,makeStreamHost(),Math.random,{scene,entryDoor,playerChair}):createPrologue(camera.aspect);
+ prologue={visual,variant,start:performance.now(),done,lastCue:0,nextCue:0};
  busy=true;armed=false;game.classList.add('cutscene');storyControls(true);$('cut-fade').style.opacity='1';render();
 }
 function endPrologue(){
- const p=prologue;if(!p)return;prologue=null;p.visual.dispose();storyControls(false);$('cut-fade').style.opacity='1';p.done();
+ const p=prologue;if(!p)return;prologue=null;if(p.variant==='stream')stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity=p.variant==='stream'?'0':'1';p.done();
 }
 function tickPrologue(now){
  const p=prologue;if(!p)return;const elapsed=Math.max(0,now-p.start);
@@ -2176,7 +2178,8 @@ function tickPrologue(now){
  // Reuse the game's own atmospheric sound cues rather than changing the soundtrack.
  updateStreamOverlay(shot.stream||null,shot.fade);
  if(p.variant==='stream'){
-  const cue=shot.cue||0;if(cue>p.lastCue){p.lastCue=cue;sound([5,6,8].includes(cue)?'door':cue===4?'load':'click')}
+  while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450)sound(cue.id)}
+  if(renderer.shadowMap.enabled&&now-lastShadowAt>100){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
  }else{
   const cue=elapsed>=10000?3:elapsed>=6150?2:elapsed>=2280?1:0;
   if(cue>p.lastCue){p.lastCue=cue;sound(cue===2?'door':'click')}
@@ -2187,7 +2190,7 @@ function skipStory(){if(prologue){endPrologue();return true}if(transitionAnim?.t
 function start(stage,isDemo=false,withStory=false){if(online)leaveOnline();epoch++;cleanAnim();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';hideCinema();closeHint();demo=isDemo;s=initial(stage,hard,null);busy=true;armed=false;hideModal();if(!demo){checkpoint={stage,hard};try{localStorage.setItem('141-v4-checkpoint',JSON.stringify(checkpoint))}catch{}}
  log(CHAR[stage].line);startMusic();render();
  const enter=()=>{sound('door');runTransition('entry',()=>{cinematic('КОМНАТА '+(stage+1)+' / 5','<div class="cinema-text" style="font-size:27px">'+CHAR[stage].name+'</div>',ROOMDATA[stage].sub+' · '+ROOMDATA[stage].label);delayAfterVoice(()=>{hideCinema();loadRound()},650)})};
- if(withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked)beginPrologue(enter,'stream');else if(withStory&&stage===0&&!isDemo)beginPrologue(enter);else enter();
+ if(withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked)beginPrologue(()=>{settleEntryCamera();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';playCharacterVoice('entry');delayAfterVoice(loadRound,350)},'stream');else if(withStory&&stage===0&&!isDemo)beginPrologue(enter);else enter();
 }
 function completeTransition(a){
  if(transitionAnim!==a)return;

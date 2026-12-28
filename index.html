@@ -79,6 +79,7 @@
 .stream-roster img{width:100%;height:clamp(40px,12vh,116px);object-fit:cover;object-position:50% 12%;display:block}
 .stream-roster small{font-size:clamp(7px,.9vw,11px);font-weight:700;color:#e1c4a8;padding:5px 0}
 .stream-rules{font-size:clamp(11px,1.3vw,16px);line-height:1.35;color:#dbc1a7;max-width:500px;margin:0}
+.stream-menu-actions{display:flex;flex-wrap:wrap;gap:4px;font:700 clamp(8px,1vw,12px) monospace}.stream-menu-actions span{padding:5px 8px;border:1px solid #80634d;background:#291c16;color:#dec4a5}.stream-menu-actions span:first-child{background:#654637}
 .stream-start-word{font:700 clamp(12px,1.6vw,19px) monospace;color:#ffe1a3}
 #stream-chat-box{position:absolute;right:clamp(12px,3vw,40px);top:clamp(47px,9vh,74px);bottom:auto;width:clamp(205px,24vw,350px);padding:11px;background:#12100fe8;border:1px solid #735842;box-shadow:0 8px 22px #0008;overflow:hidden}
 #stream-chat-title{font-size:11px;font-weight:700;letter-spacing:.10em;color:#dec6aa;padding:0 0 8px;border-bottom:1px solid #634a37}
@@ -119,6 +120,7 @@
  <div class="stream-live"><i></i>ЭФИР <small>Глеб</small></div>
  <div id="stream-capture">
   <div class="stream-capture-label">ДЕМОНСТРАЦИЯ ИГРЫ</div><div class="stream-title">ОТДЕЛЕНИЕ<br>141</div>
+  <div class="stream-menu-actions"><span>НАЧАТЬ ПОБЕГ</span><span>ОНЛАЙН</span><span>ПРАВИЛА</span></div>
   <div class="stream-roster">
    <div><img src="./assets/vitya.webp" alt=""><small>ВИТЯ</small></div>
    <div><img src="./assets/rostik.webp" alt=""><small>РОСТИК</small></div>
@@ -132,4 +134,4 @@
  <div id="stream-chat-box" hidden><div id="stream-chat-title">ЧАТ ТРАНСЛЯЦИИ</div><div id="stream-chat-list"></div></div>
  <div id="stream-selection" hidden><div id="stream-status"></div><strong id="stream-selected-name"></strong></div>
 </div><div id="story-subtitle" aria-live="polite"></div><button id="story-skip" class="btn" aria-label="Пропустить катсцену">ПРОПУСТИТЬ · ESC</button></div><div id="flash" class="flash"></div><div id="overlay" class="overlay"><div id="panel" class="panel"><div class="eyebrow">ЗАГРУЗКА 3D</div><h2>Отделение 141</h2><p>Подготовка комнаты…</p></div></div><div id="fatal" class="fatal" hidden></div></main>
-<script type="module" src="./game.mjs?v=7.5.12"></script></body></html>
+<script type="module" src="./game.mjs?v=7.5.13"></script></body></html>
