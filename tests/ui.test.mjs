@@ -76,3 +76,42 @@ assert(reference.includes('Айфон')&&!reference.includes('<b>Вейп</b>'))
 assert(reference.includes('45%')&&reference.includes('35%')&&reference.includes('20%')&&reference.includes('80%'));
 assert(reference.includes('id="rules-back-top"')&&reference.includes('id="back"'));
 console.log('PASS: rules list all 23 current items with correct names, effects and opponent pools; two back buttons.');
+
+const allowanceSrc=code.slice(code.indexOf('function lensAllowance('),code.indexOf('let musicCtx'));
+const lensState={actor:{p:{inv:['med','power'],hp:4,max:5,usedLens:true,usedItem:false},e:{inv:[]}},turn:'p',winner:null};
+const lensUi=new Function('s','ITEMS',allowanceSrc+'\nreturn {lensAllowance,itemUnavailable}')(lensState,ITEMS);
+assert.equal(lensUi.lensAllowance(lensState,true),'ПОСЛЕ ЛУПЫ · ЕЩЁ 1 ПРЕДМЕТ');
+assert.equal(lensUi.lensAllowance(lensState,false),'ПОСЛЕ АНИМАЦИИ · ЕЩЁ 1 ПРЕДМЕТ');
+lensState.actor.p.hp=5;assert.equal(lensUi.itemUnavailable(0),'Здоровье уже полное. Аптечка не расходуется.');
+lensState.actor.p.usedItem=true;assert.equal(lensUi.lensAllowance(lensState,true),'');
+lensState.actor.p.usedItem=false;lensState.turn='e';assert.equal(lensUi.lensAllowance(lensState,true),'');
+console.log('PASS: explicit lens allowance and full-health hint.');
+
+// Exercise the actual player's item handler, including its animation callback,
+// inventory index changes, busy flag, and confirmed second item.
+const {initial,replenish,usable,checkedAction,ammoSnapshot,ammoSummary,validItem}=await import('../rules.mjs');
+const playerItemSrc=code.slice(code.indexOf('function playerItem('),code.indexOf('function enemyTurn('));
+for(const health of [4,5]){
+ const state=initial(1,false);replenish(state,()=>.42);
+ state.actor.p.hp=health;state.actor.p.inv=['lens','med','power'];state.actor.p.slots=[3,0,4];
+ const ui=new Function('initialState','usable','checkedAction','ammoSnapshot','ammoSummary','validInspection','ITEMS',`
+ let s=initialState,busy=false,armed=false,held=null,mode='play',lastShotVisual=null,notice='',selected=-1;
+ const active=()=>!busy&&s.turn==='p',clearShotNotice=()=>{},log=v=>notice=v,render=()=>{},sound=()=>{},animateItem=()=>{},closeHint=()=>{selected=-1},
+ holdItem=i=>{held={type:'item',index:i}},dropHeld=()=>{held=null},objectFx=()=>1850,playCharacterVoice=()=>{},speakPhone=()=>{},delayAfterVoice=fn=>fn(),delay=fn=>fn(),
+ loadRound=()=>{throw Error('unexpected reload')},route=()=>{busy=false};
+ function itemUnavailable(){return s.actor.p.hp===s.actor.p.max?'Здоровье уже полное.':'Недоступно'}
+ function localAction(side,kind,index,expected){
+  if(ammoSummary(s).revision!==expected)throw Error('stale revision');
+  const tx=checkedAction(s,side,kind,index);if(!tx)return null;s=tx.state;return tx.result;
+ }
+ ${playerItemSrc}
+ return {use:playerItem,state:()=>s,active,notice:()=>notice};
+ `)(state,usable,checkedAction,ammoSnapshot,ammoSummary,validItem,ITEMS);
+ ui.use(0);assert(ui.active());assert.deepEqual(ui.state().actor.p.inv,['med','power']);
+ assert(ui.state().actor.p.usedLens&&!ui.state().actor.p.usedItem);
+ ui.use(0);
+ if(health===4){assert.equal(ui.state().actor.p.hp,5);assert.deepEqual(ui.state().actor.p.inv,['power']);assert(ui.state().actor.p.usedItem)}
+ else{assert.equal(ui.state().actor.p.hp,5);assert.deepEqual(ui.state().actor.p.inv,['med','power']);assert(!ui.state().actor.p.usedItem);assert.match(ui.notice(),/полное/)}
+ assert(ui.active());
+}
+console.log('PASS: actual client item handler permits lens then med after animation; full health preserves med.');

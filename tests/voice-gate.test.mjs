@@ -14,7 +14,7 @@ const char= createVoicePlayer(url=>{
  clips.push(a);return a;
 },playing=>voiceGate.set('character',playing));
 const phoneClips=[];
-const ph=createPhoneSpeaker(null,playing=>voiceGate.set('phone',playing),null,url=>{const a={url,paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};phoneClips.push(a);return a});
+const ph=createPhoneSpeaker(null,playing=>voiceGate.set('phone',playing),null,url=>{const a={url,paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};phoneClips.push(a);return a},()=>0);
 const clip=key=>clips.find(x=>x.url.includes('/'+key+'.mp3'));
 let next=0;
 char.setVolume(.5);

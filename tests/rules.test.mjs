@@ -72,3 +72,31 @@ console.log('Exhaustive chamber/inspection/item/shot checks:',ammoCases);
 for(const a of ['p','e'])for(const target of ['p','e'])for(const live of [0,1])check(()=>{let s=fixture(a,['rocket'],[live,1-live],4);item(s,a,0);assert.equal(s.actor[a].boostId,'rocket');let before=ammoSnapshot(s),r=shot(s,a,target);assert.equal(r.boostId,'rocket');assert.equal(r.loss,live?2:0);assert(validShot(before,ammoSnapshot(s),r));assert.equal(s.actor[a].boostId,r.kept?'rocket':null)})
 
 for(const a of ['p','e'])check(()=>{let s=fixture(a,['lens','power','lens','med'],[0,1,1]);s.actor[a].hp--;const first=checkedAction(s,a,'item',0);assert(first);s=first.state;assert(s.actor[a].usedLens&&!s.actor[a].usedItem);const second=checkedAction(s,a,'item',0);assert(second);s=second.state;assert(s.actor[a].usedItem&&s.actor[a].usedLens);assert(!checkedAction(s,a,'item',0));const t=checkedAction(s,a,'shot',a);assert(t.result.kept&&t.state.actor[a].usedLens&&t.state.actor[a].usedItem);assert(!checkedAction(t.state,a,'item',0));const fire=checkedAction(t.state,a,'shot',other(a));assert.equal(fire.result.v,1);assert.equal(fire.result.loss,2);assert.equal(fire.state.turn,other(a));assert(!fire.state.actor[other(a)].usedLens&&!fire.state.actor[other(a)].usedItem)})
+
+// Lens -> med must succeed with an injury regardless of stage, difficulty,
+// side, or mixed load order, without consuming/firing any shell.
+let lensMedChecks=0;
+for(let stage=0;stage<5;stage++)for(const hard of [false,true])for(const side of ['p','e'])for(let n=2;n<=8;n++)for(let bits=1;bits<(1<<n)-1;bits++){
+ const q=Array.from({length:n},(_,i)=>(bits>>i)&1);
+ let s=fixture(side,['lens','med','power'],q,stage);s.hard=hard;s.actor[side].hp--;
+ const hp=s.actor[side].hp,ammo=ammoSummary(s);
+ let tx=checkedAction(s,side,'item',0);assert(tx);s=tx.state;
+ assert(s.actor[side].usedLens&&!s.actor[side].usedItem);
+ assert(usable(s,side,0));tx=checkedAction(s,side,'item',0);assert(tx);s=tx.state;
+ assert.equal(s.actor[side].hp,hp+1);assert.deepEqual(s.queue,q);assert.deepEqual(ammoSummary(s),ammo);
+ assert(s.actor[side].usedLens&&s.actor[side].usedItem);
+ assert(!usable(s,side,0));assert.equal(s.turn,side);lensMedChecks++;
+}
+for(const side of ['p','e']) {
+ let s=fixture(side,['lens','med','power'],[0,1]);s=checkedAction(s,side,'item',0).state;
+ assert(!usable(s,side,0));assert(!checkedAction(s,side,'item',0));assert(s.actor[side].inv.includes('med'));
+ assert(usable(s,side,1));
+ // The same server transaction with online hidden-knowledge state.
+ s=initialOnline(1,2,()=>0);s.turn=side;s.queue=[0,1];s.initialCounts=[1,1];s.belief=[[0,1],[1,0]];
+ for(const k of ['p','e'])s.actor[k].know=[null,null];
+ s.actor[side].hp=4;s.actor[side].inv=['lens','med'];s.actor[side].slots=[0,1];
+ s=checkedAction(s,side,'item',0).state;
+ assert(usable(s,side,0));s=checkedAction(s,side,'item',0).state;
+ assert.equal(s.actor[side].hp,5);assert.deepEqual(s.queue,[0,1]);
+}
+console.log('PASS:',lensMedChecks,'mixed-load lens then med transactions, full-health protection, online-state compatibility.');
