@@ -2,7 +2,7 @@ import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
 import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.15";
-import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.16";
+import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.17";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.10';
@@ -21,7 +21,7 @@ const ROOMDATA=[
  {accent:0xc87851,wall:0x695048,light:0xd98677,sign:'ГАЗЯВА • 02',weapon:'sniper',label:'СНАЙПЕРСКОЕ РУЖЬЁ',sub:'ГАЗЯВА',floor:0x35312d},
  {accent:0x4ea950,wall:0x263e27,light:0x76f36a,sign:'ПОСТ 139 • 03',weapon:'rifle',label:'КАЛАШ',sub:'ПОСТ 139',floor:0x303d31},
  {accent:0x815bda,wall:0x332445,light:0x9861ff,sign:'АРЕНА • 04',weapon:'cannon',label:'ПУШКА',sub:'АРЕНА',floor:0x383044},
- {accent:0xce4b39,wall:0x3e2824,light:0xff7255,sign:'ОТДЕЛЕНИЕ 141 • 05',weapon:'shotgun',label:'ДРОБОВИК',sub:'ОТДЕЛЕНИЕ 141',floor:0x332a28}
+ {accent:0xce4b39,wall:0x4e201d,light:0xff694c,sign:'ОТДЕЛЕНИЕ 141 • 05',weapon:'shotgun',label:'ДРОБОВИК',sub:'ОТДЕЛЕНИЕ 141',floor:0x332a28}
 ];
 const texCache={},matCache={},geocache={};
 function srand(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
@@ -87,11 +87,11 @@ function duplicateTemplate(template){let n=template.clone(true);n.traverse(o=>{i
 function tableSurface(stage){
  let key='table-surface-'+stage;if(matCache[key])return matCache[key];
  let cn=document.createElement('canvas');cn.width=1536;cn.height=1152;let ctx=cn.getContext('2d'),rng=srand(913+stage);
- let base=noiseTexture('wood',stage===0?0x79604a:0x49302e).image;
+ let base=noiseTexture('wood',stage===0?0x79604a:stage===4?0x67493c:0x49302e).image;
  for(let x=0;x<cn.width;x+=384)for(let y=0;y<cn.height;y+=384)ctx.drawImage(base,x,y,384,384);
  for(let i=0;i<1800;i++){let x=rng()*cn.width,y=rng()*cn.height;ctx.fillStyle=rng()<.5?'rgba(26,13,9,.16)':'rgba(220,180,144,.11)';ctx.fillRect(x,y,1+rng()*3,3+rng()*45)}
- if(stage===1){
-  ctx.strokeStyle='rgba(201,154,132,.57)';ctx.lineWidth=3;for(let x=0;x<=6;x++){let xx=cn.width*x/6;ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,cn.height);ctx.stroke();}for(let y=0;y<=4;y++){let yy=cn.height*y/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(cn.width,yy);ctx.stroke();}
+ if(stage===1||stage===4){
+  ctx.strokeStyle=stage===4?'rgba(211,171,139,.55)':'rgba(201,154,132,.57)';ctx.lineWidth=stage===4?2:3;for(let x=0;x<=6;x++){let xx=cn.width*x/6;ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,cn.height);ctx.stroke();}for(let y=0;y<=4;y++){let yy=cn.height*y/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(cn.width,yy);ctx.stroke();}
  }
  if(stage===0){
   // Rough hand-scrawled numbers, paint smears and tally marks; original artwork.
@@ -108,21 +108,21 @@ function tableSurface(stage){
  return matCache[key]=new T.MeshStandardMaterial({map:tx,roughness:.95,metalness:0});
 }
 function makeTable(p,accent,stage){let g=group(p,0,0,0);let wood=mat(0x46352c,.92,.05,'wood'),trim=mat(0x573b2b,.8,.24,'metal');bevel(g,4.65,.18,3.46,.035,wood,0,.99,0);
- box(g,4.53,.045,3.34,mat(0x55453d,.93,0,'wood'),0,1.096,0);if(stage===0||stage===1){let top=mesh(g,new T.PlaneGeometry(4.529,3.339),tableSurface(stage),0,1.1195,0,-Math.PI/2);top.castShadow=false;top.name='RoomTableSurface'}let frame=mat(0x252326,.65,.45,'metal');for(let x of [-2.32,2.32]){bevel(g,.105,.15,3.52,.02,trim,x,1.14,0);for(let z of [-1.62,-.65,.65,1.62])screw(g,x,1.23,z)}
+ box(g,4.53,.045,3.34,mat(0x55453d,.93,0,'wood'),0,1.096,0);if(stage===0||stage===1||stage===4){let top=mesh(g,new T.PlaneGeometry(4.529,3.339),tableSurface(stage),0,1.1195,0,-Math.PI/2);top.castShadow=false;top.name='RoomTableSurface'}let frame=mat(0x252326,.65,.45,'metal');for(let x of [-2.32,2.32]){bevel(g,.105,.15,3.52,.02,trim,x,1.14,0);for(let z of [-1.62,-.65,.65,1.62])screw(g,x,1.23,z)}
  for(let z of [-1.73,1.73]){bevel(g,4.75,.15,.1,.02,trim,0,1.14,z);for(let x of [-2.15,-.7,.7,2.15])screw(g,x,1.23,z)}
  for(let x of [-2.05,2.05])for(let z of [-1.40,1.4]){box(g,.15,1,.15,frame,x,.5,z);box(g,.24,.055,.23,frame,x,.025,z)}
  // recessed inlays distinguish each player's strip
- if(stage!==1)for(let z of [-.97,.97]){mark(g,4.17,.012,0xbb8b69,0,z,1.123);mark(g,4.17,.013,0xbb8b69,0,z+(z>0?.51:-.51),1.123)}
- if(stage!==1)for(let x of [-1.95,-.85,.85,1.95]){mark(g,.012,1.1,0xa18b70,x,.99,1.123);mark(g,.012,1.1,0xa18b70,x,-.99,1.123)}
+ if(stage!==1&&stage!==4)for(let z of [-.97,.97]){mark(g,4.17,.012,0xbb8b69,0,z,1.123);mark(g,4.17,.013,0xbb8b69,0,z+(z>0?.51:-.51),1.123)}
+ if(stage!==1&&stage!==4)for(let x of [-1.95,-.85,.85,1.95]){mark(g,.012,1.1,0xa18b70,x,.99,1.123);mark(g,.012,1.1,0xa18b70,x,-.99,1.123)}
  return g}
-function fixture(p,x,y,z,col){
+function fixture(p,x,y,z,col,glassColor=col){
  const g=group(p,x,y,z);g.name='WallLantern';g.userData.lantern=true;
  box(g,.26,.45,.085,RUST(),0,0,-.013);
  // One hollow rectangular frame, not four intersecting coplanar metal boxes.
  const frame=new T.Shape();frame.moveTo(-.12,-.20);frame.lineTo(.12,-.20);frame.lineTo(.12,.20);frame.lineTo(-.12,.20);frame.closePath();
  const hole=new T.Path();hole.moveTo(-.090,-.164);hole.lineTo(-.090,.164);hole.lineTo(.090,.164);hole.lineTo(.090,-.164);hole.closePath();frame.holes.push(hole);
  const rim=mesh(g,new T.ExtrudeGeometry(frame,{depth:.105,bevelEnabled:false,steps:1}),METAL(),0,0,.035);rim.name='LanternContinuousFrame';
- const glass=bevel(g,.174,.322,.032,.009,glow(col,1.5),0,0,.108);glass.name='LanternGlass';
+ const glass=bevel(g,.174,.322,.032,.009,glow(glassColor,1.5),0,0,.108);glass.name='LanternGlass';
  // Avoid moving self-shadow acne next to very bright emissive glass.
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.userData.lanternPart=true}});
  const light=new T.PointLight(col,4,4.8,1.8);light.position.set(0,0,.22);g.add(light);
@@ -343,6 +343,96 @@ function arenaDecor(p){
  let podium=group(g,-3.36,0,-3.10);bevel(podium,.55,.94,.54,.035,dark,0,.49,0);sign(podium,'I',.28,.26,0,.56,.29,{fg:'#e2bd76',size:100,crisp:true});
  return g
 }
+// Final room: every shelf object is independent, three-dimensional scenery.
+// The empty right-hand aisle and the character's space are kept free of furniture.
+function glebDecor(p){
+ const g=group(p);g.name='GlebInterior';
+ const iron=mat(0x282226,.88,.34,'metal'),walnut=mat(0x664238,.91,.05,'wood'),edge=mat(0x9a6e50,.86,.04,'wood'),cream=mat(0xc0ad95,.86,0,'wall'),black=mat(0x201c1c,.89,.1),gold=BRASS();
+ const shelf=group(g,-2.62,0,-3.93);shelf.name='GlebDisplayShelf';
+ // Broad sturdy shelves beneath a steel frame; contents never touch the posts or the shelf above.
+ for(const x of [-.90,.90])for(const z of [-.32,.32])box(shelf,.065,2.77,.065,iron,x,1.385,z);
+ for(const y of [.22,.83,1.44,2.04,2.68]){bevel(shelf,1.84,.075,.73,.015,walnut,0,y,0);box(shelf,1.77,.03,.021,edge,0,y-.012,.369)}
+ for(const x of [-.88,.88])box(shelf,.035,2.45,.036,iron,x,1.44,-.38);
+ // Stock car, metallic paint, sculpted cabin, separate wheels and transparent-looking windows.
+ const car=group(shelf,-.21,2.735,.015);car.name='GlebModelCar';car.rotation.y=-.12;
+ const paint=mat(0x9a9da0,.4,.58,'metal'),rubber=mat(0x222020,.96,.02),glass=mat(0x253644,.21,.6),chrome=mat(0xa6a6a0,.28,.8);
+ bevel(car,1.19,.145,.41,.035,paint,0,.138,0);bevel(car,1.22,.055,.424,.016,iron,0,.085,0);bevel(car,.51,.125,.36,.025,paint,-.08,.262,0);
+ // A sloped window band follows the roof rather than floating over it.
+ bevel(car,.48,.079,.367,.014,glass,-.08,.261,0);
+ for(const x of [-.35,.20]){let win=box(car,.017,.108,.335,glass,x,.244,0,0,0,x<0?-.49:.53);win.name='ModelCarWindshield'}
+ bevel(car,.45,.045,.36,.012,paint,-.08,.322,0);for(const x of [-.08,.04])for(const z of [-.187,.187])box(car,.018,.081,.013,paint,x,.261,z);
+ for(const x of [-.39,.38])for(const z of [-.22,.22]){cyl(car,.108,.108,.058,rubber,x,.108,z,Math.PI/2,0,0,18);cyl(car,.069,.069,.011,chrome,x,.108,z+Math.sign(z)*.033,Math.PI/2,0,0,14);for(let n=0;n<6;n++){let a=n*Math.PI/3;box(car,.048,.009,.009,iron,x+.032*Math.cos(a),.108+.032*Math.sin(a),z+Math.sign(z)*.040,0,0,a)}}
+ for(const z of [-.135,.135]){box(car,.022,.038,.088,mat(0xe4d5b9,.35,.3),.599,.158,z);box(car,.023,.042,.087,mat(0xaa2f23,.45,.2),-.598,.159,z)}
+ box(car,.02,.067,.17,iron,.609,.117,0);for(const z of [-.19,.19])bevel(car,.34,.018,.012,.003,chrome,-.03,.168,z);
+ // Potted trailing ivy, arranged outside the car's silhouette.
+ const ivy=group(shelf,.67,2.72,.085);ivy.name='GlebIvy';const leaf=mat(0x395b28,.92),leafLight=mat(0x6a8240,.94),pot=mat(0x826550,.95,0,'wall');
+ cyl(ivy,.122,.091,.205,pot,0,.102,0,0,0,0,14);cyl(ivy,.112,.112,.015,black,0,.205,0);ring(ivy,.116,.016,pot,0,.207,0,Math.PI/2);
+ const r=srand(14105);for(let j=0;j<4;j++){let points=[[0,.20,0]];for(let n=0;n<7;n++){let x=.05+j*.035+.04*Math.sin(n*.8+j),y=.26-n*.108,z=.05+.035*j+.043*n+.018*Math.cos(n);points.push([x,y,z]);let l=ell(ivy,x+(n%2?-.048:.05),y,z+.035,.064,.03,.035,n%2?leaf:leafLight,8,6);l.rotation.z=(n%2?1:-1)*.65}cable(ivy,points,0x40572b,.008)}
+ // Two original little collectible figures on the open central shelf.
+ function collectible(name,x,red){
+  const q=group(shelf,x,2.084,.11);q.name=name;const skin=mat(red?0xc29976:0xefc69a,.95),shirt=mat(red?0xb83c25:0x315e8b,.9),trousers=mat(red?0x30546f:0x4a4240,.92),hair=mat(red?0x6e3d21:0x49382a,.94);
+  for(const a of [-1,1]){bevel(q,.09,.06,.12,.016,black,a*.070,.03,.014);bevel(q,.08,.105,.08,.013,trousers,a*.069,.104,0)}
+  bevel(q,.205,.157,.128,.03,shirt,0,.225,0);
+  for(const a of [-1,1]){let arm=link(q,[a*.105,.278,0],[a*.155,.186,.035],.040,.033,shirt,9);ell(q,a*.157,.18,.043,.039,.037,.036,skin,9,6)}
+  ell(q,0,.386,0,.139,.144,.123,skin,13,9);ell(q,0,.455,-.016,.14,.083,.12,hair,12,8);
+  for(const a of [-1,1]){ell(q,a*.13,.390,0,.027,.039,.025,skin,8,6);ell(q,a*.049,.39,.112,.022,.023,.011,black,9,6);ell(q,a*.045,.397,.121,.006,.007,.004,cream,6,5)}
+  ell(q,0,.352,.121,.034,.010,.008,mat(0x6a463c,.85),8,5);
+  if(red){for(let i=0;i<5;i++){let f=ell(q,(i-2)*.049,.493+(.04*(1-Math.abs(i-2)/2)),.006,.044,.069,.048,hair,8,6);f.rotation.z=(i-2)*-.3}box(q,.14,.031,.023,gold,0,.254,.071)}
+  else{ell(q,-.058,.44,.067,.086,.049,.067,hair,10,7);ell(q,.075,.441,.047,.067,.055,.075,hair,10,7);box(q,.092,.032,.019,cream,0,.247,.067)}
+ }
+ collectible('GlebFigureRed',-.48,true);collectible('GlebFigureBlue',.19,false);
+ const can=group(shelf,.64,2.084,.04);cyl(can,.068,.068,.25,mat(0x802620,.6,.22,'metal'),0,.125,0);cyl(can,.069,.069,.012,chrome,0,.255,0);ring(can,.050,.007,chrome,0,.264,0,Math.PI/2);sign(can,'141',.12,.08,0,.14,.069,{bg:'#5b2523',fg:'#dbbba0',size:48,crisp:true});
+ // Glass fish bowl: gravel, aquatic plants, a little orange fish and a real transparent shell.
+ const tank=group(shelf,-.33,1.49,.08);tank.name='GlebFishBowl';
+ const gravel=mat(0x8e7252,.97,0,'wall'),water=new T.MeshPhysicalMaterial({color:0x4e8c82,transparent:true,opacity:.22,roughness:.17,metalness:.1,depthWrite:false}),shell=new T.MeshPhysicalMaterial({color:0xc2e0d9,transparent:true,opacity:.23,roughness:.09,metalness:.14,depthWrite:false,side:T.DoubleSide});
+ let profile=[new T.Vector2(.03,0),new T.Vector2(.17,.007),new T.Vector2(.224,.055),new T.Vector2(.262,.145),new T.Vector2(.244,.265),new T.Vector2(.182,.355),new T.Vector2(.147,.385)];
+ cyl(tank,.174,.164,.027,gravel,0,.028,0,0,0,0,22);for(let n=0;n<26;n++){let a=r()*6.28,rad=Math.sqrt(r())*.15;ell(tank,Math.cos(a)*rad,.05,Math.sin(a)*rad,.028,.018,.025,n%3?gravel:cream,7,5)}
+ for(let i=0;i<5;i++){let x=(i-2)*.055,z=-.065;for(let j=0;j<4;j++){let l=ell(tank,x+.014*Math.sin(j),.068+j*.043,z,.020,.071,.015,j%2?leaf:leafLight,7,5);l.rotation.z=(i-2)*.21+j*.12}}
+ const fish=group(tank,.070,.19,.076);fish.rotation.y=-.3;let orange=mat(0xdd8a32,.82);ell(fish,0,0,0,.076,.041,.030,orange,10,7);let tail=ell(fish,-.083,0,0,.032,.055,.014,orange,6,5);tail.rotation.z=.16;ell(fish,.045,.008,.027,.009,.009,.007,black,7,5);
+ cyl(tank,.236,.227,.006,water,0,.245,0,0,0,0,32).castShadow=false;
+ let bowl=mesh(tank,new T.LatheGeometry(profile,32),shell);bowl.castShadow=false;bowl.receiveShadow=false;bowl.renderOrder=2;
+ ring(tank,.147,.009,cream,0,.385,0,Math.PI/2,0,0,28);ring(tank,.165,.009,chrome,0,.017,0,Math.PI/2,0,0,26);
+ // An original framed portrait on the little shelf shares the game's character art.
+ const snapshot=group(shelf,.48,1.66,.08);snapshot.name='GlebShelfPhoto';snapshot.rotation.z=-.09;
+ bevel(snapshot,.33,.365,.05,.01,edge);mesh(snapshot,new T.PlaneGeometry(.275,.30),new T.MeshStandardMaterial({map:portraitTexture('gleb'),color:0xa99a8f,roughness:.86}),0,0,.031);
+ box(snapshot,.075,.20,.035,iron,0,-.08,-.09,.38,0,0);
+ for(let i=0;i<3;i++){bevel(shelf,.37,.075,.39,.009,mat([0x665145,0x3c3934,0x7d483a][i],.94,0,'wood'),.12+i*.07,.904+i*.08,-.04)}
+ // Low wall-mounted, open cubby cabinet on the left side, with books and cups.
+ const cubby=group(g,-4.04,2.03,-2.62);cubby.name='GlebWallCabinet';cubby.rotation.y=Math.PI/2;
+ const pale=mat(0x93806a,.94,0,'wood'),inside=mat(0x59483c,.94,0,'wood');
+ box(cubby,1.54,.99,.053,inside,0,0,-.193);for(const x of [-.77,.77])bevel(cubby,.075,1.04,.43,.012,pale,x,0,0);for(const y of [-.52,0,.52])bevel(cubby,1.53,.061,.43,.009,pale,0,y,0);box(cubby,.054,.99,.41,pale,0,0,0);for(const a of [-1,1])for(const y of [-.54,.54])screw(cubby,a*.61,y,.224,Math.PI/2);
+ for(let i=0;i<4;i++){let h=.25+(i%3)*.06;box(cubby,.115,h,.21,mat([0x6c2d27,0x423e39,0x88735b,0x514b44][i],.93,0,'wall'),-.65+i*.147,.035+h/2,-.01,0,0,i===3?.10:0);for(let k of [.1,.83])box(cubby,.10,.018,.012,cream,-.65+i*.147,.035+h*k,.101)}
+ for(let i=0;i<3;i++){let x=.22+i*.18;cyl(cubby,.069,.066,.235,mat([0x746c5d,0x6c3128,0x777b76][i],.74,.22,'metal'),x,.148,.025);cyl(cubby,.071,.071,.017,chrome,x,.27,.025)}
+ for(let i=0;i<3;i++)bevel(cubby,.43,.067,.27,.012,mat([0x8b7b62,0x654b3e,0x456064][i],.95,0,'wood'),.35,-.455+i*.07,.014);
+ cyl(cubby,.09,.07,.17,cream,-.40,-.40,.035);ring(cubby,.060,.012,cream,-.307,-.40,.035,0,0,0,16);
+ // A distinct, original vintage crime-poster, in the same position and tone as the reference.
+ const poster=group(g,1.68,2.56,-4.40);poster.name='GlebNoirPoster';poster.rotation.z=-.026;
+ bevel(poster,.99,1.35,.065,.016,walnut);
+ const cn=document.createElement('canvas');cn.width=640;cn.height=900;const c=cn.getContext('2d');
+ c.fillStyle='#be9a71';c.fillRect(0,0,640,900);const grad=c.createLinearGradient(0,0,640,900);grad.addColorStop(0,'#e1c49b');grad.addColorStop(.58,'#b49575');grad.addColorStop(1,'#634438');c.fillStyle=grad;c.fillRect(21,21,598,858);
+ for(let n=0;n<1900;n++){c.fillStyle=n%2?'rgba(75,35,25,.07)':'rgba(250,220,165,.10)';c.fillRect(r()*640,r()*900,2+r()*22,2+r()*9)}
+ c.fillStyle='#6b251d';c.font='bold 100px serif';c.textAlign='center';c.fillText('СЕМЬЯ',320,160,554);c.font='bold 30px monospace';c.fillText('ОТДЕЛЕНИЕ 141',320,211);
+ // Hand-drawn suited figure and distant city, not a copied TV-series graphic.
+ for(let n=0;n<11;n++){let x=30+n*55,h=80+r()*180;c.fillStyle='#8c6954';c.fillRect(x,680-h,38,h);for(let j=0;j<4;j++){c.fillStyle='#c29d6e';c.fillRect(x+8,680-h+16+j*25,6,9)}}
+ c.fillStyle='#302423';c.beginPath();c.moveTo(117,797);c.lineTo(156,540);c.lineTo(229,428);c.lineTo(246,405);c.lineTo(394,405);c.lineTo(445,450);c.lineTo(497,544);c.lineTo(533,797);c.closePath();c.fill();
+ c.fillStyle='#744b36';c.beginPath();c.ellipse(319,339,79,112,-.055,0,6.283);c.fill();c.fillStyle='#2d211b';c.beginPath();c.ellipse(319,300,85,73,-.12,3.0,6.4);c.fill();c.fillRect(257,330,118,22);c.fillStyle='#b59577';c.beginPath();c.moveTo(256,437);c.lineTo(320,587);c.lineTo(383,437);c.lineTo(320,475);c.closePath();c.fill();c.fillStyle='#71362a';c.beginPath();c.moveTo(310,470);c.lineTo(331,470);c.lineTo(345,569);c.lineTo(320,601);c.lineTo(299,568);c.closePath();c.fill();
+ c.fillStyle='#dfb78a';c.font='bold 30px serif';c.fillText('НИКТО НЕ УХОДИТ ПРОСТО ТАК',320,835,550);
+ const tx=new T.CanvasTexture(cn);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;
+ const art=mesh(poster,new T.PlaneGeometry(.935,1.29),new T.MeshStandardMaterial({map:tx,roughness:.88}),0,0,.04);art.name='GlebNoirPosterFace';art.castShadow=false;
+ // White compact desktop tower on an attached side console beneath the moving TV.
+ const pc=group(g,3.84,.87,-2.15);pc.name='GlebComputer';pc.rotation.y=-.58;
+ const pearl=mat(0x9f9994,.63,.24,'metal'),cool=glow(0x499bef,.85);
+ bevel(pc,.68,.70,.65,.045,pearl,0,.35,0);bevel(pc,.61,.62,.035,.025,mat(0xb5b0a7,.64,.20,'metal'),0,.35,.342);
+ cyl(pc,.102,.102,.018,black,-.176,.47,.368,Math.PI/2,0,0,24);ring(pc,.103,.015,cool,-.176,.47,.385,0,0,0,28);box(pc,.115,.038,.017,black,.155,.48,.372);
+ box(pc,.60,.028,.015,cool,0,.205,.373);box(pc,.015,.028,.59,cool,.333,.205,0);for(let i=0;i<6;i++)box(pc,.019,.027,.37,iron,.338,.42+i*.028,-.02);
+ for(let n=0;n<5;n++)box(pc,.42,.009,.024,iron,0,.706,-.17+n*.06);
+ // Keep the side console inside the wall bay and outside the right-hand walking path.
+ let stand=group(g,3.86,0,-2.15);stand.name='GlebComputerStand';bevel(stand,.92,.07,.98,.014,walnut,0,.84,0);for(let z of [-.32,.32])link(stand,[.40,.47,z],[-.28,.80,z],.026,.03,iron,8);
+ // No loose crates on the floor, no decorative objects on item pads.
+ // Batch static material groups without flattening named props or transparent glass.
+ batchMovingGroups(g);return g;
+}
+
 function buildRoom(i,enemyIndex=i){clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);let d=ROOMDATA[i];scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
  let wall=roomWallMaterial(d.wall,i===1),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
  box(room,9,.12,13,floor,0,-.07,.6);wallBox(room,6.9,4.2,.18,wall,-1.05,2.05,-4.75);wallBox(room,.69,4.2,.18,wall,4.15,2.05,-4.75);wallBox(room,1.42,1.45,.18,wall,3.07,3.47,-4.75);for(let x of [-4.47,4.47])wallBox(room,.18,4.2,9.3,wall,x,2.05,-.2);box(room,9,.15,9.3,beam,0,4.2,-.2);
@@ -368,13 +458,13 @@ function buildRoom(i,enemyIndex=i){clearHorror();leylaPet=null;leylaPets=[];clea
  bevel(header,2.88,.32,.075,.014,mat(0x302722,.9,.15,'wood'));
  for(let x of [-1.12,1.12])link(header,[x,.14,-.02],[x,.65,-.02],.012,.012,METAL(),8);
  const label=sign(header,d.sign,2.78,.26,0,0,.048,{w:2048,h:224,bg:'#29211d',fg:'#f0dcc1',border:'#92755f',size:146,font:'Arial, sans-serif',crisp:true});label.name='RoomSign';
- fixture(room,-4.06,3.28,-4.43,d.light);fixture(room,4.06,3.28,-4.43,d.light);
+ fixture(room,-4.06,3.28,-4.43,d.light,i===4?0xffd3aa:d.light);fixture(room,4.06,3.28,-4.43,d.light,i===4?0xffd3aa:d.light);
  cable(room,[[-4.3,3.96,-4.45],[-2.8,4.06,-4.4],[-1.3,4.08,-4.43],[.8,4.08,-4.45],[3.1,4.06,-4.42]],0x231e1f,.03);
  if(i===2){let cab=cabinet(room,0,-4.1,3.3);screenProp(room,-.6,1.48,-4.12,.98,.67,'ПОСТ 139');pc(room,.78,1.04,-4.08,0x63dc55);let s=shelf(room,-3.08,-4.15);for(let a=0;a<3;a++)crate(s,-.5+a*.48,.94,0,.36,.28,.39);for(let xx of [-1.46,1.5]){box(room,.18,.35,.17,glow(0x71ed5b,1.2),xx,1.32,-3.92);let l=new T.PointLight(0x66ee58,2.6,3);l.position.set(xx,1.48,-3.8);room.add(l)}}
  else if(i===3){/* custom scene after common batching */}
  else if(i===1){/* Scene attached after common room batching. */}
  else if(i===0){/* custom scene after common batching */}
- else{let s=shelf(room,-2.9,-4.18);for(let j=0;j<3;j++)crate(s,-.35+j*.38,1.72,0,.32,.29,.43);cabinet(room,0,-4.1,2.6);screenProp(room,.1,1.46,-4.1,.92,.65,'141');let bag=makeProp('bag');bag.position.set(-.8,1.08,-3.95);room.add(bag);sign(room,'ВЫХОД ЗАПЕРТ',1.25,.25,3.03,2.89,-4.48,{fg:'#f35e45',emit:.65,size:40})}
+ else if(i===4){sign(room,'ВЫХОД ЗАПЕРТ',1.22,.24,3.07,2.87,-4.43,{fg:'#f35e45',emit:.65,size:40,crisp:true})}
  // rails, vent and floor grime
  box(room,.94,.46,.075,BLACK(),-2.8,.46,-4.52);for(let j=0;j<7;j++)box(room,.83,.023,.04,RUST(),-2.8,.28+j*.06,-4.46);
  // The side walls are complete scenery, visible when the player turns their head.
@@ -383,10 +473,10 @@ function buildRoom(i,enemyIndex=i){clearHorror();leylaPet=null;leylaPets=[];clea
   let x=sx*4.32;if(i!==1){for(let y of [.48,2.89])link(room,[x,y,-3.9],[x,y,3.72],.055,.055,sideSteel,14);
   for(let z of [-3.6,-1.7,.3,2.6]){let pipe=ring(room,.067,.017,RUST(),x,2.89,z,0,0,0,12);box(room,.12,.17,.13,sideSteel,x,2.82,z)}
   let cab=group(room,sx*4.17,0,.8);cab.rotation.y=-sx*Math.PI/2;bevel(cab,.8,1.28,.25,.035,sideSteel,0,1.14,0);bevel(cab,.64,.48,.035,.02,BLACK(),0,1.39,.14);for(let n=0;n<5;n++)box(cab,.55,.033,.035,RUST(),0,1.20+n*.083,.167);for(let n=0;n<3;n++)cyl(cab,.035,.035,.03,glow(n===1?d.accent:0x49332b,n===1?.7:.15),-.18+n*.18,.88,.18,Math.PI/2);sign(cab,sx===1?'СЕКТОР 0'+(i+1):'НЕ ВХОДИТЬ',.59,.18,0,.66,.16,{size:35});}
-  let lamp=group(room,sx*4.22,3.28,3.55);lamp.rotation.y=-sx*Math.PI/2;fixture(lamp,0,0,0,d.light);
+  let lamp=group(room,sx*4.22,3.28,3.55);lamp.rotation.y=-sx*Math.PI/2;fixture(lamp,0,0,0,d.light,i===4?0xffd3aa:d.light);
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
- makeTable(room,d.accent,i);roomLights(d);mergeGeometryUnder(room,true);if(i===1)rostikDecor(room);if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
+ makeTable(room,d.accent,i);roomLights(d);mergeGeometryUnder(room,true);if(i===1)rostikDecor(room);if(i===4)glebDecor(room);if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
  monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
@@ -402,28 +492,33 @@ function makePlayerChair(p){
 }
 function monitor(p,accent,stage){
  // Lower the rear-wall monitor in Rostik's room so the suspended sign cannot hide its upper row.
- const rostik=stage===1,rx=2.16,ry=2.94,g=monitorRig=group(p,rostik?rx:2.96,rostik?ry:2.14,rostik?-4.25:-1.72);
- g.rotation.y=rostik?-.04:-.75;g.scale.setScalar(rostik?2.04:1.68);g.userData.wallMount='right';monitorSignature='';
+ const rostik=stage===1,gleb=stage===4,rx=2.16,ry=2.94,sideY=gleb?2.45:2.14,sideZ=gleb?-2.04:-1.72,g=monitorRig=group(p,rostik?rx:gleb?2.85:2.96,rostik?ry:sideY,rostik?-4.25:sideZ);
+ g.rotation.y=rostik?-.04:gleb?-.66:-.75;g.scale.setScalar(rostik?2.04:gleb?1.70:1.68);g.userData.wallMount='right';monitorSignature='';
  let m=mat(0x40322d,.77,.48,'metal');bevel(g,.99,.71,.30,.045,m);bevel(g,.88,.57,.035,.022,BLACK(),0,.01,.163);
  monitorCanvas=document.createElement('canvas');monitorCanvas.width=768;monitorCanvas.height=470;monitorTexture=new T.CanvasTexture(monitorCanvas);monitorTexture.colorSpace=T.SRGBColorSpace;
  let screen=new T.MeshBasicMaterial({map:monitorTexture});mesh(g,new T.PlaneGeometry(.81,.51),screen,0,.01,.209);
  for(let xx of [-.44,.44])for(let yy of [-.29,.29])screw(g,xx,yy,.177,Math.PI/2);
  box(g,.48,.42,.09,METAL(),0,0,-.19);for(let x of [-.19,.19])box(g,.055,.52,.11,RUST(),x,0,-.17);
  const mount=group(p);mount.name='RetractingTVMount';
- const anchor=rostik?new T.Vector3(rx,ry,-4.58):new T.Vector3(4.23,2.14,-1.72);
+ const anchor=rostik?new T.Vector3(rx,ry,-4.58):new T.Vector3(4.23,sideY,sideZ);
  if(rostik)box(mount,1.35,.17,.10,METAL(),rx-.36,ry,-4.60);
- else box(mount,.13,.47,.42,METAL(),4.25,2.14,-1.72);
+ else box(mount,.13,.47,.42,METAL(),4.25,sideY,sideZ);
  const rods=[cyl(mount,.057,.063,1,RUST(),0,0,0,0,0,0,12),cyl(mount,.051,.056,1,METAL(),0,0,0,0,0,0,12)];
  const joint=ell(mount,0,0,0,.083,.083,.083,METAL(),12,8),cords=[cyl(mount,.021,.021,1,BLACK(),0,0,0,0,0,0,8),cyl(mount,.021,.021,1,BLACK(),0,0,0,0,0,0,8)];
- monitorMount={rostik,anchor,rods,joint,cords,home:g.position.clone(),homeYaw:g.rotation.y,park:rostik?new T.Vector3(1.40,ry,-4.30):new T.Vector3(3.96,2.14,-1.72),parkYaw:rostik?0:-Math.PI/2};
+ monitorMount={rostik,gleb,anchor,rods,joint,cords,home:g.position.clone(),homeYaw:g.rotation.y,homeScale:g.scale.x,park:rostik?new T.Vector3(1.40,ry,-4.30):new T.Vector3(3.96,sideY,sideZ),parkYaw:rostik?0:-Math.PI/2};
  if(rostik)cable(p,[[rx,ry-.26,-4.54],[rx,2.37,-4.54],[rx,1.2,-4.53]],0x191718,.025);
- else cable(p,[[4.30,1.90,-1.72],[4.32,.48,-1.72],[4.32,.48,-3.85]],0x191718,.025);
+ else cable(p,[[4.30,sideY-.24,sideZ],[4.32,.48,sideZ],[4.32,.48,-3.85]],0x191718,.025);
  setMonitorPark(0);
 }
 function setMonitorPark(t){
  if(!monitorRig||!monitorMount)return;
- const m=monitorMount,g=monitorRig,u=T.MathUtils.clamp(t,0,1);
- g.position.copy(m.home).lerp(m.park,u);g.rotation.y=T.MathUtils.lerp(m.homeYaw,m.parkYaw,u);g.updateWorldMatrix(true,true);
+ const m=monitorMount,g=monitorRig,u=T.MathUtils.clamp(t,0,1);m.progress=u;
+ // Portrait screens have less horizontal space: fold the TV farther back, not over the opponent.
+ const narrow=m.gleb?1-T.MathUtils.smoothstep(camera.aspect,.52,.76):0;
+ const home=m.home.clone().lerp(new T.Vector3(2.62,2.52,-3.70),narrow);
+ const yaw=T.MathUtils.lerp(m.homeYaw,-.43,narrow);
+ g.scale.setScalar(T.MathUtils.lerp(m.homeScale,1.40,narrow));
+ g.position.copy(home).lerp(m.park,u);g.rotation.y=T.MathUtils.lerp(yaw,m.parkYaw,u);g.updateWorldMatrix(true,true);
  const end=g.localToWorld(new T.Vector3(0,0,m.rostik?-.12:-.22)),anchor=m.anchor.clone();
  // The wall bracket folds with the screen, rather than leaving a fixed rod in the hallway.
  const elbow=anchor.clone().lerp(end,.5);if(m.rostik)elbow.z+=.08;else elbow.z+=.22*(1-u)+.06;
@@ -1038,7 +1133,7 @@ function updateShotFx(now){let a=shotAnim;if(!a)return 0;let t=Math.max(0,(now-a
 function cleanAnim(keepVoice=false){clearHorror();resetHorrorTiming();phoneSpeaker.reset();if(!keepVoice)voices.reset();clearStory();opponentFallen=false;playerFallen=false;setMonitorPark(0);lastShotVisual=null;transitionAnim=null;clearBossReaction();blockVisualHold=null;for(let f of secondaryFx)releaseObjectFx(f);secondaryFx=[];clearEnemyAim();dropHeld(true);resetLook();if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}if(actorAnim?.prop&&!actorAnim.button)effectGroup?.remove(actorAnim.prop);actorAnim=null;for(const o of itemModels)o.visible=true;finishCharge()}
 function chosen(side,index){chosenObject=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index)||null}
 function applyGraphics(){if(!renderer)return;let q=settings.quality;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q==='low'?.78:q==='high'?1.5:1.05));renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMappingExposure=settings.brightness;renderer.setSize($('viewport').clientWidth,$('viewport').clientHeight,false);$('grain').style.opacity=settings.grain?.26:0;game.classList.toggle('no-motion',!settings.motion)}
-function sizeScene(){if(!renderer)return;let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=w/h<.85?82:w/h<1.3?68:59;camera.updateProjectionMatrix()}
+function sizeScene(){if(!renderer)return;let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=w/h<.85?82:w/h<1.3?68:59;camera.updateProjectionMatrix();if(monitorMount?.gleb)setMonitorPark(monitorMount.progress??0)}
 function initScene(){try{renderer=new T.WebGLRenderer({canvas:$('viewport'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;scene=new T.Scene();camera=new T.PerspectiveCamera(47,1,.12,40);camera.position.set(0,2.15,3.05);camera.lookAt(0,1.57,-1.05);scene.add(camera);setupViewRig();clock.start();sizeScene();applyGraphics();window.addEventListener('resize',sizeScene);setupLook();renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();$('fatal').textContent='Графический контекст потерян. Перезагрузите страницу.';$('fatal').hidden=false});requestAnimationFrame(frame);return true}catch(err){console.error(err);$('fatal').hidden=false;$('fatal').textContent='WebGL недоступен. Откройте файл в Chrome/Firefox с аппаратным ускорением.';return false}}
 function pick(event){let rect=$('viewport').getBoundingClientRect();mouse.x=(event.clientX-rect.left)/rect.width*2-1;mouse.y=-(event.clientY-rect.top)/rect.height*2+1;pointer.x=mouse.x;pointer.y=mouse.y;if(!scene||!camera)return null;raycaster.setFromCamera(mouse,camera);let hits=raycaster.intersectObjects(interact.filter(x=>x.visible),true);for(let h of hits){let o=ancestor(h.object);if(o)return o}return null}
 function pickMove(event){let n=performance.now();if(n-lastPickAt<32)return;lastPickAt=n;if(mode!=='play'||busy){hoverObject=null;$('hoverlabel').hidden=true;return}hoverObject=pick(event);let h=$('hoverlabel');if(hoverObject&&settings.tooltip){let d=hoverObject.userData.interaction;h.textContent=d.type==='item'?ITEMS[d.id].name:d.type==='weapon'?'Взять '+ROOMDATA[s.roomStage??s.stage].label.toLowerCase():CHAR[s.stage].title;h.style.left=Math.min(event.clientX+13,window.innerWidth-142)+'px';h.style.top=Math.max(15,event.clientY-37)+'px';h.hidden=false;$('viewport').style.cursor='pointer'}else{h.hidden=true;$('viewport').style.cursor='default'}}
@@ -2063,7 +2158,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="build-label">ПОСЛЕДНИЙ СТОЛ · 7.5.16</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="build-label">ПОСЛЕДНИЙ СТОЛ · 7.5.17</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
 function rulesMarkup(){
  const itemList=ids=>'<ul class="rules-items">'+ids.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul>';

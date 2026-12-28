@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,37);
+assert.equal(clips.length,49);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -188,20 +188,26 @@ const gb={stage:4},localGb={stage:2,online:true,localChar:4};
 assert.equal(glebVoiceCue(gb,'entry'),'gleb-entry');
 assert.equal(glebVoiceCue(localGb,'entry'),null);
 for(const [state,side] of [[gb,'e'],[localGb,'p']]){
- for(const item of ['candy','med']){
-  assert.equal(glebVoiceCue(state,'item',side,item),'gleb-'+item);
-  assert.equal(characterVoiceCue(state,'item',side,item),'gleb-'+item);
+ for(const item of ['candy','med','rocket','bag','helmet']){
+  assert.equal(glebVoiceCue(state,'item',side,item,null,()=>0),'gleb-'+item);
+  assert.equal(characterVoiceCue(state,'item',side,item,null,()=>0.5),'gleb-'+item+'-2');
+  let variants={['gleb-'+item]:0,['gleb-'+item+'-2']:0};for(let n=0;n<100;n++)variants[characterVoiceCue(state,'item',side,item,null,()=>(n+.5)/100)]++;
+  assert.deepEqual(Object.values(variants),[50,50]);
   assert.equal(glebVoiceCue(state,'item',side==='e'?'p':'e',item),null);
  }
  let counts={'gleb-beer-compote':0,'gleb-beer-pour':0};
  for(let i=0;i<1000;i++)counts[characterVoiceCue(state,'item',side,'beer',null,()=>(i+.5)/1000)]++;
  assert.deepEqual(counts,{'gleb-beer-compote':500,'gleb-beer-pour':500});
  assert.equal(glebVoiceCue(state,'item',side==='e'?'p':'e','beer'),null);
- assert.equal(glebVoiceCue({...state,winner:side},'outcome'),'gleb-win');
- assert.equal(glebVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome'),'gleb-loss');
+ assert.equal(glebVoiceCue({...state,winner:side},'outcome',null,null,null,()=>0),'gleb-win');
+ assert.equal(glebVoiceCue({...state,winner:side},'outcome',null,null,null,()=>.5),'gleb-win-2');
+ assert.equal(glebVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome',null,null,null,()=>0),'gleb-loss');
+ assert.equal(glebVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome',null,null,null,()=>.5),'gleb-loss-2');
+ const cuffing=side==='p'?'e':'p';assert.equal(glebVoiceCue(state,'item',cuffing,'cuffs',null,()=>0),'gleb-cuffs');assert.equal(characterVoiceCue(state,'item',cuffing,'cuffs',null,()=>.5),'gleb-cuffs-2');
+ assert.equal(glebVoiceCue(state,'item',side,'cuffs',null,()=>0),null);
 }
-assert.equal(characterVoiceCue({stage:4,online:true,localChar:0,winner:'p'},'outcome'),'gleb-loss');
-assert.equal(characterVoiceCue({stage:4,online:true,localChar:4,winner:'e'},'outcome'),'gleb-win');
+assert.equal(characterVoiceCue({stage:4,online:true,localChar:0,winner:'p'},'outcome',null,null,null,()=>0),'gleb-loss');
+assert.equal(characterVoiceCue({stage:4,online:true,localChar:4,winner:'e'},'outcome',null,null,null,()=>0),'gleb-win');
 assert.equal(characterVoiceCue({stage:0,online:true,localChar:4,winner:'e'},'outcome'),'win');
 const gHit={actor:'e',target:'p',v:1,loss:1};
 assert.equal(glebVoiceCue(gb,'emotion','e',null,gHit),'gleb-emotion');
@@ -211,7 +217,8 @@ assert.equal(glebVoiceCue({stage:3},'emotion','e',null,gHit),null);
 player.reset();player.setVolume(.5);assert(player.play('gleb-emotion'));assert(player.play('gleb-loss'));assert(!player.play('gleb-win'));assert(!player.play('gleb-med'));player.reset();
 assert.match(code,/if\(ms>0\)playCharacterVoice\('emotion','e',null,r\)/);
 assert.match(code,/if\(ms\)playCharacterVoice\('emotion','e',null,r\);await waitGameplay/);
-console.log('PASS: eight Gleb recordings; 50/50 beer phrases; correct entry, heal, applause, outcomes, online actors and terminal priority.');
+for(const term of ['gleb-win-2','gleb-loss-2']){player.reset();assert(player.play(term));assert(!player.play('gleb-rocket'));assert(!player.play('gleb-win'));}player.reset();
+console.log('PASS: 20 Gleb recordings; equal variant probabilities, item ownership, cuff recipients, and alternate terminal locks.');
 
 // Narek: confirmed Uga use and the actual outcome, regardless of online seat.
 const na={stage:3},localNa={stage:4,online:true,localChar:3};
@@ -228,7 +235,7 @@ for(const [state,side] of [[na,'e'],[localNa,'p']]){
 }
 assert.equal(characterVoiceCue({stage:3,online:true,localChar:0,winner:'p'},'outcome'),'narek-loss');
 assert.equal(characterVoiceCue({stage:3,online:true,localChar:3,winner:'e'},'outcome'),'narek-win');
-assert.equal(characterVoiceCue({stage:4,online:true,localChar:3,winner:'e'},'outcome'),'gleb-win');
+assert.equal(characterVoiceCue({stage:4,online:true,localChar:3,winner:'e'},'outcome',null,null,null,()=>0),'gleb-win');
 assert.equal(characterVoiceCue({stage:0,online:true,localChar:3,winner:'p'},'outcome'),'loss');
 assert.equal(characterVoiceCue({stage:2},'item','e','uga'),null);
 player.reset();player.setVolume(.5);assert(player.play('narek-entry'));assert(player.play('narek-uga'));assert(player.play('narek-loss'));assert(!player.play('narek-win'));assert(!player.play('narek-uga'));player.reset();

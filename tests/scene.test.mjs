@@ -137,6 +137,50 @@ for(let stage=0;stage<5;stage++){
   tickBossReaction(100+ms+1);
   assert(!bossReaction&&!reaction.paper.parent&&!reaction.words.parent,'Narek reaction cleans up');
  }
+
+ if(stage===4){
+  const decor=room.getObjectByName('GlebInterior');
+  assert(decor,'final room missing its custom interior');
+  const props=['GlebWallCabinet','GlebModelCar','GlebIvy','GlebFigureRed','GlebFigureBlue','GlebFishBowl','GlebShelfPhoto','GlebNoirPoster','GlebComputer','GlebDisplayShelf','GlebComputerStand'];
+  for(const name of props){const obj=decor.getObjectByName(name);assert(obj,'missing '+name);finite(obj);}
+  // Objects must not be in the table or in the player's physical access aisle.
+  const tableArea=new T.Box3(new T.Vector3(-2.39,0,-1.8),new T.Vector3(2.39,4,1.8));
+  for(const name of props){const box=new T.Box3().setFromObject(decor.getObjectByName(name));assert(!box.intersectsBox(tableArea),'decor on table '+name);}
+  const old=camera.clone(),screen=monitorRig.children.find(o=>o.isMesh&&o.material.map===monitorTexture);
+  const descendant=(o,g)=>{for(let q=o;q;q=q.parent)if(q===g)return true;return false};
+  function firstHit(dest){return new T.Raycaster(camera.position,dest.clone().sub(camera.position).normalize()).intersectObjects(room.children,true).find(h=>h.object.visible)}
+  // Every screen corner and player-health row must be visible at actual seated positions.
+  for(const aspect of [2.12,1.777,1.46,1.15,.75,.60,.52]){
+   const narrow=aspect<.85,z=narrow?3.75:aspect<1.25?3.45:aspect<1.65?3.20:3.04,y=narrow?2.36:2.16;
+   camera.aspect=aspect;camera.fov=narrow?82:aspect<1.3?68:59;camera.position.set(0,y,z);camera.lookAt(0,y-1.28,z-6);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+   setMonitorPark(0);scene.updateMatrixWorld(true);
+   for(let xx of [-.40,-.2,0,.2,.4])for(let yy of [-.25,0,.25]){
+    const dest=screen.localToWorld(new T.Vector3(xx,yy,0)),ndc=dest.clone().project(camera);
+    assert(Math.abs(ndc.x)<1.02&&Math.abs(ndc.y)<1.02,'Gleb TV clipped '+aspect+' '+ndc.toArray());
+    const hit=firstHit(dest);assert(hit?.object===screen,'Gleb TV blocked '+aspect+' '+hit?.object?.name+' '+hit?.object?.parent?.name);
+   }
+   if(aspect===1.777){
+    for(const name of props.slice(0,9)){
+     const obj=decor.getObjectByName(name),b=new T.Box3().setFromObject(obj),c=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3());let visible=0;
+     for(let xx of [-.30,0,.30])for(let yy of [-.25,0,.25]){
+      const dest=c.clone().add(new T.Vector3(xx*d.x,yy*d.y,0)),ndc=dest.clone().project(camera),hit=firstHit(dest);
+      if(Math.abs(ndc.x)<1&&Math.abs(ndc.y)<1&&hit&&descendant(hit.object,obj))visible++;
+     }
+     assert(visible>=(name==='GlebIvy'?3:7),'Gleb display obscured '+name+' '+visible);
+    }
+   }
+   // The monitor retracts before the player reaches it; all new furniture stays out of the walking path.
+   const colliders=['GlebComputer','GlebComputerStand','GlebWallCabinet','GlebDisplayShelf','GlebNoirPoster'].map(n=>new T.Box3().setFromObject(decor.getObjectByName(n)).expandByScalar(.20));
+   for(let n=0;n<=100;n++){
+    const t=n/100,pose=transitionPose('exit',t,z,y);setMonitorPark(T.MathUtils.smoothstep(t,0,.30));scene.updateMatrixWorld(true);
+    assert(!new T.Box3().setFromObject(monitorRig).expandByScalar(.20).containsPoint(pose.pos),'Gleb monitor blocks exit '+aspect+' '+t);
+    assert(colliders.every(b=>!b.containsPoint(pose.pos)),'Gleb furniture blocks exit '+aspect+' '+t);
+    const entry=transitionPose('entry',t,z,y);assert(colliders.every(b=>!b.containsPoint(entry.pos)),'Gleb furniture blocks entry '+aspect+' '+t);
+   }
+  }
+  camera.copy(old);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);setMonitorPark(0);scene.updateMatrixWorld(true);
+  console.log('PASS: Gleb original decor, visibility, mobile TV and unobstructed transitions.');
+ }
  if(stage===4){s.actor.e.shield=1;s.actor.e.armorId='helmet';updateEquipment(s);scene.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(equipped.helmet);assert(bb.getSize(new T.Vector3()).x>.68&&bb.getSize(new T.Vector3()).x<.95,'wearable helmet size');assert(equipped.helmet.parent===headPivot,'helmet on head');s.actor.e.shield=0;updateEquipment(s);assert(!equipped.helmet,'helmet removed');
  let r={actor:'p',target:'e',v:1,power:2,loss:2};assert(!beginBossReaction(4,r,100),'player damage must not trigger RPG');
  const clapDuration=beginBossReaction(4,{actor:'e',target:'p',v:1,loss:1},100);
