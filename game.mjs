@@ -1,3 +1,4 @@
+import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
 import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE} from "./story.mjs?v=7.5.8";
@@ -245,7 +246,7 @@ function rostikDecor(p){
  function cushion(x,y,z,rot,mt,art){
   let q=group(sofa,x,y,z);q.rotation.z=rot;
   bevel(q,.74,.66,.23,.10,mt);bevel(q,.69,.61,.09,.08,mt,0,0,.095);
-  if(art){let tex=portraitTextures[art]??=new T.TextureLoader().load(ASSETS[art]);tex.colorSpace=T.SRGBColorSpace;let m=new T.MeshBasicMaterial({map:tex,color:0xbb9a90,toneMapped:false});mesh(q,new T.PlaneGeometry(.53,.46),m,0,0,.148)}
+  if(art){let tex=portraitTexture(art);let m=new T.MeshBasicMaterial({map:tex,color:0xbb9a90,toneMapped:false});mesh(q,new T.PlaneGeometry(.53,.46),m,0,0,.148)}
   for(let xx of [-.31,.31])box(q,.021,.5,.015,cream,xx,0,.146);
   for(let yy of [-.28,.28])box(q,.54,.021,.015,cream,0,yy,.146);
   return q;
@@ -276,7 +277,7 @@ function rostikDecor(p){
  let tex=new T.CanvasTexture(cn);tex.colorSpace=T.SRGBColorSpace;mesh(poster,new T.PlaneGeometry(1.77,1.10),new T.MeshBasicMaterial({map:tex,toneMapped:false}),0,0,.037);
  let artwork=group(g,-.72,3.04,-4.40);artwork.rotation.z=-.14;artwork.name='RostikPicture';
  bevel(artwork,.91,.68,.075,.019,mat(0x8c6e57,.88,0,'wood'));
- let img=portraitTextures.rostik??=new T.TextureLoader().load(ASSETS.rostik);img.colorSpace=T.SRGBColorSpace;
+ let img=portraitTexture('rostik');
  mesh(artwork,new T.PlaneGeometry(.79,.56),new T.MeshStandardMaterial({map:img,color:0x7d6a64,roughness:.8}),0,0,.046);
  // Old black sunburst wall clock and a dim red strip beside the bookcase.
  let clock=group(g,.56,3.38,-4.39);clock.name='RostikWallClock';let metal=mat(0x262021,.9,.2);
@@ -492,6 +493,18 @@ function makeTarget(col){let g=group(null);cyl(g,.228,.247,.065,METAL(),0,.032,0
 // Each contour row records source image height, two silhouette edges and the front depth.
 // No cross-character texture or shape aliases are used.
 const portraitTextures={};
+function portraitTexture(id){
+ if(portraitTextures[id])return portraitTextures[id];
+ const loader=new T.TextureLoader();
+ // Rostik's model and room art share a self-contained, opaque JPEG. Retain the
+ // original WebP as a backup if decoding the embedded image fails.
+ const source=id==='rostik'?ROSTIK_PORTRAIT:ASSETS[id];
+ const tex=loader.load(source,undefined,undefined,id==='rostik'?()=>{
+  loader.load(ASSETS.rostik,backup=>{tex.image=backup.image;tex.needsUpdate=true;});
+ }:undefined);
+ tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ return portraitTextures[id]=tex;
+}
 const figWidth=1.18,figHeight=1.43,figBase=.945;
 const actorLook=[
  {id:'vitya',hair:0x30231e,skin:0x9b6b56,cloth:0x342c28,hood:true,neck:.521,hairEnd:.25,eye:.254,nose:.305,mouth:.378,head:[
@@ -575,8 +588,14 @@ function sculptSection(d,texture,isHead,cloth,skin,hair){
   }
   let shape=new T.Float32BufferAttribute(delta,3);shape.name='JawSnap';geo.morphAttributes.position=[shape];geo.morphTargetsRelative=true;
  }
- let front=new T.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.88,metalness:0,flatShading:false,side:T.DoubleSide,vertexColors:true,alphaTest:.07,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:isHead?.20:.13});
- let o=new T.Mesh(geo,[front,hair,skin,cloth]);o.castShadow=o.receiveShadow=true;return o;
+ let front=new T.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.88,metalness:0,flatShading:false,side:T.DoubleSide,vertexColors:true,alphaTest:d.id==='rostik'?0:.07,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:isHead?.20:.13});
+ let o=new T.Mesh(geo,[front,hair,skin,cloth]);o.castShadow=o.receiveShadow=true;
+ if(isHead){
+  o.name='CharacterHead';geo.computeBoundingBox();geo.computeBoundingSphere();
+  // This small articulated mesh must not disappear due to a stale culling bound.
+  o.frustumCulled=false;
+ }
+ return o;
 }
 function surfaceStroke(parent,d,pts,material,thick=.006){
  let verts=pts.map(([u,v])=>facePoint(d,u,v,.013));
@@ -623,14 +642,14 @@ function makeOpponent(i){
  if(d.id!==c.id)throw Error('Incorrect character art: '+c.id+' '+d.id);
  let root=group(null,0,1.10,-1.87);
  root.userData={character:c.id,art:d.id};
- let texture=portraitTextures[d.id]??=new T.TextureLoader().load(ASSETS[d.id]);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+ let texture=portraitTexture(d.id);
  let cloth=mat(d.cloth,.96,0,'wall'),skin=mat(d.skin,.89,0,'skin'),hair=mat(d.hair,.96,0,'wall');
  torso=group(root,0,0,0);
  torso.add(sculptSection(d,texture,false,cloth,skin,hair));
  // Neck is seated into the shoulder geometry instead of a floating cylinder.
  let neckY=(figBase-d.neck)*figHeight;
  ell(torso,0,neckY+.014,-.008,.109,.13,.113,skin,12,8);
- headPivot=group(torso,0,neckY,0);
+ headPivot=group(torso,0,neckY,0);headPivot.name='CharacterHeadPivot';
  headPivot.scale.set(1.065,1.065,1.015);
  headPivot.add(sculptSection(d,texture,true,cloth,skin,hair));
  addHeadFeatures(headPivot,d,i,hair,skin);
@@ -2040,7 +2059,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.10</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.11</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}streamCodeBuffer='';streamVersionTaps=0;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamTestMenu()}
 function unlockStreamTest(){
  if(mode!=='menu'||menuPaused||streamTestUnlocked)return;

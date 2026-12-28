@@ -1,12 +1,19 @@
 import * as THREE from '../lib/three.module.mjs';
 import * as rules from '../rules.mjs';
+import {ROSTIK_PORTRAIT} from '../rostik-portrait.mjs';
 import {BEER_DATA} from '../beer.mjs';
 import {freedomPose} from '../story.mjs';
 import {characterVoiceCue,ROSTIK_PHONE_INTRO_MS} from '../voice.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const require=createRequire(import.meta.url);
-const {createCanvas}=require('@napi-rs/canvas');
+const {createCanvas,loadImage}=require('@napi-rs/canvas');
+const portraitImage=await loadImage(Buffer.from(ROSTIK_PORTRAIT.split(',')[1],'base64'));
+if(portraitImage.width!==825||portraitImage.height!==1100)throw Error('Rostik texture decoding failed');
+const portraitCanvas=createCanvas(825,1100),portraitContext=portraitCanvas.getContext('2d');
+portraitContext.drawImage(portraitImage,0,0);
+const pixels=portraitContext.getImageData(0,0,825,1100).data;
+for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)throw Error('Rostik texture must be fully opaque');
 const els=new Map();
 const get=id=>{if(!els.has(id))els.set(id,{clientWidth:1366,clientHeight:768,style:{},classList:{toggle(){}}});return els.get(id)};
 globalThis.document={createElement(){return createCanvas(256,256)},getElementById:get};
@@ -43,6 +50,31 @@ for(let stage=0;stage<5;stage++){
  for(const a of [leftArm,rightArm]){
   const h=a.h;assert(h.getObjectByName('AnatomicalThumb'),'one sculpted thumb');
   for(let i=0;i<4;i++){const f=h.getObjectByName('AnatomicalFinger'+i);assert(f&&f.geometry.morphAttributes.position.length===1&&!f.material.flatShading,'continuous sculpted finger')}
+ }
+ const head=headPivot.getObjectByName('CharacterHead');
+ assert(head&&head.parent===headPivot&&head.visible&&!head.frustumCulled,'persistent head geometry '+stage);
+ assert(head.geometry.boundingBox&&head.geometry.boundingSphere&&head.geometry.boundingSphere.radius>0,'explicit head bounds '+stage);
+ assert(head.geometry.attributes.position.array.every(Number.isFinite),'finite head geometry '+stage);
+ if(stage===1){
+  assert(head.material[0].alphaTest===0&&head.material[0].map===portraitTexture('rostik'),'Rostik head stays opaque even while texture loads');
+  assert(head.material[0].map.userData.file===ROSTIK_PORTRAIT,'Rostik uses embedded opaque portrait');
+  const picture=room.getObjectByName('RostikPicture');assert(picture.children.some(o=>o.isMesh&&o.material.map===head.material[0].map),'wall art shares safe portrait');
+  const prevPos=camera.position.clone(),prevQ=camera.quaternion.clone(),prevAspect=camera.aspect,prevFov=camera.fov;
+  for(const aspect of [.52,.75,1.77]){
+   const narrow=aspect<.85;camera.aspect=aspect;camera.fov=narrow?82:59;camera.updateProjectionMatrix();
+   camera.position.set(0,narrow?2.36:2.16,narrow?3.75:3.04);
+   camera.lookAt(camera.position.clone().add(new T.Vector3(0,Math.sin(-.22),-Math.cos(-.22))));camera.updateMatrixWorld(true);
+   for(const pitch of [-.10,0,.14]){
+    headPivot.rotation.x=pitch;scene.updateMatrixWorld(true);
+    const face=head.localToWorld(new T.Vector3(...facePoint(actorLook[1],.50,.24)));
+    const ndc=face.clone().project(camera);
+    assert(Math.abs(ndc.x)<1&&Math.abs(ndc.y)<1,'Rostik head is in view '+aspect);
+    const ray=new T.Raycaster(camera.position,face.clone().sub(camera.position).normalize());
+    const hit=ray.intersectObjects(room.children,true).find(h=>h.object.visible);
+    assert(hit?.object===head,'Rostik head must be visible from seat '+aspect+' '+pitch+' '+hit?.object?.name);
+   }
+  }
+  headPivot.rotation.x=0;camera.position.copy(prevPos);camera.quaternion.copy(prevQ);camera.aspect=prevAspect;camera.fov=prevFov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);
  }
  // Hairstyle is part of the continuous portrait; no protruding detached lock meshes.
  headPivot.traverse(o=>{if(o.isMesh)assert(o.geometry.type!=='SphereGeometry','detached hair geometry room '+stage)});
@@ -351,5 +383,5 @@ let liveDisposed=false,hostDisposed=false;oldTorso.traverse(o=>{if(o.isMesh)o.ge
 hostGeo.addEventListener('dispose',()=>hostDisposed=true);host.dispose();assert(hostDisposed&&!liveDisposed,'story actor disposes its own geometry only');
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6,freedomPathChecks:603});
 `;
-const fn=new Function('THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS',...Object.keys(rules),code+'\n'+hostSrc+'\n'+test);
-fn(THREE,BEER_DATA,freedomPose,characterVoiceCue,ROSTIK_PHONE_INTRO_MS,...Object.values(rules));
+const fn=new Function('THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS','ROSTIK_PORTRAIT',...Object.keys(rules),code+'\n'+hostSrc+'\n'+test);
+fn(THREE,BEER_DATA,freedomPose,characterVoiceCue,ROSTIK_PHONE_INTRO_MS,ROSTIK_PORTRAIT,...Object.values(rules));
