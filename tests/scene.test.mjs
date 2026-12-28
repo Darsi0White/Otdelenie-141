@@ -16,7 +16,7 @@ const fullCode=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
 const hostSrc=fullCode.slice(fullCode.indexOf('function makeStreamHost('),fullCode.indexOf('let streamOverlaySignature='));
 const code=fullCode.split('const game=$(\'game\')')[0].replace(/^import .*$/gm,'');
 const test=`
-const settings={quality:'medium',brightness:1.04,motion:true,grain:true,tooltip:true};const game={classList:{toggle(){}}};let s=null,armed=false,mode='play',busy=false;
+const settings={quality:'medium',brightness:1.04,motion:true,grain:true,tooltip:true};const game={classList:{toggle(){},add(){},remove(){}}};let s=null,armed=false,mode='play',busy=false,demo=false;const sounds={},voiceGate={busy:false};let soundCalls=[];function sound(id){soundCalls.push(id)}function render(){if(s)syncScene(s)}
 function active(){return true}
 renderer={setPixelRatio(){},shadowMap:{},setSize(){},toneMappingExposure:1};scene=new T.Scene();camera=new T.PerspectiveCamera(59,1366/768,.05,50);camera.position.set(0,2.16,2.98);camera.lookAt(0,.82,-3.02);scene.add(camera);setupViewRig();camera.updateMatrixWorld(true);
 const assert=(v,msg)=>{if(!v)throw Error(msg)};
@@ -259,7 +259,7 @@ for(let [id,info] of Object.entries(ITEMS)){
  }
  if(info.kind==='heal'){assert(f.g.parent===(side==='p'?viewRig:effectGroup),'heal effect attached to wrong side');}if(id==='lens'){assert(f.chamber && f.shell.userData.shellType===result.reveals[0],'lens confirmed type');updateObjectFx(f.start+ms*.5);assert(f.shell.position.y>.14,'shell rises from chamber');}if(id==='leyla'){assert(f.dog&&leylaPet&&!leylaPet.visible,'dog jumps from shoulder');}
  for(let t=0;t<ms;t+=ms/24){updateObjectFx(f.start+t);finite(f.g);poses++}
- updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='vape')assert(!actorAnim&&!f.tool.parent,'phone call animation cleanup');if(id==='mirror')assert(!held&&f.video.disposed,'camera and dynamic LCD resources cleaned');if(id==='leyla')assert(leylaPet.visible,'dog returns to shoulder');count++;console.log('ITEM FX',id,'PASS');
+ updateObjectFx(f.start+ms+1);assert(!secondaryFx.length&&!f.g.parent,'effect cleanup '+id);if(id==='vape')assert(!actorAnim&&!f.tool.parent,'phone call animation cleanup');if(id==='mirror')assert(!held&&f.video.disposed,'camera and dynamic LCD resources cleaned');if(id==='leyla')assert(!leylaPets.some(p=>p.visible),'used dog item no longer represented on shoulders');count++;console.log('ITEM FX',id,'PASS');
 }
 // Camcorder: check every room and both last-cartridge colors with opposite first cartridge.
 for(let stage=0;stage<5;stage++)for(let v of [0,1]){
@@ -314,6 +314,23 @@ for(let i=0;i<5;i++){assert(nextRoomAfterVictory({stage:i,winner:'p'})===(i<4?i+
 camera.position.set(3.07,2.28,5.85);settleEntryCamera();assert(camera.position.distanceTo(new T.Vector3(0,2.16,3.04))<.001,'camera must snap directly to seat after entry');
 for(const type of ['entry','exit'])for(let i=0;i<=100;i++){let p=transitionPose(type,i/100);assert([...p.pos.toArray(),...p.look.toArray()].every(Number.isFinite),'transition path')};
 
+// Horror scenes use the same scene objects, never the rules engine.
+const seat=()=>new T.Vector3(0,2.16,3.04),forward=()=>new T.Vector3(0,-.22,-1).normalize();
+s=initial(2);replenish(s);s.actor.e.inv=['leyla','leyla','gpu'];s.actor.e.slots=[0,1,2];syncScene(s);scene.updateMatrixWorld(true);
+assert(leylaPets.length===2&&leylaPets.every(p=>p.visible),'two items, two shoulder dogs');
+assert(itemModels.filter(o=>o.name==='LeylaCollar').length===2,'two visible collars on table');
+let stateBefore=JSON.stringify(s),a=leylaPets[0],b=leylaPets[1];assert(beginHorror('leyla',0),'dog event starts');assert(!a.visible&&b.visible&&busy,'one dog runs, other stays');
+for(const ms of [300,1100,1600,2200,3200,4100,5100,5700,6199]){let pos=seat();tickHorror(ms,pos,forward(),.016);finite(horror.dog);if(ms===3200){assert(pos.y<.85&&horror.dog.position.y<.1,'under-table camera and dog');assert(soundCalls.filter(x=>x==='bark').length===1,'one bark cue');scene.updateMatrixWorld(true);const target=horror.dog.localToWorld(new T.Vector3(0,.24,.1));const hit=new T.Raycaster(pos,target.clone().sub(pos).normalize()).intersectObjects(room.children,true).find(hit=>{for(let q=hit.object;q;q=q.parent)if(!q.visible)return false;return true});assert(hit&&(()=>{for(let q=hit.object;q;q=q.parent)if(q===horror.dog)return true;return false})(),'dog visible under table, not hidden by chair or table '+hit?.object?.name+' '+hit?.point?.toArray())}}
+tickHorror(6200,seat(),forward(),.016);assert(!horror&&!busy&&a.visible&&b.visible&&JSON.stringify(s)===stateBefore,'dog returns, no inventory/ammo change');
+s.actor.e.inv=['leyla','gpu'];s.actor.e.slots=[0,2];syncScene(s);assert(leylaPets[0].visible&&!leylaPets[1].visible,'one remaining collar, one dog');s.actor.e.inv=['gpu'];s.actor.e.slots=[2];syncScene(s);assert(!leylaPets.some(p=>p.visible),'zero dogs when zero collars');
+s=initial(4);replenish(s);syncScene(s);scene.updateMatrixWorld(true);
+stateBefore=JSON.stringify(s);const glChair=opponentChair.position.clone(),glPos=opponent.position.clone();assert(beginHorror('gleb',0),'Gleb event starts');assert($('horror-black').style.opacity==='1'&&horror.lights.every(([l])=>l.intensity===0),'solid blackout');
+const glHorror=horror;
+tickHorror(1999,seat(),forward(),.016);assert($('horror-black').style.opacity==='1','two-second blackout');tickHorror(2000,seat(),forward(),.016);assert($('horror-black').style.opacity==='0'&&opponent.position.x>1.8&&glHorror.legs.visible,'Gleb near player');assert(opponentChair.position.equals(glChair),'chair stays behind table');tickHorror(4050,seat(),forward(),.016);assert($('horror-black').style.opacity==='1','second blackout');opponent.position.copy(glPos);tickHorror(4600,seat(),forward(),.016);assert(!glHorror.legs.visible&&$('horror-black').style.opacity==='0','returned to seat');tickHorror(5100,seat(),forward(),.016);assert(!horror&&!busy&&JSON.stringify(s)===stateBefore&&glHorror.lights.every(([l,n])=>l.intensity===n),'restore light and match');
+for(let stage=0;stage<5;stage++){s=initial(stage);replenish(s);syncScene(s);stateBefore=JSON.stringify(s);assert(beginHorror('door',0),'door event starts');const h=horror;tickHorror(2100,seat(),forward(),.016);assert(exitDoor.rotation.y<-.4&&h.hand.visible&&h.hand.parent===exitDoor.parent,'hand emerges from real door');finite(h.hand);scene.updateMatrixWorld(true);const center=h.fingers.getWorldPosition(new T.Vector3());assert(center.z>-4.7,'hand in doorway');
+ const ray=new T.Raycaster(seat(),center.clone().sub(seat()).normalize()),hit=ray.intersectObjects(room.children,true).find(hit=>{for(let q=hit.object;q;q=q.parent)if(!q.visible)return false;return true});
+ assert(hit&&(()=>{for(let q=hit.object;q;q=q.parent)if(q===h.hand)return true;return false})(),'door hand blocked in room '+stage+' by '+hit?.object?.name+' '+hit?.object?.parent?.name+' '+hit?.point?.toArray());tickHorror(4801,seat(),forward(),.016);assert(!horror&&!h.hand.parent&&Math.abs(exitDoor.rotation.y)<.01&&JSON.stringify(s)===stateBefore,'door restores and no rules change')}
+console.log('PASS horror scenes: timed lights, two collars, dog return, five doors, preserved state');
 // Actual Gleb room: the story's extended walk must clear the monitor and physical door.
 s=initial(4,false);syncScene(s);
 for(const depth of [3.04,3.45,3.75])for(let n=0;n<=200;n++){

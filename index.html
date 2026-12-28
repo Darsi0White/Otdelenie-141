@@ -36,6 +36,8 @@
 .game:not(.show-shortcuts) .hint{bottom:92px;right:24px;width:min(34%,300px)}
 @media(max-width:700px){.actionbar .btn{min-height:44px;max-width:45%;font-size:11px}.game:not(.show-shortcuts) .mid,.game:not(.show-shortcuts).armed .mid{bottom:78px}.game:not(.show-shortcuts) .hint{right:10px;width:min(58%,260px);bottom:90px}}
 
+#horror-black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:18}
+.game.horror-event .topbar,.game.horror-event .deck,.game.horror-event .foot,.game.horror-event .mid,.game.horror-event .hint{visibility:hidden}
 #cut-fade{position:absolute;inset:0;background:#030202;opacity:0;pointer-events:none;z-index:18}
 .game.cutscene .topbar,.game.cutscene .deck,.game.cutscene .foot,.game.cutscene .mid,.game.cutscene .hint{visibility:hidden}
 
@@ -102,7 +104,7 @@
 <aside id="hud" hidden></aside><aside id="online-chat" class="online-chat" hidden><div class="chat-head"><b>ЧАТ ДУЭЛИ</b><button id="chat-close" class="btn" aria-label="Закрыть чат">×</button></div><div id="chat-log" role="log" aria-live="polite"></div><form id="chat-form"><input id="chat-input" maxlength="240" autocomplete="off" placeholder="Сообщение…" aria-label="Сообщение"><button class="btn primary" type="submit">→</button></form><small id="chat-note" aria-live="polite"></small></aside>
 <aside id="health" class="sr-only" aria-live="polite"></aside><div class="mid"><span id="turn" class="turn">ОЖИДАНИЕ</span><div id="ammo-status" class="ammo-status" hidden></div><div id="next-shell" class="ammo-status chamber-status" hidden></div><div id="log" class="log" aria-live="polite"></div></div>
 <div class="deck"><div class="actionbar"><button id="self" class="btn" disabled>В СЕБЯ</button><button id="weapon" class="btn" hidden disabled>ОРУЖИЕ</button><button id="rival" class="btn" disabled>В СОПЕРНИКА</button></div><div id="items" class="itembar"></div></div><div class="foot">ПОТЯНИТЕ СЦЕНУ — ОСМОТР · F — ПРИМЕНИТЬ · R — ЦЕНТР · ESC — МЕНЮ</div><div id="hint" class="hint" hidden></div><div id="hoverlabel" class="hoverlabel" hidden></div>
-<div id="cinema" class="cinema"><div id="cinema-body" class="cinema-content"></div></div><div id="story-glare"></div><div id="cut-fade"></div><div id="story-ui" hidden><div id="stream-overlay" hidden>
+<div id="cinema" class="cinema"><div id="cinema-body" class="cinema-content"></div></div><div id="story-glare"></div><div id="cut-fade"></div><div id="horror-black" aria-hidden="true"></div><div id="story-ui" hidden><div id="stream-overlay" hidden>
  <div class="stream-live"><i></i>ЭФИР <small>Глеб</small></div>
  <div id="stream-capture">
   <div class="stream-capture-label">ДЕМОНСТРАЦИЯ ИГРЫ</div><div class="stream-title">ОТДЕЛЕНИЕ<br>141</div>
@@ -119,4 +121,4 @@
  <div id="stream-chat-box" hidden><div id="stream-chat-title">ЧАТ ТРАНСЛЯЦИИ</div><div id="stream-chat-list"></div></div>
  <div id="stream-selection" hidden><div id="stream-status"></div><strong id="stream-selected-name"></strong></div>
 </div><div id="story-subtitle" aria-live="polite"></div><button id="story-skip" class="btn" aria-label="Пропустить катсцену">ПРОПУСТИТЬ · ESC</button></div><div id="flash" class="flash"></div><div id="overlay" class="overlay"><div id="panel" class="panel"><div class="eyebrow">ЗАГРУЗКА 3D</div><h2>Отделение 141</h2><p>Подготовка комнаты…</p></div></div><div id="fatal" class="fatal" hidden></div></main>
-<script type="module" src="./game.mjs?v=7.5.9"></script></body></html>
+<script type="module" src="./game.mjs?v=7.5.10"></script></body></html>

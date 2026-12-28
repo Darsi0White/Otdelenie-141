@@ -2,7 +2,7 @@ import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
 import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE} from "./story.mjs?v=7.5.8";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.7";
-const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav"}, "music": "./assets/music.ogg"};
+const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell} from './rules.mjs?v=7.4.10';
 if(BUILD_VERSION!=='7.4.10'||AMMO_PROTOCOL!==4)throw Error('Ammo rules version mismatch; reload the page');
@@ -12,7 +12,7 @@ ITEMS.vape.name='Айфон';ITEMS.vape.desc='Позвоните: собесед
 const $=id=>document.getElementById(id);
 const T=THREE;
 let renderer,scene,camera,room,opponent,headPivot,torso,leftArm,rightArm,weapon,weaponKind,weaponHomeY=1.17,monitorTexture,monitorCanvas,rootItems,targets,stage3d=-1;
-let entryDoor=null,exitDoor=null,leylaPet=null,opponentChair=null,playerChair=null,transitionAnim=null,opponentFallen=false,playerFallen=false;
+let entryDoor=null,exitDoor=null,leylaPet=null,leylaPets=[],opponentChair=null,playerChair=null,transitionAnim=null,opponentFallen=false,playerFallen=false;
 let prologue=null,forest=null,freedomComplete=false;
 let streamTestUnlocked=false,streamCodeBuffer='',streamVersionTaps=0,streamLastTap=0;
 let interact=[],itemModels=[],targetModels=[],effectGroup,monitorRig,monitorMount,monitorSignature='',lastShotVisual=null,sceneMode='idle',actorAnim=null,shotAnim=null,loadAnim=null,hoverObject=null,chosenObject=null,mouse=new T.Vector2(),raycaster=new T.Raycaster(),clock=new T.Clock(),pointer={x:0,y:0},visible=true,frameCount=0,animTime=0;
@@ -343,7 +343,7 @@ function arenaDecor(p){
  let podium=group(g,-3.36,0,-3.10);bevel(podium,.55,.94,.54,.035,dark,0,.49,0);sign(podium,'I',.28,.26,0,.56,.29,{fg:'#e2bd76',size:100,crisp:true});
  return g
 }
-function buildRoom(i,enemyIndex=i){leylaPet=null;clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);let d=ROOMDATA[i];scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
+function buildRoom(i,enemyIndex=i){clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);let d=ROOMDATA[i];scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
  let wall=roomWallMaterial(d.wall,i===1),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
  box(room,9,.12,13,floor,0,-.07,.6);wallBox(room,6.9,4.2,.18,wall,-1.05,2.05,-4.75);wallBox(room,.69,4.2,.18,wall,4.15,2.05,-4.75);wallBox(room,1.42,1.45,.18,wall,3.07,3.47,-4.75);for(let x of [-4.47,4.47])wallBox(room,.18,4.2,9.3,wall,x,2.05,-.2);box(room,9,.15,9.3,beam,0,4.2,-.2);
  for(let x of [-4.25,-2.4,2.4,4.25]){if(i!==1||Math.abs(x)>4)box(room,.17,4.1,.18,beam,x,2,-4.52);box(room,.20,.18,8.7,beam,x,3.99,-.1)}
@@ -674,7 +674,7 @@ function makeOpponent(i){
  for(let x of [-.35,.35])for(let z of [-.02,.40])box(chair,.075,.64,.08,METAL(),x,-.26,z);
  batchMovingGroups(chair);
  batchMovingGroups(root);
- if(i===2){leylaPet=group(torso,shX+.028,shY+.105,-.035);let dog=makeProp('leyla');dog.scale.set(.92,.98,1.0);dog.rotation.y=-.28;leylaPet.add(dog);}
+ if(i===2){leylaPets=[1,-1].map(q=>{const pet=group(torso,q*(shX+.028),shY+.105,-.035);pet.name=q>0?'LeylaLeftShoulder':'LeylaRightShoulder';let dog=makeProp('leyla');dog.scale.set(.92,.98,1.0);dog.rotation.y=-q*.28;pet.add(dog);pet.visible=false;return pet});leylaPet=leylaPets[0];}
  return root;
 }
 
@@ -718,7 +718,7 @@ let secondaryFx=[];
 const FX_MS={scan:1850,scan2:1000,mirror:2300,randomScan:1050,boost:800,block:800,heal:900,eject:900,last:1100,swap:1000,flip:850,steal:2400,bag:1100,slots:1250,armor:750};
 function fxShell(parent,v){let p=group(parent);p.userData.shellType=v;let body=v===1?0xde362f:v===0?0x6ab8ed:0x51483e;cyl(p,.045,.045,.22,v==null?smoothMat(body,.65,.3):(matCache['shell-'+v]??=new T.MeshBasicMaterial({color:body})),0,0,0,Math.PI/2,0,0,20);cyl(p,.047,.047,.044,BRASS(),0,0,.11,Math.PI/2,0,0,20);return p}
 function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(200,192,185,.72)');g.addColorStop(.38,'rgba(181,175,169,.36)');g.addColorStop(1,'rgba(155,146,141,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return texCache.fxSmoke=new T.CanvasTexture(c)}
-function releaseObjectFx(f){if(f.phoneHeld&&held===f.phoneHeld)dropHeld(true);if(f.phoneActor&&actorAnim===f.phoneActor)finishPhoneActor(f.phoneActor);if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet&&leylaPet===f.pet){f.pet.visible=true;f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
+function releaseObjectFx(f){if(f.phoneHeld&&held===f.phoneHeld)dropHeld(true);if(f.phoneActor&&actorAnim===f.phoneActor)finishPhoneActor(f.phoneActor);if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet){f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
 function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side==='e')return 0;let id=r.id,kind=ITEMS[id].kind,g=group(effectGroup,0,1.55,side==='p'?.36:-.48),duration=FX_MS[kind]||900;
  if(id==='chipmunk')duration=2900;
  if(id==='vape')duration=PHONE_REPLY_MS+phoneIntroOffset(side);
@@ -803,7 +803,7 @@ function updateObjectFx(now){secondaryFx=secondaryFx.filter(f=>{let t=(now-f.sta
  else if(f.kind==='steal'){let u=sm(t,0,.56),v=sm(t,.53,1);f.tool.position.copy(f.from).lerp(f.victimStart,u);f.tool.position.y+=Math.sin(Math.PI*u)*.24;f.tool.rotation.y=Math.atan2(f.victimStart.x,f.victimStart.z);f.tool.position.y+=v*.15;f.victim.position.copy(f.victimStart).add(new T.Vector3(Math.sign(f.victimStart.x||1)*v*1.6,.2*Math.sin(Math.PI*v)-v*v*1.1,v*.28));f.victim.rotation.set(v*5,0,v*7)}
  else if(f.kind==='bag'||f.kind==='slots'){f.tool.rotation.z=f.kind==='bag'?.12*k:0;let flap=f.tool.getObjectByName('bagFlap');if(flap)flap.rotation.x=-1.05*sm(t,.12,.43)*(1-sm(t,.78,1));if(f.reward){let u=sm(t,.43,.83);f.reward.position.set(.36*u,.12+.30*Math.sin(Math.PI*u),.09);f.reward.scale.setScalar(Math.max(.01,u*.8));f.reward.rotation.y=u*2.4}if(f.reels){for(let j=0;j<3;j++){let reel=f.reels[j*4].parent;reel.rotation.x=(2*Math.PI*(3+j)+f.slotOutcome*Math.PI/2)*sm(t,0,.70+j*.05)}f.label.visible=t>.79}}
  if(f.sixSeven)tickSixSeven(f,t);
- return true})}
+ return true});syncLeylaPets(s)}
 function makeSixSevenView(f){
  const rig=f.gestureRig=group(viewRig),skin=smoothMat(0xb58062,.83),sleeve=mat(0x28272a,.97,0,'wall');
  rig.name='SixSevenFirstPerson';f.gestureArms=[];
@@ -871,11 +871,19 @@ function tickSixSeven(f,t){
   }
  }
 }
-function leylaTag(){let g=group(null);ring(g,.084,.018,mat(0x6f3026,.88,0),0,.025,0,Math.PI/2);bevel(g,.105,.038,.078,.008,BRASS(),0,.04,.075);return g}
-function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,key=rs===state.stage?rs:rs+':'+state.stage;if(stage3d!==key){interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage)}updateMonitor(state);updateEquipment(state);
+function leylaTag(){
+ const g=group(null),leather=mat(0x8e372a,.83,0,'skin'),lining=mat(0x39211c,.91),gold=BRASS();g.name='LeylaCollar';
+ // A full upright leather band laid flat on the felt, adjustable buckle and hanging ID tag.
+ const band=new T.CylinderGeometry(.112,.112,.058,28,1,true);const strap=mesh(g,band,leather,0,.035,0);strap.material.side=T.DoubleSide;
+ ring(g,.112,.010,lining,0,.010,0,Math.PI/2,0,0,28);ring(g,.112,.010,lining,0,.063,0,Math.PI/2,0,0,28);
+ for(let j=0;j<9;j++){let a=j*.30+1.30;cyl(g,.008,.008,.008,gold,.113*Math.cos(a),.035,.113*Math.sin(a),Math.PI/2,-a,0,7)}
+ let buckle=group(g,0,.037,.119);for(let x of [-.025,.025])box(buckle,.009,.048,.014,gold,x,0,0);for(let y of [-.022,.022])box(buckle,.055,.009,.014,gold,0,y,0);box(buckle,.009,.030,.018,gold,0,0,0);
+ ring(g,.021,.006,gold,0,.018,.137,Math.PI/2);let tag=cyl(g,.044,.044,.015,gold,0,.012,.188,0,0,0,16);ell(g,0,.022,.188,.025,.004,.025,mat(0xa84633),12,6);return g
+}
+function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,key=rs===state.stage?rs:rs+':'+state.stage;if(stage3d!==key){interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage)}updateMonitor(state);updateEquipment(state);syncLeylaPets(state);
  const signature=JSON.stringify(['p','e'].map(k=>[state.actor[k].inv,state.actor[k].slots]));if(rootItems.userData.signature===signature)return;rootItems.userData.signature=signature;clearItems();hoverObject=null;chosenObject=null;
  const positions=[[-.95,.57],[.95,.57],[-.95,1.19],[.95,1.19],[-1.57,.88],[1.57,.88]],enemyPositions=[[-1.33,.55],[1.33,.55],[-1.33,1.19],[1.33,1.19],[-1.99,.87],[1.99,.87]];
- for(let side of ['p','e']){let items=state.actor[side].inv;items.forEach((id,index)=>{let o=id==='leyla'&&side==='e'?leylaTag():makeProp(id),slot=state.actor[side].slots[index],xy=(side==='p'?positions:enemyPositions)[slot]||(side==='p'?positions:enemyPositions)[index];let x=xy[0],z=xy[1]*(side==='p'?1:-1);o.rotation.y=(side==='p'?.15:Math.PI-.15)+Math.sin(slot*2.7)*.15;rootItems.add(o);o.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(o),size=bb.getSize(new T.Vector3()),scale=Math.min(1.60,.475/Math.max(size.x,size.z),.59/size.y);o.scale.multiplyScalar(scale);o.updateMatrixWorld(true);bb.setFromObject(o);let c=bb.getCenter(new T.Vector3());o.position.set(x-c.x,1.141-bb.min.y,z-c.z);o.userData.base=o.position.clone();o.userData.baseScale=o.scale.x;
+ for(let side of ['p','e']){let items=state.actor[side].inv;items.forEach((id,index)=>{let o=id==='leyla'?leylaTag():makeProp(id),slot=state.actor[side].slots[index],xy=(side==='p'?positions:enemyPositions)[slot]||(side==='p'?positions:enemyPositions)[index];let x=xy[0],z=xy[1]*(side==='p'?1:-1);o.rotation.y=(side==='p'?.15:Math.PI-.15)+Math.sin(slot*2.7)*.15;rootItems.add(o);o.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(o),size=bb.getSize(new T.Vector3()),scale=Math.min(1.60,.475/Math.max(size.x,size.z),.59/size.y);o.scale.multiplyScalar(scale);o.updateMatrixWorld(true);bb.setFromObject(o);let c=bb.getCenter(new T.Vector3());o.position.set(x-c.x,1.141-bb.min.y,z-c.z);o.userData.base=o.position.clone();o.userData.baseScale=o.scale.x;
  // A subtle rectangular worn felt pad makes each object legible even in darker rooms.
  let pad=bevel(rootItems,.49,.018,.49,.008,mat(side==='p'?0x544d40:0x493a32,.96,0,'wall'),x,1.129,z);
  register(o,{type:'item',side,index,id,slot});register(pad,{type:'item',side,index,id,slot});itemModels.push(o)})}
@@ -885,7 +893,7 @@ function chargeDisplay(hot,blank){if(!effectGroup)return;loadAnim={start:perform
 function finishCharge(){if(loadAnim?.tray)effectGroup.remove(loadAnim.tray);loadAnim=null;if(weapon)weapon.visible=true}
 function animateItem(side,id,index=-1){
  if(side==='p'){useHeld(id);return}
- if(id==='leyla'){if(leylaPet)leylaPet.rotation.z=-.12;return}
+ if(id==='leyla'){leylaPet=leylaPets.filter(p=>p.visible).at(-1)||leylaPet;if(leylaPet)leylaPet.rotation.z=-.12;return}
  let origin=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index);
  actorAnim={type:'item',side,id,start:performance.now(),duration:1150,source:origin,l:captureArm(leftArm),r:captureArm(rightArm)};
  if(id==='vape')actorAnim.duration=1200+PHONE_REPLY_MS+phoneIntroOffset(side);
@@ -1009,7 +1017,7 @@ function updateShotFx(now){let a=shotAnim;if(!a)return 0;let t=Math.max(0,(now-a
  return hit
 }
 
-function cleanAnim(keepVoice=false){phoneSpeaker.reset();if(!keepVoice)voices.reset();clearStory();opponentFallen=false;playerFallen=false;setMonitorPark(0);lastShotVisual=null;transitionAnim=null;clearBossReaction();blockVisualHold=null;for(let f of secondaryFx)releaseObjectFx(f);secondaryFx=[];clearEnemyAim();dropHeld(true);resetLook();if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}if(actorAnim?.prop&&!actorAnim.button)effectGroup?.remove(actorAnim.prop);actorAnim=null;for(const o of itemModels)o.visible=true;finishCharge()}
+function cleanAnim(keepVoice=false){clearHorror();resetHorrorTiming();phoneSpeaker.reset();if(!keepVoice)voices.reset();clearStory();opponentFallen=false;playerFallen=false;setMonitorPark(0);lastShotVisual=null;transitionAnim=null;clearBossReaction();blockVisualHold=null;for(let f of secondaryFx)releaseObjectFx(f);secondaryFx=[];clearEnemyAim();dropHeld(true);resetLook();if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}if(actorAnim?.prop&&!actorAnim.button)effectGroup?.remove(actorAnim.prop);actorAnim=null;for(const o of itemModels)o.visible=true;finishCharge()}
 function chosen(side,index){chosenObject=itemModels.find(o=>o.userData.interaction.side===side&&o.userData.interaction.index===index)||null}
 function applyGraphics(){if(!renderer)return;let q=settings.quality;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q==='low'?.78:q==='high'?1.5:1.05));renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMappingExposure=settings.brightness;renderer.setSize($('viewport').clientWidth,$('viewport').clientHeight,false);$('grain').style.opacity=settings.grain?.26:0;game.classList.toggle('no-motion',!settings.motion)}
 function sizeScene(){if(!renderer)return;let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=w/h<.85?82:w/h<1.3?68:59;camera.updateProjectionMatrix()}
@@ -1189,6 +1197,111 @@ function tickTransition(now,cpos,dir){
  if(a.type==='exit'){setMonitorPark(sm(t,0,.30));if(exitDoor)exitDoor.rotation.y=-1.55*sm(t,.62,.85);}
  if(typeof document!=='undefined'){let el=$('cut-fade');if(el)el.style.opacity=a.type==='entry'?String(1-sm(t,0,.15)):String(sm(t,.83,1));}
 }
+// Cosmetic, local-only encounters; no call into the ammunition or item rules.
+// The clock counts only playable, unarmed time, so nothing interrupts a shot or voice line.
+let horror=null,horrorTiming=null;
+function resetHorrorTiming(){horrorTiming={idle:0,specialAt:14+Math.random()*20,doorAt:32+Math.random()*38,specialDone:false,doorDone:false}}
+function horrorReady(){return settings.motion&&mode==='play'&&s&&!s.online&&!s.winner&&!busy&&!voiceGate.busy&&s.turn==='p'&&s.queue.length&&!armed&&!held&&!actorAnim&&!shotAnim&&!loadAnim&&!enemyAim&&!bossReaction&&!secondaryFx.length&&!transitionAnim&&!prologue&&!drag&&$('hint').hidden}
+function disposeHorrorMesh(root){if(!root)return;root.removeFromParent();root.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel&&!Object.values(geocache).includes(o.geometry))o.geometry.dispose()})}
+function makeGlebStanding(){
+ const g=group(opponent),cloth=mat(0x28272a,.96,0,'wall'),shoe=mat(0x181719,.9,0,'metal');
+ g.name='GlebStandingLowerBody';bevel(g,.62,.22,.33,.045,cloth,0,-.045,0);
+ for(let q of [-1,1]){link(g,[q*.16,-.09,0],[q*.165,-.43,.015],.115,.13,cloth,12);link(g,[q*.165,-.41,.015],[q*.17,-.66,-.018],.078,.102,cloth,12);bevel(g,.19,.12,.33,.04,shoe,q*.17,-.68,.058)}
+ return g;
+}
+function makeDoorHand(){
+ let g=group(exitDoor.parent,-.51,1.32,-.87);g.name='BloodyDoorHand';
+ const wet=mat(0x69211b,.64,0,'skin'),dark=mat(0x391411,.70,0),skin=mat(0x97624e,.82,0,'skin');
+ link(g,[0,-.025,-.67],[0,0,-.04],.077,.113,wet,12);
+ const h=makeHand(skin,1,.42);h.scale.setScalar(1.05);h.rotation.z=-Math.PI*.45;h.position.z=-.015;g.add(h);
+ // Dark red smears following the palm and knuckles, rather than a detached chunk.
+ for(let j=0;j<7;j++){let x=(j%3-1)*.040,z=.027+j*.027;ell(h,x,.037,z,.021,.006,.034,j%2?wet:dark,8,5)}
+ return {root:g,hand:h};
+}
+function syncLeylaPets(state){
+ if(!leylaPets.length||!state)return;
+ const count=Math.min(2,state.actor.e.inv.filter(id=>id==='leyla').length);
+ leylaPets.forEach((pet,i)=>{pet.visible=i<count&&!secondaryFx.some(f=>f.pet===pet)&&horror?.pet!==pet;if(pet.visible)pet.rotation.z=0});
+ leylaPet=leylaPets[Math.max(0,count-1)];
+}
+function horrorBlack(f,black){
+ if(f.black===black)return;f.black=black;
+ $('horror-black').style.opacity=black?'1':'0';
+ for(const [l,n] of f.lights)l.intensity=black?0:n;
+ if(renderer?.shadowMap)renderer.shadowMap.needsUpdate=true;
+}
+function beginHorror(kind,now){
+ if(horror||!room||!opponent)return false;
+ const pet=kind==='leyla'?leylaPets.find(p=>p.visible):null;
+ if(kind==='leyla'&&!pet||kind==='gleb'&&opponent.userData.character!=='gleb'||kind==='door'&&!exitDoor)return false;
+ const f=horror={kind,start:now,room,opponent,pet,black:null,lights:[],baseYaw:lookYaw,basePitch:lookPitch,door:exitDoor,doorRotation:exitDoor?.rotation.y??0,playerState:s,barked:false};
+ room.traverse(l=>{if(l.isLight)f.lights.push([l,l.intensity])});
+ if(kind==='gleb'){f.legs=makeGlebStanding();f.legs.visible=false;sound('click');horrorBlack(f,true)}
+ else if(kind==='leyla'){
+  f.shoulder=pet.getWorldPosition(new T.Vector3());f.dog=makeProp('leyla');f.dog.name='LeylaUnderTable';room.add(f.dog);f.dog.scale.setScalar(1.47);f.dog.position.copy(f.shoulder);pet.visible=false;f.dogLight=new T.PointLight(0x9dbf8c,.45,2,2);f.dogLight.position.set(.35,.52,1.56);room.add(f.dogLight);
+ }else{const a=makeDoorHand();f.hand=a.root;f.fingers=a.hand;f.hand.visible=false;sound('door')}
+ busy=true;hoverObject=null;$('hoverlabel').hidden=true;game.classList.add('horror-event');render();return true;
+}
+function clearHorror(){
+ const f=horror;if(!f)return;horror=null;
+ horrorBlack(f,false);
+ if(f.door)f.door.rotation.y=f.doorRotation;
+ if(f.legs)disposeHorrorMesh(f.legs);
+ if(f.dog)f.dog.removeFromParent();if(f.dogLight)f.dogLight.removeFromParent();
+ if(f.hand)disposeHorrorMesh(f.hand);
+ if(f.opponent){f.opponent.position.set(0,1.10,-1.87);f.opponent.rotation.set(0,0,0)}
+ lookYaw=f.baseYaw;lookPitch=f.basePitch;
+ if(s===f.playerState){busy=false;syncLeylaPets(s)}
+ if(sounds.bark){sounds.bark.pause();sounds.bark.currentTime=0}
+ game.classList.remove('horror-event');$('horror-black').style.opacity='0';
+}
+function horrorAim(cpos,dir,target,amount){if(amount>0)dir.lerp(target.clone().sub(cpos).normalize(),amount).normalize()}
+function tickHorror(now,cpos,dir,dt){
+ if(!horror){
+  if(!horrorReady())return;
+  if(!horrorTiming)resetHorrorTiming();const h=horrorTiming;h.idle+=Math.min(.1,dt);
+  // Demo versions give the reviewer a faster opportunity to see every scene.
+  const specialAt=demo?Math.min(h.specialAt,9):h.specialAt,doorAt=demo?Math.min(h.doorAt,22):h.doorAt;
+  if(!h.specialDone&&h.idle>=specialAt){let k=s.stage===4?'gleb':s.stage===2&&leylaPets.some(p=>p.visible)?'leyla':null;if(k&&beginHorror(k,now)){h.specialDone=true;return}}
+  if(!h.doorDone&&h.idle>=doorAt&&beginHorror('door',now)){h.doorDone=true;return}
+  return;
+ }
+ const f=horror;if(f.room!==room||f.playerState!==s||mode!=='play'||s.winner||s.online||transitionAnim||!settings.motion){clearHorror();return}
+ let t=(now-f.start)/1000,sm=T.MathUtils.smoothstep;
+ if(f.kind==='gleb'){
+  // Two seconds fully unlit; the model moves only while covered by darkness.
+  const beside=t>=.12&&t<4.30,black=t<2||t>=3.98&&t<4.57;
+  if(black!==f.black)sound('click');horrorBlack(f,black);
+  if(beside){
+   opponent.position.set(1.86,1.10,cpos.z-.32);
+   opponent.rotation.set(0,Math.atan2(-1.86,.32),0);f.legs.visible=true;
+   // Hands hang by his sides, not in the old seated/table pose.
+   for(const [a,q] of [[leftArm,-1],[rightArm,1]]){a.a.rotation.set(-.18,0,q*-.24);a.elbow.rotation.x=.72;a.h.rotation.set(0,q*.18,q*.08)}
+   opponent.updateWorldMatrix(true,true);
+   const target=headPivot.localToWorld(new T.Vector3(0,.27,.12));horrorAim(cpos,dir,target,sm(t,.30,1.85));
+  }else f.legs.visible=false;
+  if(t>=5.05){clearHorror();render()}
+ }else if(f.kind==='leyla'){
+  const side=Math.sign(f.shoulder.x)||1,back=new T.Vector3(1.27*side,.04,-2.35),under=new T.Vector3(.62*side,.035,1.05);
+  let move=t<1.10?sm(t,0,1.10):t<2.10?sm(t,1.10,2.10):t<4.05?1:t<5.12?1-sm(t,4.05,5.12):1-sm(t,5.12,6.20);
+  if(t<1.10||t>=5.12){f.dog.position.copy(f.shoulder).lerp(back,move);f.dog.rotation.y=t<1.10?Math.PI:Math.PI*.5*side}
+  else {f.dog.position.copy(back).lerp(under,move);f.dog.position.y+=.036*Math.abs(Math.sin(t*21));f.dog.rotation.y=t<4.05?0:Math.PI}
+  if(t>=2.10&&t<4.05){f.dog.position.copy(under);f.dog.rotation.x=.085*Math.sin(t*16);if(!f.barked){f.barked=true;sound('bark')}}
+  const down=sm(t,1.00,2.15)*(1-sm(t,4.25,5.75));cpos.y=T.MathUtils.lerp(cpos.y,.74,down);
+  horrorAim(cpos,dir,new T.Vector3(under.x,.28,under.z),down);
+  if(t>=6.20){clearHorror();render()}
+ }else{
+  const open=sm(t,0,.95)*(1-sm(t,3.8,4.8)),reach=sm(t,.85,1.75)*(1-sm(t,2.85,3.8));
+  f.door.rotation.y=f.doorRotation-.70*open;f.hand.visible=reach>.015;
+  f.hand.position.set(-.51+.16*reach,1.32+.045*Math.sin(t*7)*reach,-.87+1.24*reach);
+  f.hand.rotation.set(.05*Math.sin(t*5),-.12*reach,.12*Math.sin(t*6)*reach);
+  setHandGrip(f.fingers,.36+.28*Math.sin(t*8)*reach);
+  const attention=sm(t,.10,.95)*(1-sm(t,3.8,4.8));horrorAim(cpos,dir,new T.Vector3(2.70,1.42,-4.47),attention*.86);
+  if(t>=3.85&&!f.closing){f.closing=true;sound('door')}
+  if(t>=4.8){clearHorror();render()}
+ }
+}
+
 function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.hidden)return;let frameGap=mode!=="play"?1000/18:settings.quality==="low"?1000/40:1000/60;if(now-lastRenderAt<frameGap-2)return;lastRenderAt=now;let dt=Math.min(.05,clock.getDelta());animTime+=dt;if(prologue){tickPrologue(now);return}if(!room)return;let motion=settings.motion?1:0;let narrow=camera.aspect<.85;let z=narrow?3.75:camera.aspect<1.25?3.45:camera.aspect<1.65?3.20:3.04;let cpos=new T.Vector3(Math.sin(animTime*.8)*.008*motion,narrow?2.36:2.16,z);let pitch=-.22+lookPitch-(loadAnim?.17*motion:0),yaw=lookYaw;let dir=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));if(loadAnim)cpos.y+=.10*motion;let look=cpos.clone().addScaledVector(dir,6);
 
  if(playerChair)playerChair.position.z=z+.12;
@@ -1200,7 +1313,7 @@ function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.
  if(shotAnim){let hit=updateShotFx(now);if(hit){cpos.x+=Math.sin(now*.067)*hit*.045*motion;cpos.y+=hit*.026*motion;if(shotAnim?.target==='e')headPivot.rotation.x+=hit*.14*motion}}
  }
  for(let o of itemModels){o.position.copy(o.userData.base);let d=o.userData.interaction;if(active()&&(hoverObject===o||hoverObject?.userData.interaction?.side===d.side&&hoverObject?.userData.interaction?.index===d.index))o.position.y+=.035;o.visible=!(held?.type==='item'&&held.side===d.side&&held.index===d.index);if(actorAnim?.side==='e'&&!actorAnim.button&&actorAnim.source===o&&now-actorAnim.start>actorAnim.duration*.20)o.visible=false}
- if(opponentFallen){opponent.position.x=-.88;opponent.position.y=-.70;opponent.position.z=-2.05;opponent.rotation.z=1.08;opponent.rotation.x=-.25;}if(!transitionAnim&&secondaryFx.some(f=>f.chamber)&&settings.motion){cpos.z-=.19;cpos.y+=.10;dir.set(0,-.34,-1).normalize();}let roll=tickTransition(now,cpos,dir)||0;if(playerFallen&&!transitionAnim){let pose=playerFallPose(1,z,narrow?2.36:2.16);cpos.copy(pose.pos);dir.copy(pose.look).sub(cpos).normalize();roll=pose.roll;}if(freedomComplete&&!transitionAnim){const p=freedomPose(1,z,narrow?2.36:2.16,transitionPose);cpos.copy(p.pos);dir.copy(p.look).sub(cpos).normalize();roll=0;}camera.position.lerp(cpos,transitionAnim&&['entry','exit','playerFall','freedom'].includes(transitionAnim.type)||playerFallen||freedomComplete?1:.16);camera.lookAt(camera.position.clone().addScaledVector(dir,6));if(roll)camera.rotateZ(roll);camera.updateMatrixWorld(true);updateHeld(now);tickBossReaction(now);updateEquipment(s,!bossReaction&&!enemyAim);tickEnemyAim(now);updateObjectFx(now);ensureHandClearance();if(renderer.shadowMap.enabled){const gap=settings.quality==="high"?40:85;if(now-lastShadowAt>gap){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}}renderer.render(scene,camera);frameCount++;
+ if(opponentFallen){opponent.position.x=-.88;opponent.position.y=-.70;opponent.position.z=-2.05;opponent.rotation.z=1.08;opponent.rotation.x=-.25;}if(!transitionAnim&&secondaryFx.some(f=>f.chamber)&&settings.motion){cpos.z-=.19;cpos.y+=.10;dir.set(0,-.34,-1).normalize();}tickHorror(now,cpos,dir,dt);let roll=tickTransition(now,cpos,dir)||0;if(playerFallen&&!transitionAnim){let pose=playerFallPose(1,z,narrow?2.36:2.16);cpos.copy(pose.pos);dir.copy(pose.look).sub(cpos).normalize();roll=pose.roll;}if(freedomComplete&&!transitionAnim){const p=freedomPose(1,z,narrow?2.36:2.16,transitionPose);cpos.copy(p.pos);dir.copy(p.look).sub(cpos).normalize();roll=0;}camera.position.lerp(cpos,transitionAnim&&['entry','exit','playerFall','freedom'].includes(transitionAnim.type)||playerFallen||freedomComplete?1:.16);camera.lookAt(camera.position.clone().addScaledVector(dir,6));if(roll)camera.rotateZ(roll);camera.updateMatrixWorld(true);updateHeld(now);tickBossReaction(now);updateEquipment(s,!bossReaction&&!enemyAim);tickEnemyAim(now);updateObjectFx(now);ensureHandClearance();if(renderer.shadowMap.enabled){const gap=settings.quality==="high"?40:85;if(now-lastShadowAt>gap){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}}renderer.render(scene,camera);frameCount++;
 }
 
 // Independently built solid props: worn surfaces, rounded bevels, manufactured details.
@@ -1718,16 +1831,16 @@ function resetLook(){lookYaw=lookPitch=0}
 function changeLook(x,y){lookYaw=T.MathUtils.clamp(lookYaw-x*.005,-1.24,1.24);lookPitch=T.MathUtils.clamp(lookPitch-y*.004,-.70,.57)}
 function setupLook(){let el=$('viewport');el.style.cursor='grab';
  el.addEventListener('contextmenu',e=>e.preventDefault());
- el.addEventListener('pointerdown',e=>{if(mode!=='play'||prologue||transitionAnim?.type==='freedom')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:e.button===2};try{el.setPointerCapture(e.pointerId)}catch{}});
+ el.addEventListener('pointerdown',e=>{if(mode!=='play'||horror||prologue||transitionAnim?.type==='freedom')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:e.button===2};try{el.setPointerCapture(e.pointerId)}catch{}});
  el.addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;if(drag.moved){changeLook(dx,dy);$('hoverlabel').hidden=true;el.style.cursor='grabbing';return}}pickMove(e)});
  el.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;let moved=drag.moved;drag=null;try{el.releasePointerCapture(e.pointerId)}catch{}if(!moved)pickClick(e);el.style.cursor='grab'});
  el.addEventListener('pointercancel',()=>{drag=null;el.style.cursor='grab'});el.addEventListener('pointerleave',()=>{if(!drag){hoverObject=null;$('hoverlabel').hidden=true}});
- window.addEventListener('keydown',e=>{if(mode!=='play'||prologue||transitionAnim?.type==='freedom'||e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();changeLook(e.key==='ArrowLeft'?-18:e.key==='ArrowRight'?18:0,e.key==='ArrowUp'?-18:e.key==='ArrowDown'?18:0)}if(e.key.toLowerCase()==='r')resetLook()});
+ window.addEventListener('keydown',e=>{if(mode!=='play'||horror||prologue||transitionAnim?.type==='freedom'||e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();changeLook(e.key==='ArrowLeft'?-18:e.key==='ArrowRight'?18:0,e.key==='ArrowUp'?-18:e.key==='ArrowDown'?18:0)}if(e.key.toLowerCase()==='r')resetLook()});
 }
 function setupViewRig(){viewRig=group(camera);let light=new T.PointLight(0xffdfbc,.36,2,1.5);light.position.set(-.3,.42,-.22);viewRig.add(light);}
 function modelInGrip(type,id,source,side='p',index=-1){
  if(!viewRig||!camera)return;
- dropHeld(true);let rig=group(viewRig),obj=type==='weapon'?(id==='launcher'?makeLauncher():makeWeapon(id)):makeProp(id);obj.updateMatrixWorld(true);let b=new T.Box3().setFromObject(obj),dim=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());obj.position.sub(center);let scale=type==='weapon'?.67/Math.max(dim.x,dim.z):(id==='mirror'?.31:.24)/Math.max(dim.x,dim.y,dim.z);obj.scale.multiplyScalar(scale);obj.position.multiplyScalar(scale);rig.add(obj);
+ dropHeld(true);let rig=group(viewRig),obj=type==='weapon'?(id==='launcher'?makeLauncher():makeWeapon(id)):(id==='leyla'?leylaTag():makeProp(id));obj.updateMatrixWorld(true);let b=new T.Box3().setFromObject(obj),dim=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());obj.position.sub(center);let scale=type==='weapon'?.67/Math.max(dim.x,dim.z):(id==='mirror'?.31:.24)/Math.max(dim.x,dim.y,dim.z);obj.scale.multiplyScalar(scale);obj.position.multiplyScalar(scale);rig.add(obj);
  let skin=smoothMat(0xb58062,.83),sleeve=mat(0x28272a,.97,0,'wall'),hand=makeHand(skin,1,.92);hand.scale.setScalar(.78);hand.position.set(.107,-.038,.105);hand.rotation.set(.12,Math.PI+.25,-.40);rig.add(hand);
  let lhand=null;if(type==='weapon'||id==='mirror'){lhand=makeHand(skin,-1,.87);lhand.scale.setScalar(.68);lhand.position.set(-.095,-.06,-.10);lhand.rotation.set(.1,Math.PI-.35,.4);rig.add(lhand);}
  if(type==='item'){hand.position.set(.065,-.058,.09);hand.rotation.set(-.4,Math.PI+.50,-.5)}
@@ -1880,7 +1993,7 @@ function applyMusicLevel(){
   musicFade=requestAnimationFrame(tick);
  }
 }
-const sounds={};for(let id of ['shot','dry','click','load','item','door','phone']){if(ASSETS.audio[id]){let a=new Audio(ASSETS.audio[id]);a.preload='auto';sounds[id]=a;}}
+const sounds={};for(let id of ['shot','dry','click','load','item','door','phone','bark']){if(ASSETS.audio[id]){let a=new Audio(ASSETS.audio[id]);a.preload='auto';sounds[id]=a;}}
 let characterSpeaking=false,phoneSpeaking=false;
 const voiceGate=createVoiceGate();
 const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;characterSpeaking=speaking;voiceGate.set('character',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
@@ -1891,6 +2004,7 @@ function volumes(){voices.setVolume(settings.master*settings.voices);phoneSpeake
 async function startMusic(){if(audioStarting||musicSource||musicFallback){try{if(musicCtx?.state==='suspended')await musicCtx.resume();if(musicFallback?.paused)await musicFallback.play()}catch{}return}audioStarting=true;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('audio context unavailable');musicCtx=new AC();await musicCtx.resume();musicGain=musicCtx.createGain();musicGain.gain.value=musicLevel();musicGain.connect(musicCtx.destination);let bytes=await(await fetch(ASSETS.music)).arrayBuffer();let buffer=await musicCtx.decodeAudioData(bytes);musicSource=musicCtx.createBufferSource();musicSource.buffer=buffer;musicSource.loop=true;musicSource.connect(musicGain);musicSource.start()}catch(e){try{musicFallback=new Audio(ASSETS.music);musicFallback.loop=true;musicFallback.volume=musicLevel();await musicFallback.play()}catch{}}finally{audioStarting=false}}
 function sound(id,rocket=false){if(!settings.effects||!settings.master)return;let a=sounds[id];if(a)try{a.currentTime=0;a.playbackRate=rocket&&id==='shot'?.56:id==='shot'&&s?(ROOMDATA[s.roomStage??s.stage].weapon==='cannon'?.75:ROOMDATA[s.roomStage??s.stage].weapon==='rifle'?1.22:1):1;a.volume=settings.master*settings.effects;a.play().catch(()=>{})}catch{}}
 document.addEventListener('pointerdown',()=>{startMusic()},{once:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&horror){clearHorror();render()}});
 function saveSettings(){try{localStorage.setItem('141-v4-settings',JSON.stringify(settings))}catch{}volumes();applyGraphics();game.classList.toggle('show-shortcuts',settings.shortcuts)}
 function delay(fn,ms){let e=epoch;setTimeout(()=>{if(e===epoch)fn()},ms)}
 // Preserve the existing animation time, then await the actual end of speech.
@@ -1924,9 +2038,9 @@ function inspect(i,enemy=false){if(!active())return;let a=s.actor[enemy?'e':'p']
 function cinematic(title,body='',description=''){$('cinema-body').innerHTML='<div class="cinema-title">'+title+'</div>'+body+(description?'<div class="cinema-text">'+description+'</div>':'');$('cinema').classList.add('show')}
 function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
-function setModal(body,m){dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
+function setModal(body,m){clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.9</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.10</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}streamCodeBuffer='';streamVersionTaps=0;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamTestMenu()}
 function unlockStreamTest(){
  if(mode!=='menu'||menuPaused||streamTestUnlocked)return;
@@ -1949,10 +2063,10 @@ function rules(back='play'){if(online?.matched){log('Правила доступ
 function settingsPage(back='play'){if(online?.matched){log('Настройки доступны после онлайн-дуэли.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}returnPage=back;let sliders=[['master','Общая громкость','Все звуки'],['music','Музыка','Фоновый трек'],['effects','Эффекты','Выстрелы и предметы'],['voices','Реплики','Голос персонажей'],['brightness','Яркость','Экспозиция сцены']];setModal('<div class="eyebrow">ПАРАМЕТРЫ</div><h2>Настройки</h2><div class="section">ЗВУК И ИЗОБРАЖЕНИЕ</div>'+sliders.map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><div><input id="cfg-'+key+'" type="range" min="'+(key==='brightness'?.65:0)+'" max="'+(key==='brightness'?1.65:1)+'" step=".01" value="'+settings[key]+'"><div class="val" id="val-'+key+'">'+Math.round(settings[key]*100)+'%</div></div></div>').join('')+'<div class="field"><label for="cfg-quality">Качество 3D<small>Тени и разрешение рендера</small></label><select id="cfg-quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select></div>'+[['motion','Движение камеры','Тряска и вспышки'],['grain','Зерно','Ретро-эффект'],['tooltip','Подсказки','Название при наведении'],['shortcuts','Панель быстрого доступа','Дополнительные кнопки предметов']].map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><input id="cfg-'+key+'" type="checkbox" '+(settings[key]?'checked':'')+'></div>').join('')+'<div class="row"><button id="cfg-full" class="btn">ПОЛНЫЙ ЭКРАН</button><button id="cfg-reset" class="btn">СБРОСИТЬ</button><button id="back" class="btn primary">НАЗАД</button></div><div class="small">Настройки автоматически сохраняются в браузере.</div>','settings');
  sliders.forEach(([key])=>{$('cfg-'+key).oninput=e=>{settings[key]=+e.target.value;$('val-'+key).textContent=Math.round(settings[key]*100)+'%';saveSettings()}});$('cfg-quality').value=settings.quality;$('cfg-quality').onchange=e=>{settings.quality=e.target.value;saveSettings()};for(let key of ['motion','grain','tooltip','shortcuts'])$('cfg-'+key).onchange=e=>{settings[key]=e.target.checked;saveSettings()};$('cfg-full').onclick=()=>{try{if(!document.fullscreenElement)game.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{})}catch{}};$('cfg-reset').onclick=()=>{settings={...defaults};saveSettings();settingsPage(back)};$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
 function makeStreamHost(){
- const saved={room,torso,headPivot,leftArm,rightArm,opponentChair,leylaPet};
+ const saved={room,torso,headPivot,leftArm,rightArm,opponentChair,leylaPet,leylaPets};
  const container=group(null);let root,chair,body,head,l,r;
  try{room=container;root=makeOpponent(4);chair=opponentChair;body=torso;head=headPivot;l=leftArm;r=rightArm}
- finally{({room,torso,headPivot,leftArm,rightArm,opponentChair,leylaPet}=saved)}
+ finally{({room,torso,headPivot,leftArm,rightArm,opponentChair,leylaPet,leylaPets}=saved)}
  const ownedGeometry=new Set(),ownedMaterial=new Set(),geometries=new Map(),materials=new Map();
  for(const object of [root,chair])object.traverse(o=>{
   if(!o.isMesh)return;
