@@ -1,7 +1,7 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE,STREAM_CUES} from "./story.mjs?v=7.5.13";
+import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,STREAM_TEST_CODE,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.14";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.7";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
@@ -1997,7 +1997,8 @@ function markCleared(){if(demo||s?.online||campaignCleared.includes(s.stage))ret
 function itemUnavailable(i){if(!s?.actor.p.inv[i])return 'Предмет отсутствует.';if(s.actor.p.usedItem)return 'Лимит предметов на этот ход исчерпан.';if(s.actor.p.inv[i]==='lens'&&s.actor.p.usedLens)return 'Лупа уже использована в этот ход.';let d=ITEMS[s.actor.p.inv[i]];if(d.kind==='heal'&&s.actor.p.hp===s.actor.p.max)return 'Здоровье уже полное.';if(d.kind==='steal'&&s.actor.e.inv.length<2)return 'Последний предмет соперника защищён.';return 'Сейчас недоступен.'}
 
 let musicCtx,musicGain,musicSource,audioStarting=false,musicFallback=null,musicDucked=false,musicFade=0;
-function musicLevel(){return voiceMusicVolume(settings.master,settings.music,musicDucked)}
+let streamSpeaking=false;
+function musicLevel(){return voiceMusicVolume(settings.master,settings.music,musicDucked||streamSpeaking)}
 function applyMusicLevel(){
  const target=musicLevel(),tau=musicDucked ? .045 : .16;
  if(musicGain){
@@ -2019,11 +2020,11 @@ const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;charact
 const phoneSpeaker=createPhoneSpeaker(undefined,speaking=>{phoneSpeaking=speaking;voiceGate.set('phone',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
 function speakPhone(side,r){if(r?.id!=='vape')return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r),!!phoneIntroOffset(side));voices.stop();}
 function playCharacterVoice(event,side,id,result){const cue=characterVoiceCue(s,event,side,id,result);if(cue&&cue!=='rostik-phone'){voices.setVolume(settings.master*settings.voices);voices.play(cue);phoneSpeaker.reset();if(voiceGate.busy&&mode==='play'&&!s.winner)$('turn').textContent='РЕПЛИКА…'}}
-function volumes(){voices.setVolume(settings.master*settings.voices);phoneSpeaker.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
+function volumes(){prologue?.narration?.setVolume(settings.master*settings.voices);voices.setVolume(settings.master*settings.voices);phoneSpeaker.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
 async function startMusic(){if(audioStarting||musicSource||musicFallback){try{if(musicCtx?.state==='suspended')await musicCtx.resume();if(musicFallback?.paused)await musicFallback.play()}catch{}return}audioStarting=true;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('audio context unavailable');musicCtx=new AC();await musicCtx.resume();musicGain=musicCtx.createGain();musicGain.gain.value=musicLevel();musicGain.connect(musicCtx.destination);let bytes=await(await fetch(ASSETS.music)).arrayBuffer();let buffer=await musicCtx.decodeAudioData(bytes);musicSource=musicCtx.createBufferSource();musicSource.buffer=buffer;musicSource.loop=true;musicSource.connect(musicGain);musicSource.start()}catch(e){try{musicFallback=new Audio(ASSETS.music);musicFallback.loop=true;musicFallback.volume=musicLevel();await musicFallback.play()}catch{}}finally{audioStarting=false}}
 function sound(id,rocket=false){if(!settings.effects||!settings.master)return;let a=sounds[id];if(a)try{a.currentTime=0;a.playbackRate=rocket&&id==='shot'?.56:id==='shot'&&s?(ROOMDATA[s.roomStage??s.stage].weapon==='cannon'?.75:ROOMDATA[s.roomStage??s.stage].weapon==='rifle'?1.22:1):1;a.volume=settings.master*settings.effects;a.play().catch(()=>{})}catch{}}
 document.addEventListener('pointerdown',()=>{startMusic()},{once:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&horror){clearHorror();render()}});
+document.addEventListener('visibilitychange',()=>{prologue?.narration?.visibility(document.hidden,performance.now());if(document.hidden&&horror){clearHorror();render()}});
 function saveSettings(){try{localStorage.setItem('141-v4-settings',JSON.stringify(settings))}catch{}volumes();applyGraphics();game.classList.toggle('show-shortcuts',settings.shortcuts)}
 function delay(fn,ms){let e=epoch;setTimeout(()=>{if(e===epoch)fn()},ms)}
 // Preserve the existing animation time, then await the actual end of speech.
@@ -2059,7 +2060,7 @@ function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
 function setModal(body,m){clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
 function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.13</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
+function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><button id="build-label" class="build-label" type="button">ПОСЛЕДНИЙ СТОЛ · 7.5.14</button><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div>'+(streamTestUnlocked&&!paused?'<div class="row"><button id="stream-test" class="btn test-prologue">ТЕСТ · НОВЫЙ ПРОЛОГ</button></div>':'')+'<div id="stream-code-box" class="stream-code-box" hidden><label for="stream-code">Код доступа</label><input id="stream-code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="btn" type="button" id="stream-code-close">ЗАКРЫТЬ</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
 function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}streamCodeBuffer='';streamVersionTaps=0;setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamTestMenu()}
 function unlockStreamTest(){
  if(mode!=='menu'||menuPaused||streamTestUnlocked)return;
@@ -2117,13 +2118,13 @@ function makeStreamHost(){
  const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b);
  function sample(t,motion){
   const m=motion?1:.40;restoreArm(l,l.rest);restoreArm(r,r.rest);
-  const chatLook=(ease(9.4,10.4,t)*(1-ease(12.5,13.4,t))+ease(14,14.8,t)*(1-ease(16.4,17.4,t))+ease(23.2,24.0,t)*(1-ease(29.3,30.1,t))+ease(48.4,49,t)*(1-ease(50.7,51.4,t)));
+  const chatLook=(ease(12.1,13.1,t)*(1-ease(15.2,16.9,t))+ease(17.5,18.3,t)*(1-ease(19.9,20.9,t))+ease(27.2,28.0,t)*(1-ease(33.3,34.1,t))+ease(52.4,53.0,t)*(1-ease(54.7,55.4,t)));
   head.rotation.set(.022*Math.sin(t*2.7)*m-.055*chatLook,.065*Math.sin(t*1.35)*m+.42*chatLook,.032*Math.sin(t*1.8)*m);
   body.rotation.y=.028*Math.sin(t*.8)*m;
-  const greet=ease(.45,1.05,t)*(1-ease(2.2,3.05,t));
-  const explain=ease(4.0,4.6,t)*(1-ease(12.8,13.7,t))*.77;
-  const chat=Math.max(ease(17.5,18.3,t)*(1-ease(22,22.7,t)),ease(25.0,25.6,t)*(1-ease(26.9,27.7,t)))*.76;
-  const react=Math.max(ease(30.1,30.8,t)*(1-ease(32.8,33.6,t)),ease(49.4,50.0,t)*(1-ease(52.4,53.0,t)))*.70;
+  const greet=ease(0.45,1.05,t)*(1-ease(2.2,3.05,t));
+  const explain=ease(4.0,4.6,t)*(1-ease(15.5,17.2,t))*.77;
+  const chat=Math.max(ease(21.0,21.8,t)*(1-ease(26.0,26.7,t)),ease(29.0,29.6,t)*(1-ease(30.9,31.7,t)))*.76;
+  const react=Math.max(ease(34.1,34.8,t)*(1-ease(36.8,37.6,t)),ease(53.4,54.0,t)*(1-ease(56.4,57.0,t)))*.70;
   const lift=Math.max(greet,explain,chat,react);
   if(lift>.001){
    const q=new T.Quaternion().setFromEuler(new T.Euler(-.18,0,-.82));
@@ -2156,7 +2157,7 @@ function storyControls(show){
 }
 function stopStreamEffects(){for(const [id,a] of Object.entries(sounds))if(id.startsWith('story-')){a.pause();a.currentTime=0}}
 function clearStory(){
- if(prologue){if(prologue.variant==='stream')stopStreamEffects();prologue.visual.dispose();prologue=null}
+ if(prologue){prologue.narration?.dispose();if(prologue.variant==='stream')stopStreamEffects();prologue.visual.dispose();prologue=null}
  if(forest){forest.dispose();forest=null}
  if(camera&&camera.far!==40){camera.far=40;camera.updateProjectionMatrix()}
  freedomComplete=false;storyControls(false);game.classList.remove('outdoors');
@@ -2164,13 +2165,17 @@ function clearStory(){
 function beginPrologue(done,variant='classic'){
  const visual=variant==='stream'?createStreamPrologue(camera.aspect,makeStreamHost(),Math.random,{scene,entryDoor,playerChair}):createPrologue(camera.aspect);
  prologue={visual,variant,start:performance.now(),done,lastCue:0,nextCue:0};
+ if(variant==='stream')prologue.narration=createStreamClock({
+  now:prologue.start,volume:settings.master*settings.voices,context:musicCtx,
+  onSpeaking(value){streamSpeaking=value;applyMusicLevel()}
+ });
  busy=true;armed=false;game.classList.add('cutscene');storyControls(true);$('cut-fade').style.opacity='1';render();
 }
 function endPrologue(){
- const p=prologue;if(!p)return;prologue=null;if(p.variant==='stream')stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity=p.variant==='stream'?'0':'1';p.done();
+ const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();if(p.variant==='stream')stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity=p.variant==='stream'?'0':'1';p.done();
 }
 function tickPrologue(now){
- const p=prologue;if(!p)return;const elapsed=Math.max(0,now-p.start);
+ const p=prologue;if(!p)return;const elapsed=p.narration?.tick(now)??Math.max(0,now-p.start);
  if(elapsed>=(p.visual.duration||PROLOGUE_DURATION)){endPrologue();return}
  const shot=p.visual.sample(elapsed,camera.aspect,settings.motion);
  $('cut-fade').style.opacity=String(shot.fade);$('story-glare').style.opacity=String(shot.glare);

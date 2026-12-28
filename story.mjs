@@ -221,28 +221,28 @@ export function advanceStreamCode(previous,key){
  return {buffer,unlocked:buffer===STREAM_TEST_CODE};
 }
 export const STREAM_TIMING=Object.freeze({
- capture:8500,invite:17500,select:30000,connected:32500,viewer:34700,
- resume:46500,hall:53500,arrival:87500,end:104500
+ capture:11200,invite:21000,select:34000,connected:36500,viewer:38700,
+ resume:50500,hall:57500,arrival:91500,end:108500
 });
 export const STREAM_PROLOGUE_DURATION=STREAM_TIMING.end;
 export const STREAM_CHAT=Object.freeze([
  {at:1200,name:'tanki_141',text:'Здарова, Глеб!'},
  {at:5400,name:'nightowl',text:'Опять новая игра?'},
- {at:10200,name:'vaflya',text:'А с телефона работает?'},
- {at:13700,name:'pixel_fox',text:'Давай показывай правила'},
- {at:18200,name:'tankist_141',text:'СТАРТ'},
- {at:19200,name:'nightowl',text:'старт'},
- {at:20700,name:'shum',text:'А если проиграю?'},
- {at:21800,name:'vaflya',text:'СТАРТ'},
- {at:22600,name:'pixel_fox',text:'СТАРТ'},
- {at:23700,name:'tanki_141',text:'СТАРТ'},
- {at:24800,name:'shum',text:'старт'},
- {at:26300,name:'nightowl',text:'Кого выберет?'},
- {at:28000,name:'vaflya',text:'Ждуооо'},
- {at:30800,name:'pixel_fox',text:'О, кого-то нашло!'},
- {at:33000,name:'tanki_141',text:'Удачи!'},
- {at:48900,name:'nightowl',text:'Ну что, начинаем?'},
- {at:51200,name:'shum',text:'Погнали!'}
+ {at:13000,name:'vaflya',text:'А с телефона работает?'},
+ {at:15700,name:'pixel_fox',text:'Давай показывай правила'},
+ {at:22600,name:'tankist_141',text:'СТАРТ'},
+ {at:23200,name:'nightowl',text:'старт'},
+ {at:24700,name:'shum',text:'А если проиграю?'},
+ {at:25800,name:'vaflya',text:'СТАРТ'},
+ {at:26600,name:'pixel_fox',text:'СТАРТ'},
+ {at:27700,name:'tanki_141',text:'СТАРТ'},
+ {at:28800,name:'shum',text:'старт'},
+ {at:30300,name:'nightowl',text:'Кого выберет?'},
+ {at:32000,name:'vaflya',text:'Ждуооо'},
+ {at:34800,name:'pixel_fox',text:'О, кого-то нашло!'},
+ {at:37000,name:'tanki_141',text:'Удачи!'},
+ {at:52900,name:'nightowl',text:'Ну что, начинаем?'},
+ {at:55200,name:'shum',text:'Погнали!'}
 ]);
 export const STREAM_START_WORD='СТАРТ';
 export function chooseStreamViewer(chat,rng=Math.random){
@@ -250,36 +250,83 @@ export function chooseStreamViewer(chat,rng=Math.random){
  return eligible.length?eligible[Math.min(eligible.length-1,Math.max(0,Math.floor(rng()*eligible.length)))]:null;
 }
 export const STREAM_LINES=Object.freeze([
- {start:700,end:3400,text:'Глеб: Здарова, чат! Смотрите, что я сегодня принёс.'},
- {start:3500,end:8400,text:'Глеб: С помощью ИИ сделал ещё одну рофло-игру. Первый открытый тест проведём прямо на стриме.'},
- {start:8900,end:13300,text:'Глеб: Вот главное меню. Пять соперников, предметы, боевые и холостые патроны.'},
- {start:13700,end:17200,text:'Глеб: Вафля, с телефона тоже можно. Сейчас сами попробуете.'},
- {start:17500,end:22500,text:'Глеб: Пишите в чат слово СТАРТ. Игра сама выберет одного из вас и подключит к партии.'},
- {start:23000,end:26400,text:'Глеб: Ого, сколько сообщений! Давайте, не стесняйтесь.'},
- {start:26700,end:29600,text:'Глеб: Сейчас система выберет кого-нибудь. Ждём…'},
- {start:30100,end:34100,text:'Глеб: О, участник выбран! Подключаем.'},
- {start:48500,end:52300,text:'Глеб: Так, игрок подключился. Поехали.'},
- {start:62900,end:65900,text:'Зритель: Где я? Что происходит? Кто вы такие?'},
- {start:66300,end:67900,text:'Зритель: Вы меня слышите?'},
- {start:68300,end:71200,text:'Огнев, Райзен, тащите его сюда.'},
- {start:90900,end:93500,text:'Крупье: Проходи. Тебя уже ждут.'}
+ {start:700,end:3550,voice:1,text:'Глеб: Здарова, чат! Смотрите, что я сегодня принёс.'},
+ {start:3850,end:11060,voice:2,text:'Глеб: С помощью ИИ сделал ещё одну рофло-игру. Первый открытый тест проведём прямо на стриме.'},
+ {start:11500,end:16680,voice:3,text:'Глеб: Вот главное меню. Пять соперников, предметы, боевые и холостые патроны.'},
+ {start:17000,end:20740,voice:4,text:'Глеб: Вафля, с телефона тоже можно. Сейчас сами попробуете.'},
+ {start:21000,end:26460,voice:5,text:'Глеб: Пишите в чат слово СТАРТ. Игра сама выберет одного из вас и подключит к партии.'},
+ {start:26900,end:29860,voice:6,text:'Глеб: Ого, сколько сообщений! Давайте, не стесняйтесь.'},
+ {start:30300,end:33340,voice:7,text:'Глеб: Сейчас система выберет кого-нибудь. Ждём…'},
+ {start:34100,end:37420,voice:8,text:'Глеб: О, участник выбран! Подключаем.'},
+ {start:52500,end:55770,voice:9,text:'Глеб: Так, игрок подключился. Поехали.'},
+ {start:66900,end:69900,text:'Зритель: Где я? Что происходит? Кто вы такие?'},
+ {start:70300,end:71900,text:'Зритель: Вы меня слышите?'},
+ {start:72300,end:75200,text:'Огнев, Райзен, тащите его сюда.'},
+ {start:94900,end:97500,text:'Крупье: Проходи. Тебя уже ждут.'}
 ]);
 const lineAt=ms=>STREAM_LINES.find(l=>ms>=l.start&&ms<l.end)?.text||'';
-/* Original sound effects only. Every cue is on the absolute timeline so
+/* Sound effects run alongside the narration. Every cue is on the absolute timeline so
    pauses, skipping and scene changes cannot schedule a second entry. */
 export const STREAM_CUES=Object.freeze([
- {at:8500,id:'click'},{at:17500,id:'click'},{at:30000,id:'click'},{at:32500,id:'click'},
- {at:38600,id:'story-static'},{at:40850,id:'story-static'},{at:44150,id:'story-grab'},
- {at:46500,id:'click'},{at:53500,id:'story-wake'},
- ...Array.from({length:8},(_,i)=>({at:57600+i*660,id:'story-step'})),
- {at:68300,id:'story-comms'},{at:71300,id:'story-grab'},
- ...Array.from({length:11},(_,i)=>({at:71850+i*650,id:'story-step'})),
- ...Array.from({length:11},(_,i)=>({at:79300+i*620,id:'story-step'})),
- {at:85600,id:'story-prep'},{at:88000,id:'door'},
- ...Array.from({length:4},(_,i)=>({at:93750+i*620,id:'story-step'})),
- {at:97900,id:'door'},...Array.from({length:3},(_,i)=>({at:100100+i*610,id:'story-step'})),
- {at:103400,id:'item'}
+ {at:11200,id:'click'},{at:21000,id:'click'},{at:34000,id:'click'},{at:36500,id:'click'},
+ {at:42600,id:'story-static'},{at:44850,id:'story-static'},{at:48150,id:'story-grab'},
+ {at:50500,id:'click'},{at:57500,id:'story-wake'},
+ ...Array.from({length:8},(_,i)=>({at:61600+i*660,id:'story-step'})),
+ {at:72300,id:'story-comms'},{at:75300,id:'story-grab'},
+ ...Array.from({length:11},(_,i)=>({at:75850+i*650,id:'story-step'})),
+ ...Array.from({length:11},(_,i)=>({at:83300+i*620,id:'story-step'})),
+ {at:89600,id:'story-prep'},{at:92000,id:'door'},
+ ...Array.from({length:4},(_,i)=>({at:97750+i*620,id:'story-step'})),
+ {at:101900,id:'door'},...Array.from({length:3},(_,i)=>({at:104100+i*610,id:'story-step'})),
+ {at:107400,id:'item'}
 ].sort((a,b)=>a.at-b.at));
+// One continuous recording keeps all nine lines gapless at their native speed.
+// Follow media time while it plays, then hand the clock to the silent scenes.
+export function createStreamClock({now,volume,context,onSpeaking,makeAudio=url=>new Audio(url)}){
+ let media=null,source=null,gain=null,elapsed=0,last=now,progress=now,paused=false,closed=false,speaking=false,attempt=0;
+ function duck(on){if(on!==speaking){speaking=on;onSpeaking(on)}}
+ function release(){
+  ++attempt;
+  if(media){media.onended=media.onerror=null;media.pause();media=null}
+  source?.disconnect();gain?.disconnect();source=gain=null;duck(false);
+ }
+ function setVolume(value){
+  volume=Math.max(0,Math.min(1,value));
+  if(gain)gain.gain.value=volume;
+  else if(media)media.volume=volume;
+  if(media)media.muted=!volume;
+  if(!volume)duck(false);
+ }
+ function play(){
+  const token=++attempt;
+  try{media.play()?.catch(()=>{if(token===attempt)release()})}catch{release()}
+ }
+ if(volume>0)try{
+  media=makeAudio('./assets/gleb-prologue.mp3?v=7.5.14');
+  if(context?.state==='running'&&context.createMediaElementSource){
+   gain=context.createGain();gain.connect(context.destination);
+   source=context.createMediaElementSource(media);source.connect(gain);
+  }
+  media.onerror=release;
+  setVolume(volume);play();
+ }catch{release()}
+ function tick(time){
+  if(closed||paused)return elapsed;
+  time=Math.max(last,time);
+  if(media){
+   const ms=media.currentTime*1000;
+   if(ms>elapsed){elapsed=ms;progress=time}
+   if(media.ended||time-progress>4500)release();
+   else duck(volume>0&&STREAM_LINES.some(line=>line.voice&&ms>=line.start-110&&ms<line.end+70));
+  }else elapsed+=time-last;
+  last=time;return elapsed;
+ }
+ return {tick,setVolume,visibility(hidden,time){
+  if(closed||paused===hidden)return;
+  if(hidden){tick(time);paused=true;++attempt;media?.pause();duck(false)}
+  else{paused=false;last=progress=time;if(media)play()}
+ },dispose(){closed=true;release()}};
+}
 function plaque(g,w,h,x,y,z,label){
  const c=document.createElement('canvas');c.width=768;c.height=192;let ctx=c.getContext('2d');ctx.fillStyle='#241b17';ctx.fillRect(0,0,768,192);ctx.strokeStyle='#7d6a53';ctx.lineWidth=7;ctx.strokeRect(7,7,754,178);ctx.fillStyle='#d5c2a4';ctx.font='bold 67px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,96,704);
  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;return mesh(g,new T.PlaneGeometry(w,h),basic(0xffffff,{map:tx,toneMapped:false}),x,y,z);
@@ -312,14 +359,14 @@ function streamStudio(aspect,host,selected){
  sc.add(new T.HemisphereLight(0xe1bb9e,0x352922,.82));point(sc,0xffd5a5,11,7,-.9,3.1,2.0);point(sc,0xd66c45,5.6,5,-1.7,2.4,-2.64);point(sc,0x819eb5,3.6,5,1.7,2.9,-1.05);
  function sample(ms,aspect,motion){
   setAspect(cam,aspect);const resumed=ms>=STREAM_TIMING.resume,t=ms/1000,narrow=aspect<.85;
-  const push=sm(t,0,9),showMenu=sm(t,7.8,9.3),back=sm(t,28.5,30.0);
+  const push=sm(t,0,9),showMenu=sm(t,10.5,12.0),back=sm(t,32.5,34.0);
   const x=narrow?-.58:-.11,y=2.48-.10*push,z=(narrow?4.18:4.65)-.64*push;
   const pos=V(x,y,z),look=V(narrow?-.58:-.18,1.94,-1.52);
   pos.x+=.30*showMenu*(1-back);look.x+=.53*showMenu*(1-back);if(motion){pos.x+=.018*Math.sin(t*.6);pos.y+=.009*Math.sin(t*1.1)}
-  applyPose(cam,{pos,look});host.sample?.(resumed?Math.min(54,t):t,motion);
+  applyPose(cam,{pos,look});host.sample?.(t,motion);
   const phase=resumed?'host':ms>=STREAM_TIMING.select?'selected':ms>=STREAM_TIMING.capture?'capture':'host';
   const chat=STREAM_CHAT.filter(m=>m.at<=ms);
-  const fade=resumed?Math.max(1-sm(t,46.5,47.05),sm(t,52.7,53.45)):Math.max(1-sm(t,0,.7),sm(t,34.12,34.7));
+  const fade=resumed?Math.max(1-sm(t,50.5,51.05),sm(t,56.7,57.45)):Math.max(1-sm(t,0,.7),sm(t,38.12,38.7));
   return {scene:sc,camera:cam,fade,glare:0,subtitle:lineAt(ms),phase:resumed?'resume':'studio',stream:{phase,chat,selected:!resumed&&ms>=STREAM_TIMING.select?selected:null,invited:!resumed&&ms>=STREAM_TIMING.invite,connected:ms>=STREAM_TIMING.connected,glitch:false}};
  }
  function dispose(){host.dispose?.();disposeTree(sc)}
@@ -327,34 +374,37 @@ function streamStudio(aspect,host,selected){
 }
 const blackMaterial=()=>std(0x161516,.95);
 function streamEscort(aspect){
- const sc=new T.Scene();sc.background=new T.Color(0x0b0908);sc.fog=new T.FogExp2(0x0b0908,.057);const cam=cameraFor(aspect);
+ const sc=new T.Scene();sc.background=new T.Color(0x0b0908);sc.fog=new T.FogExp2(0x0b0908,.077);const cam=cameraFor(aspect);
  const wall=std(0xffffff,.98,0,tex('#47372f','wall',909)),floor=std(0xffffff,.91,0,tex('#514138','wall',443)),metal=std(0x39312d,.78,.28),wood=std(0xffffff,.92,0,tex('#382c24','wood',763)),dark=std(0x171416,.92),coat=std(0xffffff,.96,0,tex('#2b292a','cloth',879)),coat2=std(0xffffff,.96,0,tex('#38312f','cloth',891)),pants=std(0x1d1b1b),skin=std(0x685448),mask=basic(0x080606);
  const hallEnd=-22.85,hallStart=7.6,centre=(hallEnd+hallStart)/2,length=hallStart-hallEnd;
  box(sc,5.6,.14,length,floor,0,-.07,centre);box(sc,5.6,.14,length,dark,0,3.45,centre);
+ const sideWall=std(0xffffff,.98,0,tex('#423832','wall',917));sideWall.map.repeat.set(9,1);
  for(let x of [-2.78,2.78]){
-  box(sc,.16,3.45,length,wall,x,1.725,centre);
+  box(sc,.16,3.45,length,sideWall,x,1.725,centre);
   for(let z=6.9;z>=hallEnd;z-=3.15){box(sc,.22,3.45,.16,metal,x*.94,1.725,z);box(sc,.12,.12,3,metal,x*.94,.22,z-1.47)}
   pipe(sc,[[x*.93,2.96,7.2],[x*.93,2.96,0],[x*.93,2.96,-11],[x*.93,2.96,hallEnd+.25]],metal,.038);
  }
  box(sc,5.6,3.45,.18,wall,0,1.725,hallEnd);box(sc,5.6,3.45,.18,dark,0,1.725,hallStart);
- for(let z of [5,1.1,-3.3,-7.7,-12.1,-16.5,-21.0]){
-  box(sc,5.36,.19,.24,metal,0,3.24,z);box(sc,.72,.10,.25,dark,0,3.07,z);box(sc,.58,.025,.15,basic(z<-16?0xc6a06c:0x9b8067,{toneMapped:false}),0,3.012,z);
-  point(sc,z<-16?0xe8a76a:0xb78d6a,z<-16?5.8:3.7,6.6,0,2.93,z);
+ // Continuous concrete walls. The only door is at the far end of the hall.
+ wall.map.repeat.set(1,1);floor.map.repeat.set(2,9);
+ const conduit=std(0x141211,.84,.15),rust=std(0x55382c,.92,.17);
+ for(const side of [-1,1]){
+  const x=side*2.45;
+  for(let n=0;n<3;n++){
+   const h=2.86-.12*n;
+   pipe(sc,[[x,h,7],[x,h,1.5],[x,h,-3],[x-side*(.12+n*.1),h-.25-.20*n,-7.7],[x,h,-11],[x,h,-17],[x,h,hallEnd+.25]],n===0?rust:conduit,n===0?.049:.021);
+  }
+  for(const z of [-2.5,-11.8,-18.5]){
+   pipe(sc,[[x,2.77,z+.32],[x*.98,2.3,z],[x*.94,2.02,z-.19],[x,2.69,z-.41]],conduit,.017);
+  }
  }
- // Closed side doors in alternating finishes: steel, timber and institutional panels.
- // Every handle, frame and label is a solid object; no fake open rooms.
- const doors=[];
- for(let j=0;j<7;j++)for(const side of [-1,1]){
-  const z=4.8-j*3.55+(side===1?.60:0),d=group(sc,side*2.675,0,z,'ClosedCorridorDoor'+j+(side<0?'L':'R'));d.rotation.y=-side*Math.PI/2;
-  const type=(j+(side===1?1:0))%4,doorMat=type===2?wood:type===3?std(0x4b4338,.83,.15):metal;
-  box(d,1.39,2.55,.105,dark,0,1.275,0);box(d,1.28,2.43,.10,doorMat,0,1.24,.07);
-  for(let x of [-.72,.72])box(d,.12,2.69,.13,dark,x,1.345,.055);box(d,1.55,.14,.13,dark,0,2.635,.055);
-  if(type===1){box(d,.84,.35,.025,dark,0,1.88,.13);for(let n=0;n<5;n++)box(d,.76,.023,.019,metal,0,1.75+n*.058,.15)}
-  if(type===2){for(let y of [.68,1.78]){box(d,1.03,.86,.025,dark,0,y,.126);box(d,.93,.76,.025,wood,0,y,.144)}}
-  if(type===3){box(d,.48,.54,.035,dark,-.10,1.85,.13);box(d,.39,.45,.014,std(0x242729,.86,.25),-.10,1.85,.15)}
-  box(d,.12,.20,.055,dark,.48,1.15,.137);box(d,.21,.045,.055,std(0x9a7951,.55,.47),.39,1.17,.19);
-  for(let y of [.42,2.13])box(d,.059,.19,.065,metal,-.63,y,.14);
-  plaque(d,.55,.19,0,2.23,.131,'СЕКТОР '+String(2+j*2+(side===1?1:0)).padStart(2,'0'));doors.push(d);
+ let failingLight,failingTube;
+ for(let z of [5,1.1,-3.3,-7.7,-12.1,-16.5,-21.0]){
+  box(sc,5.36,.19,.24,metal,0,3.24,z);box(sc,.72,.10,.25,dark,0,3.07,z);
+  const tube=basic(z<-16?0xc6a06c:0x938e7d,{toneMapped:false});
+  box(sc,.58,.025,.15,tube,0,3.012,z);
+  const lamp=point(sc,z<-16?0xe8a76a:0xbdb9ac,z<-16?5.8:3.7,6.6,0,2.93,z);
+  if(z===-7.7){failingLight=lamp;failingTube=tube}
  }
  const door=group(sc,.68,0,hallEnd+.12,'EscortDoor');box(door,1.75,2.63,.12,wood,0,1.31,0);
  for(let x of [-.93,.93])box(door,.13,2.73,.19,metal,x,1.365,.04);
@@ -368,19 +418,23 @@ function streamEscort(aspect){
  function sample(ms,aspect,motion){
   setAspect(cam,aspect);const t=(ms-STREAM_TIMING.hall)/1000;
   const approach=sm(t,4.1,9.2),rise=sm(t,17.1,18.3),turn=sm(t,16.9,18.3);
-  // A visible pause at a closed side door, then the escort keeps moving.
+  // The light slowly fades as the escort reaches the slack cables.
+  const dip=motion?sm(t,22,23.9)*(1-sm(t,25.25,26.8)):0;
+  failingLight.intensity=2.1-1.95*dip;
+  failingTube.color.set(0x938e7d).multiplyScalar(.7-.63*dip);
   const dist=blendFrames(t,[[0,[0,0,0],[0,0,0]],[18.3,[0,0,0],[0,0,0]],[24.1,[0,0,10.2],[0,0,0]],[25.3,[0,0,10.45],[0,0,0]],[31.6,[0,0,25.9],[0,0,0]],[34,[0,0,25.9],[0,0,0]]]).pos.z;
   const walking=(sm(t,18.3,19.1)*(1-sm(t,23.7,24.3))+sm(t,25.1,26)*(1-sm(t,31.0,31.8)));
   const sway=motion?Math.sin(t*8.6)*.033*walking:0;
   const finish=sm(t,30.2,31.7),camZ=4.58-dist;
-  const yaw=blendFrames(t,[[0,[0,0,0],[0,0,0]],[2.0,[.18,0,0],[0,0,0]],[4.4,[0,0,0],[0,0,0]],[19.1,[0,0,0],[0,0,0]],[20.7,[-.93,0,0],[0,0,0]],[21.5,[-.75,0,0],[0,0,0]],[22.6,[.78,0,0],[0,0,0]],[23.25,[.76,0,0],[0,0,0]],[24.0,[-1.13,0,0],[0,0,0]],[25.0,[-1.14,0,0],[0,0,0]],[25.8,[0,0,0],[0,0,0]],[27.2,[.87,0,0],[0,0,0]],[27.9,[.67,0,0],[0,0,0]],[29.1,[-.74,0,0],[0,0,0]],[30.1,[0,0,0],[0,0,0]],[34,[0,0,0],[0,0,0]]]).pos.x;
+  const glance=(a,b,c,d)=>sm(t,a,b)*(1-sm(t,c,d));
+  const yaw=(motion?1:.4)*(.16*glance(0,2,2,4.4)-.21*glance(19.2,20.7,20.7,22.3)+.29*glance(22.5,24.3,25,26.6)-.12*glance(27,28.3,28.3,30));
   const pitch=T.MathUtils.lerp(-.075,.18,sm(t,2.3,8.2))*(1-rise)-.025*rise;
   cam.position.set(.03+sway+.65*finish,.25+.11*sm(t,1.2,4.1)+1.55*rise+(motion?.027*Math.abs(Math.sin(t*8.6))*walking:0),camZ);
   const dir=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
   cam.lookAt(cam.position.clone().add(dir));cam.rotateZ((motion?.55:.24)*(1-sm(t,1.7,5.1)));
   wakeHands.visible=t<17.8;wakeHands.position.y=.035-.08*rise;
   // Escort positions follow the camera, with a small lead that increases when
-  // the viewer stops at the side door.
+  // the viewer slows under the dim tube.
   for(const d of guards){
    const side=d.side,move=sm(t,4.1,4.8)*(1-sm(t,8.6,9.2));
    const initialZ=-4.6+7.0*approach,escortLead=1.65+.65*sm(t,23.8,24.7)*(1-sm(t,25.4,26.2));
@@ -395,7 +449,7 @@ function streamEscort(aspect){
   const eyeOpen=sm(t,.75,2.0),blink=sm(t,2.15,2.35)*(1-sm(t,2.38,2.65));
   return {scene:sc,camera:cam,fade:Math.max(1-eyeOpen,.66*blink,sm(t,33.45,34)),glare:(motion?.36:.10)*sm(t,7.2,8.6)*(1-sm(t,9.8,10.5)),subtitle:lineAt(ms),stream:null,phase:'hall'};
  }
- return {scene:sc,camera:cam,guards,door,doors,wakeHands,sample,dispose(){disposeTree(sc)}};
+ return {scene:sc,camera:cam,guards,door,wakeHands,sample,dispose(){disposeTree(sc)}};
 }
 // The last shot uses the real first room and its moving entry leaf. Only the
 // three escorts are temporary objects owned by this sequence.

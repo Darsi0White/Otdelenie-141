@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.mjs';
-import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES} from '../story.mjs';
+import {createPrologue,createForest,freedomPose,PROLOGUE_DURATION,createStreamPrologue,advanceStreamCode,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,createStreamClock} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
@@ -76,27 +76,30 @@ for(const aspect of [9/16,4/3,16/9,21/9])for(const motion of [true,false]){
  }
 }
 assert.equal(stream.sample(1000,16/9).stream.phase,'host');
-assert.equal(stream.sample(10000,16/9).stream.phase,'capture');
-assert.equal(stream.sample(30500,16/9).stream.selected,'shum');
-assert.equal(stream.sample(30500,16/9).stream.connected,false);
-assert.equal(stream.sample(33000,16/9).stream.connected,true);
-const firstViewer=stream.sample(35000,16/9);assert.equal(firstViewer.phase,'viewer');
+assert.equal(stream.sample(14000,16/9).stream.phase,'capture');
+assert.equal(stream.sample(34500,16/9).stream.selected,'shum');
+assert.equal(stream.sample(34500,16/9).stream.connected,false);
+assert.equal(stream.sample(37000,16/9).stream.connected,true);
+const firstViewer=stream.sample(39000,16/9);assert.equal(firstViewer.phase,'viewer');
 assert(stream.viewer.arms.every(a=>!a.base.visible));
 const beforePull=stream.viewer.victim.g.position.z;
-stream.sample(43950,16/9);assert(stream.viewer.arms.every(a=>a.base.visible));assert(stream.viewer.arms.every(a=>a.h.p.position.z>0));
-stream.sample(45200,16/9);assert(stream.viewer.victim.g.position.z<beforePull-1.6);
-assert.equal(stream.sample(49000,16/9).phase,'resume');assert.equal(stream.sample(49000,16/9).stream.phase,'host');
-const low=stream.sample(55100,16/9);assert(low.camera.position.y<.5);
+stream.sample(47950,16/9);assert(stream.viewer.arms.every(a=>a.base.visible));assert(stream.viewer.arms.every(a=>a.h.p.position.z>0));
+stream.sample(49200,16/9);assert(stream.viewer.victim.g.position.z<beforePull-1.6);
+assert.equal(stream.sample(53000,16/9).phase,'resume');assert.equal(stream.sample(53000,16/9).stream.phase,'host');
+const low=stream.sample(59100,16/9);assert(low.camera.position.y<.5);
 const initialGuardZ=stream.hall.guards.map(g=>g.root.position.z);
-const command=stream.sample(68900,16/9);assert.equal(command.subtitle,'Огнев, Райзен, тащите его сюда.');
+const command=stream.sample(72900,16/9);assert.equal(command.subtitle,'Огнев, Райзен, тащите его сюда.');
 assert(stream.hall.guards.every((g,i)=>g.root.position.z>initialGuardZ[i]+3));
-assert.equal(stream.hall.doors.length,14);
-const left=stream.sample(74200,16/9).camera.getWorldDirection(new T.Vector3()).x;
-const right=stream.sample(76100,16/9).camera.getWorldDirection(new T.Vector3()).x;
-assert(left<-.5&&right>.5);
-const pause1=stream.sample(77900,16/9).camera.position.z,pause2=stream.sample(78600,16/9).camera.position.z;
+const doorObjects=[];stream.hall.scene.traverse(o=>{if(/door/i.test(o.name))doorObjects.push(o.name)});
+assert.deepEqual(doorObjects,['EscortDoor']);
+assert(!fs.readFileSync(new URL('../story.mjs',import.meta.url),'utf8').includes('ClosedCorridorDoor'));
+
+const left=stream.sample(78200,16/9).camera.getWorldDirection(new T.Vector3()).x;
+const right=stream.sample(82000,16/9).camera.getWorldDirection(new T.Vector3()).x;
+assert(left<-.1&&right>.1);
+const pause1=stream.sample(81900,16/9).camera.position.z,pause2=stream.sample(82600,16/9).camera.position.z;
 assert(Math.abs(pause2-pause1)<.45);
-const dealer=stream.sample(92000,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
+const dealer=stream.sample(96000,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
 assert.equal(dealer.scene,liveScene);assert(stream.arrival.dealer.arms[0].arm.rotation.z<-1);assert(entryDoor.rotation.y<-1.5);
 let lastDir=null;
 for(let ms=STREAM_TIMING.arrival;ms<=STREAM_PROLOGUE_DURATION;ms+=50){
@@ -113,7 +116,42 @@ for(const aspect of [9/16,4/3,16/9,21/9]){
 }
 assert(STREAM_CUES.every((cue,i)=>cue.at>=0&&cue.at<STREAM_PROLOGUE_DURATION&&(!i||cue.at>=STREAM_CUES[i-1].at)));
 for(const cue of STREAM_CUES)if(cue.id.startsWith('story-'))assert(fs.existsSync(new URL('../assets/'+cue.id+'.mp3',import.meta.url)));
+const lines=STREAM_LINES.filter(l=>l.voice);
+assert.deepEqual(lines.map(l=>l.voice),[1,2,3,4,5,6,7,8,9]);
+for(const [i,l] of lines.entries()){
+ assert(l.end>l.start&&(!i||lines[i-1].end<l.start));
+ const shot=stream.sample((l.start+l.end)/2,16/9);
+ assert.equal(shot.subtitle,l.text);
+ assert.equal(shot.phase,i===8?'resume':'studio');
+}
+assert(lines[7].end<STREAM_TIMING.viewer&&lines[8].start>STREAM_TIMING.resume);
+assert(fs.statSync(new URL('../assets/gleb-prologue.mp3',import.meta.url)).size>200000);
 stream.dispose();assert(hostDisposed);assert(!sentinelDisposed&&sentinel.parent===liveScene);assert(!liveScene.getObjectByName('StreamArrivalActors'));assert.equal(entryDoor.rotation.y,0);
 assert.match(code,/withStory==='stream'&&stage===0&&isDemo&&streamTestUnlocked/);
 assert.match(code,/createStreamPrologue\(camera.aspect,makeStreamHost\(\),Math.random,\{scene,entryDoor,playerChair\}\)/);
-console.log('PASS:',streamSamples,'stream frames, code, simulated selection, monitor abduction, resumed broadcast, waking, closed doors, pauses, dealer, live room, seamless seat, cleanup, sound cues, separate demo.');
+console.log('PASS:',streamSamples,'stream frames, code, simulated selection, monitor abduction, resumed broadcast, waking, doorless corridor, pauses, dealer, live room, seamless seat, cleanup, sound cues, separate demo.');
+
+const audio={currentTime:0,paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};
+const speaking=[];
+const clock=createStreamClock({now:0,volume:.4,makeAudio:url=>{assert(url.includes('gleb-prologue.mp3'));return audio},onSpeaking:v=>speaking.push(v)});
+assert.equal(audio.volume,.4);assert(!audio.paused);
+for(const l of lines){
+ audio.currentTime=l.start/1000+.1;
+ assert(Math.abs(clock.tick(l.start+300)-l.start-100)<.01);
+ assert.equal(speaking.at(-1),true);
+ audio.currentTime=(l.end+100)/1000;clock.tick(l.end+300);assert.equal(speaking.at(-1),false);
+}
+assert.equal(speaking.length,18);
+audio.currentTime=56;audio.ended=true;assert.equal(clock.tick(56400),56000);
+assert.equal(clock.tick(57900),57500);clock.dispose();
+audio.ended=false;audio.currentTime=.9;
+const again=createStreamClock({now:0,volume:.25,makeAudio:()=>audio,onSpeaking:v=>speaking.push(v)});
+again.tick(1000);again.visibility(true,1000);assert(audio.paused);assert.equal(speaking.at(-1),false);
+assert.equal(again.tick(15000),900);again.visibility(false,15000);assert(!audio.paused);
+again.setVolume(.12);assert.equal(audio.volume,.12);
+audio.currentTime=1.5;assert.equal(again.tick(15600),1500);again.dispose();assert(audio.paused);assert.equal(speaking.at(-1),false);
+const muted=createStreamClock({now:200,volume:0,makeAudio(){throw Error('muted')},onSpeaking(){assert.fail()}});
+assert.equal(muted.tick(1000),800);muted.dispose();
+const failed=createStreamClock({now:0,volume:1,makeAudio:()=>({...audio,play(){return Promise.reject(Error('blocked'))}}),onSpeaking(){assert.fail()}});
+await Promise.resolve();assert.equal(failed.tick(900),900);failed.dispose();
+console.log('PASS: all nine subtitles, narration clock, ducking, resume, skip, mute and playback fallback.');
