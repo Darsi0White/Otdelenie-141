@@ -1,8 +1,8 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.15";
-import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.19";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.21";
+import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.21";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell,certainShellAt,inspectionProof,proofCurrent,sameAmmo} from './rules.mjs?v=7.5.20';
@@ -455,6 +455,90 @@ function tickGlebPets(t){
 
 // Final room: every shelf object is independent, three-dimensional scenery.
 // The empty right-hand aisle and the character's space are kept free of furniture.
+function facetedStrand(p,points,widths,material){
+ const rows=points.map((a,i)=>[...a,widths[i]]),positions=[],indices=[];
+ for(let i=0;i<rows.length;i++){
+  const [x,y,z,w]=rows[i],a=rows[Math.max(0,i-1)],b=rows[Math.min(rows.length-1,i+1)],t=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+  let u=new T.Vector3(0,0,1);u.addScaledVector(t,-u.dot(t));if(u.lengthSq()<.01)u.set(1,0,0).addScaledVector(t,-t.x);u.normalize();let v=t.clone().cross(u).normalize();
+  for(let n=0;n<6;n++){const q=n*Math.PI/3;positions.push(x+w*(u.x*Math.cos(q)*.65+v.x*Math.sin(q)),y+w*(u.y*Math.cos(q)*.65+v.y*Math.sin(q)),z+w*(u.z*Math.cos(q)*.65+v.z*Math.sin(q)))}
+ }
+ for(let i=0;i<rows.length-1;i++)for(let n=0;n<6;n++){let a=i*6+n,b=i*6+(n+1)%6;indices.push(a,b,a+6,b,b+6,a+6)}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();return mesh(p,geo,material)
+}
+function alfredoShelf(parent){
+ const s=shelf(parent,-3.08,-4.15);s.name='AlfredoDisplayShelf';
+ for(let a=0;a<3;a++)crate(s,-.5+a*.48,.94,0,.36,.28,.39);
+ const wood=mat(0xb38852,.94,0,'wood'),shade=mat(0x916540,.94),blue=mat(0x1385bd,.71),bright=mat(0x39b6e5,.75),deep=mat(0x0e659d,.81);
+ const wig=group(s,-.36,1.719,.035);wig.name='AlfredoBlueWig';wig.rotation.y=.23;
+ cyl(wig,.155,.187,.055,shade,0,.028,0,0,0,0,10);cyl(wig,.054,.072,.062,wood,0,.084,0,0,0,0,10);
+ ell(wig,0,.151,0,.16,.09,.092,wood,8,5);cyl(wig,.044,.058,.10,wood,0,.231,0,0,0,0,10);ell(wig,0,.34,.007,.105,.135,.095,wood,10,7);
+ ell(wig,0,.405,-.025,.128,.116,.107,blue,11,7);
+ // Individually tapered, swept locks surround a single scalp, with a wooden face visible from the front.
+ for(let k=0;k<11;k++){const a=k*2*Math.PI/11,xx=Math.sin(a),zz=Math.cos(a);if(zz>.70)continue;facetedStrand(wig,[[xx*.044,.493,zz*.023-.012],[xx*.112,.428,zz*.098],[xx*.135,.343,zz*.107],[xx*.112+.018*Math.sin(k),.278,zz*.107],[xx*.166,.284+(.015*Math.cos(k)),zz*.098]], [.028,.058,.064,.043,.001],k%3===0?bright:k%3===1?blue:deep)}
+ for(const q of [-1,1]){facetedStrand(wig,[[q*.01,.492,.007],[q*.060,.459,.084],[q*.093,.411,.109],[q*.145,.383,.082],[q*.17,.407,.071]], [.027,.063,.068,.035,.001],bright);facetedStrand(wig,[[q*.035,.453,.078],[q*.089,.391,.103],[q*.115,.318,.08],[q*.085,.284,.10],[q*.158,.293,.059]], [.025,.050,.052,.034,.001],blue)}
+ facetedStrand(wig,[[-.018,.493,.045],[-.046,.452,.116],[-.069,.408,.132],[-.113,.384,.115],[-.138,.392,.082]],[.018,.052,.050,.027,.001],bright);
+ const toy=group(s,.40,1.722,.065);toy.name='AlfredoGoldenMechanic';toy.rotation.y=-.12;
+ const ochre=mat(0xd5a62c,.86,0,'skin'),burgundy=mat(0x763027,.94,0,'wall'),black=mat(0x242323,.91),silver=mat(0x665c52,.52,.56,'metal'),cream=mat(0xe4caa2,.85),pupil=mat(0x302722,.6);
+ for(let q of [-1,1]){bevel(toy,.092,.055,.107,.012,black,q*.065,.028,.012);bevel(toy,.075,.09,.075,.012,black,q*.058,.083,0);link(toy,[q*.105,.225,0],[q*.145,.128,.02],.041,.032,burgundy,8);ell(toy,q*.15,.124,.025,.036,.035,.034,black,8,6)}
+ bevel(toy,.226,.173,.155,.025,burgundy,0,.20,0);box(toy,.012,.12,.012,silver,0,.20,.085,0,0,.12);bevel(toy,.061,.041,.013,.004,black,.058,.22,.091);
+ ell(toy,0,.345,0,.123,.119,.105,ochre,12,8);bevel(toy,.235,.093,.055,.014,black,0,.359,.10);bevel(toy,.213,.077,.028,.012,silver,0,.359,.131);
+ for(let q of [-1,1]){ell(toy,q*.052,.361,.152,.036,.031,.013,cream,12,8);ell(toy,q*.052,.361,.163,.016,.018,.006,pupil,9,7)}
+ ell(toy,0,.438,-.006,.135,.057,.12,black,9,5);bevel(toy,.14,.024,.056,.008,black,.04,.428,.10);ell(toy,0,.304,.101,.031,.008,.005,pupil,9,5);
+ const award=group(s,.10,2.469,.045);award.name='AlfredoCinemaAward';award.rotation.y=-.15;let gold=mat(0xc69a40,.41,.72,'metal'),base=mat(0x252326,.65,.3);
+ cyl(award,.138,.152,.062,base,0,.032,0,0,0,0,12);cyl(award,.101,.115,.033,gold,0,.077,0,0,0,0,12);sign(award,'КИНО',.14,.033,0,.033,.146,{bg:'#211b13',fg:'#edcb80',size:50,crisp:true});
+ for(let q of [-1,1]){link(award,[q*.032,.099,0],[q*.030,.226,0],.025,.032,gold,7);link(award,[q*.049,.326,0],[q*.085,.363,.016],.025,.021,gold,8);link(award,[q*.085,.363,.016],[q*.021,.405,.047],.021,.017,gold,8)}
+ ell(award,0,.273,0,.070,.075,.040,gold,10,8);ell(award,0,.368,0,.038,.045,.034,gold,9,7);
+ const star=new T.Shape();for(let j=0;j<10;j++){let a=Math.PI/2+j*Math.PI/5,r=j%2?.028:.062,x=Math.cos(a)*r,y=Math.sin(a)*r;if(j===0)star.moveTo(x,y);else star.lineTo(x,y)}star.closePath();mesh(award,new T.ExtrudeGeometry(star,{depth:.014,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1}),gold,0,.451,.025);
+ batchMovingGroups(s);
+}
+function slayTrophy(p,x,y,z){
+ const g=group(p,x,y,z);g.name='GlebSlayKingTrophy';const steel=mat(0xaca8a9,.31,.8,'metal'),dark=mat(0x312c31,.38,.7),red=mat(0xc51e10,.28,.43),ruby=mat(0xf44913,.23,.49);
+ cyl(g,.15,.17,.074,steel,0,.037,0,0,0,0,10);sign(g,'SLAY KING',.22,.041,0,.039,.159,{bg:'#30252a',fg:'#e6d3bf',size:44,crisp:true});
+ cyl(g,.039,.112,.12,dark,0,.137,0,0,0,0,7);cyl(g,.067,.039,.115,steel,0,.247,0,0,0,0,6);
+ const heart=[[-.135,.038],[-.112,.112],[-.073,.143],[-.015,.11],[0,.077],[.04,.133],[.095,.139],[.142,.081],[.132,.019],[.076,-.049],[0,-.116],[-.068,-.055]];
+ const verts=[0,.025,.076];for(const q of heart)verts.push(q[0],q[1],0);verts.push(0,.025,-.054);let indices=[];for(let i=0;i<heart.length;i++){const a=i+1,b=(i+1)%heart.length+1;indices.push(0,b,a,heart.length+1,a,b)}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();for(let i=0;i<heart.length;i++)geo.addGroup(i*6,6,i%3===0?1:0);mesh(g,geo,[red,ruby],0,.365,.035);
+ for(let i=0;i<9;i++){let a=i*Math.PI*2/9;let r=.15+(i%2?.044:.075),v=[Math.cos(a)*r,.365+Math.sin(a)*r,-.025];link(g,[Math.cos(a)*.075,.365+Math.sin(a)*.075,-.015],v,.028,.001,steel,4)}
+ g.scale.setScalar(.84);batchMovingGroups(g)
+}
+function makeVeraPeek(){
+ const g=group(exitDoor.parent,-.47,1.32,-.59);g.name='VeraDoorPeek';
+ const hoodie=mat(0x26282a,.96,0,'wall'),hair=mat(0x4c3027,.94,0,'wood'),hair2=mat(0x795141,.92,0,'wood'),skin=mat(0xba8a72,.92,0,'skin'),dark=mat(0x392722,.97),white=mat(0xc2b1a3,.9);
+ // A full upper-body figure, with a hood and long hair, leans into the actual door opening.
+ ell(g,0,-.02,-.025,.185,.29,.12,hoodie,10,7);ell(g,0,.12,-.042,.195,.16,.116,hoodie,10,7);
+ cyl(g,.046,.054,.108,skin,0,.26,.012,0,0,0,9);
+ let head=group(g,.027,.414,.022);head.name='VeraFace';
+ ell(head,0,0,-.037,.139,.179,.124,hoodie,12,9);ell(head,0,-.007,.010,.093,.119,.086,skin,14,10);
+ // Stylized features modeled in relief; the supplied portrait is not published as a raw photo.
+ const iris=mat(0x675342,.64),lip=mat(0x8e514a,.87),brow=mat(0x50342b,.94);
+ for(let q of [-1,1]){ell(head,q*.039,.020,.083,.027,.014,.009,dark,10,7);ell(head,q*.038,.021,.089,.023,.010,.007,white,12,7);ell(head,q*.039,.020,.096,.009,.010,.004,iris,10,7);ell(head,q*.039,.021,.099,.004,.006,.003,dark,8,6);let br=ell(head,q*.040,.047,.085,.029,.006,.006,brow,9,5);br.rotation.z=q*.10;}
+ ell(head,0,-.013,.083,.017,.031,.017,skin,10,7);ell(head,0,-.033,.099,.020,.013,.012,skin,10,7);ell(head,0,-.061,.080,.030,.008,.008,lip,10,6);ell(head,0,-.064,.084,.023,.003,.004,dark,10,5);
+ ell(head,0,.091,.005,.112,.057,.098,hair,12,7);
+ for(let q of [-1,1]){facetedStrand(head,[[q*.031,.127,.013],[q*.084,.066,.059],[q*.096,-.09,.053],[q*.083,-.22,.068],[q*.115,-.34,.039]], [.034,.049,.043,.035,.002],hair);facetedStrand(head,[[q*.058,.101,.05],[q*.095,-.02,.087],[q*.106,-.16,.089],[q*.087,-.29,.085],[q*.112,-.35,.04]], [.014,.026,.027,.026,.001],hair2);link(g,[q*.14,.12,-.018],[q*.16,-.13,.02],.052,.044,hoodie,9);link(g,[q*.032,.17,.104],[q*.04,-.085,.11],.004,.003,white,6)}
+ return {root:g,hand:head}
+}
+function alfredoRifle(){
+ const g=group(null),steel=mat(0x51545e,.56,.58,'metal'),dark=mat(0x252931,.71,.46,'metal'),wood=mat(0xbc7343,.86,.06,'wood'),woodSide=mat(0x8c4e31,.86,.06,'wood'),rubber=mat(0x25262c,.87,.13);
+ // Original low-poly game prop, wooden stock and fore-end; all parts remain attached.
+ loft(g,[[.31,.14,.058,.058],[.46,.126,.075,.066],[.62,.105,.092,.094],[.84,.086,.093,.112],[.89,.086,.085,.105]],wood,6);
+ loft(g,[[.875,.086,.087,.108],[.932,.086,.087,.111],[.95,.086,.079,.102]],rubber,6);
+ loft(g,[[-.29,.146,.083,.086],[-.22,.148,.098,.101],[.20,.148,.098,.101],[.33,.142,.083,.082]],dark,8);
+ loft(g,[[-.23,.238,.083,.038],[-.13,.25,.095,.041],[.22,.25,.095,.041],[.31,.227,.072,.040]],steel,6);
+ loft(g,[[-.69,.13,.066,.066],[-.65,.133,.100,.071],[-.34,.134,.103,.08],[-.28,.14,.083,.079]],wood,6);
+ for(let q of [-1,1]){loft(g,[[-.66,.196,.075,.033],[-.59,.208,.082,.043],[-.34,.211,.085,.042],[-.29,.2,.075,.033]],woodSide,6);break}
+ cyl(g,.039,.042,.46,dark,0,.19,-.84,Math.PI/2,0,0,10);cyl(g,.053,.053,.07,steel,0,.19,-1.035,Math.PI/2,0,0,10);cyl(g,.031,.031,.006,rubber,0,.19,-1.072,Math.PI/2,0,0,12);
+ bevel(g,.098,.065,.09,.009,steel,0,.19,-.72);bevel(g,.085,.07,.07,.009,dark,0,.215,-.92);bevel(g,.050,.07,.05,.007,steel,0,.262,-.94);
+ let guard=ring(g,.072,.012,steel,0,.035,.215,0,Math.PI/2,0,16);guard.scale.set(.9,1.25,1);
+ let grip=link(g,[0,.111,.275],[0,-.117,.384],.055,.061,wood,7);bevel(g,.116,.04,.085,.008,woodSide,0,-.116,.38);
+ const mag=group(g);mag.name='RifleMagazine';
+ // A curved faceted decorative magazine profile, tucked securely into the receiver.
+ const profile=[[-.18,.114],[.067,.114],[.045,-.065],[-.015,-.165],[-.10,-.263],[-.19,-.302],[-.30,-.208],[-.225,-.139],[-.17,-.045]];
+ const sh=new T.Shape();profile.forEach(([z,y],i)=>{if(!i)sh.moveTo(z,y);else sh.lineTo(z,y)});sh.closePath();const mg=new T.ExtrudeGeometry(sh,{depth:.117,bevelEnabled:true,bevelThickness:.009,bevelSize:.009,bevelSegments:1});mg.translate(0,0,-.0585);mg.rotateY(-Math.PI/2);mesh(mag,mg,dark); // profile x -> positive z
+ for(let q of [-1,1])for(let i=0;i<2;i++){const a=.035+i*.047;link(mag,[q*.071,.055,-.13+a],[q*.071,-.105,-.145+a],.009,.008,steel,5);link(mag,[q*.071,-.105,-.145+a],[q*.071,-.240,-.258+a],.008,.005,steel,5)}
+ for(let q of [-1,1]){bevel(g,.011,.078,.35,.004,steel,q*.097,.145,.025);for(let z of [-.12,.025,.17])cyl(g,.013,.013,.008,dark,q*.107,.148,z,0,0,Math.PI/2,10)}
+ g.userData.muzzle=[0,.19,-1.08];g.userData.grips=[[-.10,.11,-.46],[.10,.086,.28]];g.scale.setScalar(.88);return g;
+}
+
 function glebDecor(p){
  const g=group(p);g.name='GlebInterior';
  const iron=mat(0x282226,.88,.34,'metal'),walnut=mat(0x664238,.91,.05,'wood'),edge=mat(0x9a6e50,.86,.04,'wood'),cream=mat(0xc0ad95,.86,0,'wall'),black=mat(0x201c1c,.89,.1),gold=BRASS();
@@ -507,6 +591,7 @@ function glebDecor(p){
  bevel(snapshot,.33,.365,.05,.01,edge);mesh(snapshot,new T.PlaneGeometry(.275,.30),new T.MeshStandardMaterial({map:portraitTexture('gleb'),color:0xa99a8f,roughness:.86}),0,0,.031);
  box(snapshot,.075,.20,.035,iron,0,-.08,-.09,.38,0,0);
  for(let i=0;i<3;i++){bevel(shelf,.37,.075,.39,.009,mat([0x665145,0x3c3934,0x7d483a][i],.94,0,'wood'),.12+i*.07,.904+i*.08,-.04)}
+ slayTrophy(shelf,-.50,.872,.09);
  // Low wall-mounted, open cubby cabinet on the left side, with books and cups.
  const cubby=group(g,-4.10,2.03,-1.82);cubby.name='GlebWallCabinet';cubby.rotation.y=Math.PI/2;
  const pale=mat(0x93806a,.94,0,'wood'),inside=mat(0x59483c,.94,0,'wood');
@@ -682,7 +767,7 @@ function buildRoom(i,enemyIndex=i){clearSlavik();slavikRig=null;tableRig=null;gl
  const label=sign(header,d.sign,2.78,.26,0,0,.048,{w:2048,h:224,bg:'#29211d',fg:'#f0dcc1',border:'#92755f',size:146,font:'Arial, sans-serif',crisp:true});label.name='RoomSign';
  fixture(room,-4.06,3.28,-4.43,d.light,i===4?0xffd3aa:d.light);fixture(room,4.06,3.28,-4.43,d.light,i===4?0xffd3aa:d.light);
  cable(room,[[-4.3,3.96,-4.45],[-2.8,4.06,-4.4],[-1.3,4.08,-4.43],[.8,4.08,-4.45],[3.1,4.06,-4.42]],0x231e1f,.03);
- if(i===2){let cab=cabinet(room,0,-4.1,3.3);screenProp(room,-.6,1.48,-4.12,.98,.67,'ПОСТ 139');pc(room,.78,1.04,-4.08,0x63dc55);let s=shelf(room,-3.08,-4.15);for(let a=0;a<3;a++)crate(s,-.5+a*.48,.94,0,.36,.28,.39);for(let xx of [-1.46,1.5]){box(room,.18,.35,.17,glow(0x71ed5b,1.2),xx,1.32,-3.92);let l=new T.PointLight(0x66ee58,2.6,3);l.position.set(xx,1.48,-3.8);room.add(l)}}
+ if(i===2){let cab=cabinet(room,0,-4.1,3.3);screenProp(room,-.6,1.48,-4.12,.98,.67,'ПОСТ 139');pc(room,.78,1.04,-4.08,0x63dc55);for(let xx of [-1.46,1.5]){box(room,.18,.35,.17,glow(0x71ed5b,1.2),xx,1.32,-3.92);let l=new T.PointLight(0x66ee58,2.6,3);l.position.set(xx,1.48,-3.8);room.add(l)}}
  else if(i===3){/* custom scene after common batching */}
  else if(i===1){/* Scene attached after common room batching. */}
  else if(i===0){/* custom scene after common batching */}
@@ -698,7 +783,7 @@ function buildRoom(i,enemyIndex=i){clearSlavik();slavikRig=null;tableRig=null;gl
   let lamp=group(room,sx*4.22,3.28,3.55);lamp.rotation.y=-sx*Math.PI/2;fixture(lamp,0,0,0,d.light,i===4?0xffd3aa:d.light);
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
- roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===1)rostikDecor(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
+ roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
  monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
@@ -924,7 +1009,7 @@ function sculptSection(d,texture,isHead,cloth,skin,hair){
   }
   let shape=new T.Float32BufferAttribute(delta,3);shape.name='JawSnap';geo.morphAttributes.position=[shape];geo.morphTargetsRelative=true;
  }
- let front=new T.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.88,metalness:0,flatShading:false,side:T.DoubleSide,vertexColors:true,alphaTest:d.id==='rostik'?0:.07,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:isHead?.20:.13});
+ let front=!isHead&&d.id==='gleb'?cloth:new T.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.88,metalness:0,flatShading:false,side:T.DoubleSide,vertexColors:true,alphaTest:d.id==='rostik'?0:.07,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:isHead?.20:.13});
  let o=new T.Mesh(geo,[front,hair,skin,cloth]);o.castShadow=o.receiveShadow=true;
  if(isHead){
   o.name='CharacterHead';geo.computeBoundingBox();geo.computeBoundingSphere();
@@ -1248,8 +1333,9 @@ function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??st
  register(o,{type:'item',side,index,id,slot});register(pad,{type:'item',side,index,id,slot});itemModels.push(o)})}
 }
 
-function chargeDisplay(hot,blank){if(!effectGroup)return;loadAnim={start:performance.now(),duration:1700};let tray=group(effectGroup,0,1.16,.0);tray.userData.temp=true;bevel(tray,1.45,.09,.43,.015,BLACK(),0,.035,0);let total=hot+blank;for(let j=0;j<total;j++){let v=s.hard?null:j<hot?1:0,gg=fxShell(tray,v);gg.position.set((j-(total-1)/2)*.15,.095+.05*Math.sin(j),0);gg.userData.capsule=true;}loadAnim.tray=tray;weapon.visible=false}
-function finishCharge(){if(loadAnim?.tray)effectGroup.remove(loadAnim.tray);loadAnim=null;if(weapon)weapon.visible=true}
+function chargeDisplay(hot,blank){if(!effectGroup)return;loadAnim={start:performance.now(),duration:1700};if(weaponKind==='rifle'){weapon.visible=true;loadAnim.rifle={model:weapon,mag:weapon.getObjectByName('RifleMagazine')};game.classList.add('rifle-reload');return}let tray=group(effectGroup,0,1.16,.0);tray.userData.temp=true;bevel(tray,1.45,.09,.43,.015,BLACK(),0,.035,0);let total=hot+blank;for(let j=0;j<total;j++){let v=s.hard?null:j<hot?1:0,gg=fxShell(tray,v);gg.position.set((j-(total-1)/2)*.15,.095+.05*Math.sin(j),0);gg.userData.capsule=true;}loadAnim.tray=tray;weapon.visible=false}
+function tickRifleReload(now){const f=loadAnim?.rifle;if(!f)return;const t=T.MathUtils.clamp((now-loadAnim.start)/loadAnim.duration,0,1),arc=settings.motion?Math.sin(Math.PI*t):0,press=T.MathUtils.smoothstep(t,.23,.47)*(1-T.MathUtils.smoothstep(t,.52,.79));f.model.rotation.set(0,-.12-.72*arc,-.12*arc);if(f.mag)f.mag.position.y=-.063*press;f.model.position.y=0;f.model.updateMatrixWorld(true);f.model.position.y=1.145-new T.Box3().setFromObject(f.model).min.y;}
+function finishCharge(){if(loadAnim?.rifle)game.classList.remove('rifle-reload');if(loadAnim?.tray)effectGroup.remove(loadAnim.tray);if(loadAnim?.rifle?.mag)loadAnim.rifle.mag.position.y=0;loadAnim=null;if(weapon){weapon.visible=true;weapon.rotation.set(0,-.12,0);weapon.position.set(0,weaponHomeY,0)}}
 function animateItem(side,id,index=-1){
  if(side==='p'){useHeld(id);return}
  if(id==='leyla'){leylaPet=leylaPets.filter(p=>p.visible).at(-1)||leylaPet;if(leylaPet)leylaPet.rotation.z=-.12;return}
@@ -1598,7 +1684,7 @@ function beginHorror(kind,now){
  if(kind==='gleb'){f.legs=makeGlebStanding();f.legs.visible=false;sound('click');horrorBlack(f,true)}
  else if(kind==='leyla'){
   f.shoulder=pet.getWorldPosition(new T.Vector3());f.dog=makeProp('leyla');f.dog.name='LeylaUnderTable';room.add(f.dog);f.dog.scale.setScalar(1.47);f.dog.position.copy(f.shoulder);pet.visible=false;f.dogLight=new T.PointLight(0x9dbf8c,.45,2,2);f.dogLight.position.set(.35,.52,1.56);room.add(f.dogLight);
- }else{const a=makeDoorHand();f.hand=a.root;f.fingers=a.hand;f.hand.visible=false;sound('door')}
+ }else{f.vera=s.stage===2;const a=f.vera?makeVeraPeek():makeDoorHand();f.hand=a.root;f.fingers=a.hand;f.hand.visible=false;sound('door')}
  busy=true;hoverObject=null;$('hoverlabel').hidden=true;game.classList.add('horror-event');render();return true;
 }
 function clearHorror(){
@@ -1651,11 +1737,12 @@ function tickHorror(now,cpos,dir,dt){
   if(t>=6.20){clearHorror();render()}
  }else{
   const open=sm(t,0,.95)*(1-sm(t,3.8,4.8)),reach=sm(t,.85,1.75)*(1-sm(t,2.85,3.8));
-  f.door.rotation.y=f.doorRotation-.70*open;f.hand.visible=reach>.015;
-  f.hand.position.set(-.51+.16*reach,1.32+.045*Math.sin(t*7)*reach,-.87+1.24*reach);
+  f.door.rotation.y=f.doorRotation-(f.vera?1.0:.70)*open;f.hand.visible=reach>.015;
+  if(f.vera){f.hand.position.set(-.47+.06*reach,1.32,-.59+.60*reach);f.hand.rotation.set(0,-.17*(1-reach),-.09*reach)}
+  else{f.hand.position.set(-.51+.16*reach,1.32+.045*Math.sin(t*7)*reach,-.87+1.24*reach);
   f.hand.rotation.set(.05*Math.sin(t*5),-.12*reach,.12*Math.sin(t*6)*reach);
-  setHandGrip(f.fingers,.36+.28*Math.sin(t*8)*reach);
-  const attention=sm(t,.10,.95)*(1-sm(t,3.8,4.8));horrorAim(cpos,dir,new T.Vector3(2.70,1.42,-4.47),attention*.86);
+  setHandGrip(f.fingers,.36+.28*Math.sin(t*8)*reach);}
+  const attention=sm(t,.10,.95)*(1-sm(t,3.8,4.8));horrorAim(cpos,dir,new T.Vector3(2.70,f.vera?1.87:1.42,-4.47),attention*.86);
   if(t>=3.85&&!f.closing){f.closing=true;sound('door')}
   if(t>=4.8){clearHorror();render()}
  }
@@ -1669,6 +1756,7 @@ function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.
  updateEnemyItem(now);
  if(weapon&&!loadAnim){weapon.visible=!(held?.type==='weapon')&&!(shotAnim?.side==='p');weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,-.12,0);}
 
+ if(loadAnim?.rifle)tickRifleReload(now);
  if(shotAnim){let hit=updateShotFx(now);if(hit){cpos.x+=Math.sin(now*.067)*hit*.045*motion;cpos.y+=hit*.026*motion;if(shotAnim?.target==='e')headPivot.rotation.x+=hit*.14*motion}}
  }
  for(let o of itemModels){o.position.copy(o.userData.base);let d=o.userData.interaction;if(active()&&(hoverObject===o||hoverObject?.userData.interaction?.side===d.side&&hoverObject?.userData.interaction?.index===d.index))o.position.y+=.035;o.visible=!(held?.type==='item'&&held.side===d.side&&held.index===d.index);if(actorAnim?.side==='e'&&!actorAnim.button&&actorAnim.source===o&&now-actorAnim.start>actorAnim.duration*.20)o.visible=false}
@@ -2033,6 +2121,7 @@ function buildPropModel(id){
  return details(id,g);
 }
 function buildWeaponModel(kind){
+ if(kind==='rifle')return alfredoRifle();
  if(kind!=='cannon')return detailedWeapon(kind);
  let g=makeWeaponBase(kind),steel=smoothMat(0x50545a,.4,.72),black=smoothMat(0x22252a,.67,.55),brass=smoothMat(0xa98250,.4,.65);
  if(kind==='pump'||kind==='sniper'){
@@ -2088,7 +2177,7 @@ function buildWeaponModel(kind){
 
 
 function makeProp(id){if(!propTemplates[id]){let g=buildPropModel(id);if(id==='bag'||id==='mirror'||id==='rocket')batchMovingGroups(g);else mergeGeometryUnder(g,true);propTemplates[id]=g}return duplicateTemplate(propTemplates[id])}
-function makeWeapon(kind){if(!weaponTemplates[kind]){let g=buildWeaponModel(kind);mergeGeometryUnder(g,true);weaponTemplates[kind]=g}return duplicateTemplate(weaponTemplates[kind])}
+function makeWeapon(kind){if(!weaponTemplates[kind]){let g=buildWeaponModel(kind);if(kind==='rifle')batchMovingGroups(g);else mergeGeometryUnder(g,true);weaponTemplates[kind]=g}return duplicateTemplate(weaponTemplates[kind])}
 
 // View rig: the same three-dimensional model is picked up into a camera-space grip.
 function uprightAim(from,direction,t=1){
@@ -2409,10 +2498,33 @@ function inspect(i,enemy=false){if(!active())return;let a=s.actor[enemy?'e':'p']
 function cinematic(title,body='',description=''){$('cinema-body').innerHTML='<div class="cinema-title">'+title+'</div>'+body+(description?'<div class="cinema-text">'+description+'</div>':'');$('cinema').classList.add('show')}
 function hideCinema(){$('cinema').classList.remove('show')}
 function fx(name){if(!settings.motion)return;let el=$('flash');el.className='flash';void el.offsetWidth;el.classList.add(name);delay(()=>{el.className='flash'},600)}
-function setModal(body,m){clearSlavik();clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
-function hideModal(){overlay.hidden=true;mode='play';render()}
-function menuMarkup(paused=false){return '<div class="eyebrow">3D • ТАКТИЧЕСКИЙ ХОРРОР</div><h1>ОТДЕЛЕНИЕ<br>141</h1><div class="build-label">ПОСЛЕДНИЙ СТОЛ · 7.5.20</div><p>Пять закрытых комнат. Пять хозяев. Победите каждого за игровым столом и откройте последний замок.</p><div class="section">СЛОЖНОСТЬ</div><div class="row"><button id="normal" class="btn '+(!hard?'selected':'')+'">ОБЫЧНАЯ</button><button id="hard" class="btn '+(hard?'selected':'')+'">ХАРДКОР</button></div><div class="difficulty-info"><b>Обычная:</b> видно количество боевых и холостых патронов при зарядке и на телевизоре. <b>Хардкор:</b> показывается только общее количество патронов, без распределения по типам.</div><div class="row">'+(paused?'<button id="resume" class="btn primary">ПРОДОЛЖИТЬ</button><button id="start" class="btn">НОВАЯ ИГРА</button>':'<button id="start" class="btn primary">НАЧАТЬ ПОБЕГ</button>')+(checkpoint&&!paused?'<button id="continue" class="btn">КОНТРОЛЬНАЯ ТОЧКА</button>':'')+'<button id="settings-menu" class="btn">НАСТРОЙКИ</button><button id="rules" class="btn">ПРАВИЛА</button></div><div class="row"><button id="online-btn" class="btn primary">ОНЛАЙН</button></div><div class="section">ВЫБОР СОПЕРНИКА · ДЕМО</div><div class="roster">'+CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'" '+(campaignCleared.includes(i)?'title="Пройдено в кампании"':'')+'>'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><b>'+String(i+1).padStart(2,'0')+' '+c.name+'</b><small>'+ROOMDATA[i].label+'</small></button>').join('')+'</div>'}
-function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu}
+let menuChatTimer=null,menuFollowed=false;
+function stopMenuChat(){if(menuChatTimer!==null){clearInterval(menuChatTimer);menuChatTimer=null}}
+function setModal(body,m){stopMenuChat();overlay.classList.toggle('stream-home',m==='menu');clearSlavik();clearHorror();dropHeld(true);mode=m;overlay.hidden=false;panel.innerHTML=body;panel.scrollTop=0;closeHint();armed=false;$('hoverlabel').hidden=true;render()}
+function hideModal(){stopMenuChat();overlay.classList.remove('stream-home');overlay.hidden=true;mode='play';render()}
+function menuMarkup(paused=false){return `<div class="stream-shell">
+<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.21</span></header>
+<div class="stream-body">
+<aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
+${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
+${checkpoint&&!paused?'<button id="continue" class="stream-nav stream-resume">↪ Контрольная точка</button>':''}
+<div class="stream-side-label">Комнаты · демо</div><div class="roster">${CHAR.map((c,i)=>'<button data-stage="'+i+'" class="'+(campaignCleared.includes(i)?'cleared':'')+'">'+(campaignCleared.includes(i)?'<span class="victory-skull" aria-label="Побеждён">☠</span><strong class="victory-num">'+(i+1)+'</strong>':'')+'<img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')}</div></aside>
+<main class="stream-main"><div class="stream-monitor"><div class="stream-preview" id="stream-preview"><div class="stream-preview-portrait" style="background-image:url('${ASSETS.gleb}')"></div><div class="stream-preview-grid"></div><div class="stream-preview-status"><i></i> SASAVOT <span>● REC</span></div><div class="stream-preview-center"><div class="stream-preview-title">ОТДЕЛЕНИЕ<br><em>141</em></div><button id="start" class="stream-watch"><span>▶</span> Смотреть трансляцию</button></div><img class="stream-scare-face" src="${ASSETS.gleb}" alt=""></div></div>
+<div class="stream-channel"><div class="stream-avatar" style="background-image:url('${ASSETS.gleb}')"></div><div class="stream-channel-details"><strong>sasavot <span>◆</span></strong><p>Глеб тестирует новую игру с ИИ!</p><small>Залетайте, сегодня играем вместе со зрителями.</small></div><button id="stream-follow" class="stream-follow" aria-pressed="false">♡ Подписаться</button></div>
+<div class="stream-options"><div><strong>Сложность</strong><small> ${hard?'Только общий счётчик патронов':'Видно количество боевых и холостых'}</small></div><div class="stream-mode"><button id="normal" aria-pressed="${!hard}" class="${!hard?'selected':''}">Обычный</button><button id="hard" aria-pressed="${hard}" class="${hard?'selected':''}">Хардкор</button></div></div></main>
+<aside class="stream-chat"><header><strong>Чат эфира</strong><span>Сюжетный</span></header><div id="stream-feed" class="stream-feed" role="log" aria-live="off"></div><footer><i></i> Зрители подключаются…</footer></aside>
+</div></div>`}
+const STREAM_CHAT_NAMES=['Darsi0_','sympt0mode','Fen_nixs','nekit_nekit01','arrrrrrrrimchik','Forgot2name','yankevich_cv','millerfound','oteua','Kawalicy','ila1in','GGJJI','jojablack','iki','brasovv','joopaa4ka','Amanakuemchik','dunduk112','getsspirit','depressedmode'];
+const STREAM_CHAT_TEXT=['👋','141','Глеб, запускай!','Что за игра?','Погнали','Я готов','Есть кто прошёл?','👋','Всем привет','Ну давай','Проверяем','Жду катсцену','Страшно уже','👋','Смотрим'];
+function shuffledStreamNames(rng=Math.random){const a=[...STREAM_CHAT_NAMES];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function startMenuChat(){
+ const feed=$('stream-feed');if(!feed)return;let names=shuffledStreamNames();
+ const add=()=>{if(mode!=='menu'||!feed.isConnected){stopMenuChat();return}if(!names.length)names=shuffledStreamNames();
+ const line=document.createElement('div'),nick=document.createElement('b'),msg=document.createElement('span'),name=names.shift();nick.textContent=name+':';nick.style.color=['#bb9aff','#78cba5','#f0b575','#92b5e9','#e494bd'][STREAM_CHAT_NAMES.indexOf(name)%5];msg.textContent=STREAM_CHAT_TEXT[Math.floor(Math.random()*STREAM_CHAT_TEXT.length)];line.append(nick,msg);feed.append(line);while(feed.children.length>24)feed.firstElementChild.remove();feed.scrollTop=feed.scrollHeight};
+ for(let i=0;i<13;i++)add();menuChatTimer=setInterval(add,760)
+}
+function bindStreamFollow(){const btn=$('stream-follow'),preview=$('stream-preview');const update=()=>{btn.textContent=menuFollowed?'✓ Отписаться':'♡ Подписаться';btn.setAttribute('aria-pressed',String(menuFollowed))};update();btn.onclick=()=>{menuFollowed=!menuFollowed;update();if(!menuFollowed){preview.classList.remove('unfollow-scare');void preview.offsetWidth;preview.classList.add('unfollow-scare');setTimeout(()=>preview.classList.remove('unfollow-scare'),1680);sound('story-static');}else preview.classList.remove('unfollow-scare')}}
+function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamFollow();startMenuChat()}
 function rulesMarkup(){
  const itemList=ids=>'<ul class="rules-items">'+ids.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul>';
  const heroItems=CHAR.map(c=>'<section class="rules-hero"><h3>'+c.name+' · '+c.room+'</h3>'+itemList(c.pool)+(c.id==='gleb'?'<p><b>Славик:</b> один раз за одиночную дуэль, когда у Глеба 3 сердца или меньше, заменяет оставшиеся предметы с обеих сторон и перемешивает патроны. Их количество не меняется. Результаты всех прежних проверок патронов сбрасываются. Это занимает использование предмета Глебом за ход.</p>':'')+'</section>').join('');
@@ -2492,7 +2604,7 @@ function storyControls(show){
 }
 function stopStreamEffects(){for(const [id,a] of Object.entries(sounds))if(id.startsWith('story-')){a.pause();a.currentTime=0}}
 function clearStory(){
- if(prologue){prologue.narration?.dispose();stopStreamEffects();prologue.visual.dispose();prologue=null}
+ if(prologue){prologue.narration?.dispose();if(prologue.commandPlayed)voices.stop();stopStreamEffects();prologue.visual.dispose();prologue=null}
  if(forest){forest.dispose();forest=null}
  if(camera&&camera.far!==40){camera.far=40;camera.updateProjectionMatrix()}
  freedomComplete=false;storyControls(false);game.classList.remove('outdoors');
@@ -2507,7 +2619,7 @@ function beginPrologue(done){
  busy=true;armed=false;game.classList.add('cutscene');storyControls(true);$('cut-fade').style.opacity='1';render();
 }
 function endPrologue(){
- const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity='0';p.done();
+ const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();if(p.commandPlayed)voices.stop();stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity='0';p.done();
 }
 function tickPrologue(now){
  const p=prologue;if(!p)return;const elapsed=p.narration?.tick(now)??Math.max(0,now-p.start);
@@ -2517,7 +2629,7 @@ function tickPrologue(now){
  const line=$('story-subtitle');if(line.textContent!==shot.subtitle)line.textContent=shot.subtitle;
  // Reuse the game's own atmospheric sound cues rather than changing the soundtrack.
  updateStreamOverlay(shot.stream||null,shot.fade);
- while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450)sound(cue.id)}
+ while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450){if(cue.id==='story-command'){p.commandPlayed=true;voices.setVolume(settings.master*settings.voices);voices.play('story-command')}else sound(cue.id)}}
  if(renderer.shadowMap.enabled&&now-lastShadowAt>100){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
  renderer.render(shot.scene,shot.camera);
 }

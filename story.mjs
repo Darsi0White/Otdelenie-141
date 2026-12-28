@@ -238,7 +238,7 @@ export const STREAM_CUES=Object.freeze([
  {at:42600,id:'story-static'},{at:44850,id:'story-static'},{at:48150,id:'story-grab'},
  {at:50500,id:'click'},{at:57500,id:'story-wake'},
  ...Array.from({length:8},(_,i)=>({at:61600+i*660,id:'story-step'})),
- {at:72300,id:'story-comms'},{at:75300,id:'story-grab'},
+ {at:72000,id:'story-comms'},{at:72300,id:'story-command'},{at:75300,id:'story-grab'},
  ...Array.from({length:11},(_,i)=>({at:75850+i*650,id:'story-step'})),
  ...Array.from({length:11},(_,i)=>({at:83300+i*620,id:'story-step'})),
  {at:89600,id:'story-prep'},{at:92000,id:'door'},

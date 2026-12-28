@@ -26,7 +26,8 @@ const FILES=Object.freeze({
  'gleb-med-2':'gleb-med-2.mp3',
 
  'narek-entry':'narek-entry.mp3','narek-uga':'narek-uga.mp3',
- 'narek-win':'narek-win.mp3','narek-loss':'narek-loss.mp3'
+ 'narek-win':'narek-win.mp3','narek-loss':'narek-loss.mp3',
+ 'narek-win-2':'narek-win-2.mp3','narek-loss-2':'narek-loss-2.mp3','narek-king':'narek-king.mp3','story-command':'story-command.mp3'
 });
 
 export function vityaVoiceCue(state,event,side,id){
@@ -98,24 +99,24 @@ export function glebVoiceCue(state,event,side,id,result,rng=Math.random){
  return null;
 }
 // Narek's voice follows the visible opponent or the matching online seat.
-export function narekVoiceCue(state,event,side,id){
+export function narekVoiceCue(state,event,side,id,rng=Math.random){
  if(!state)return null;
  const opponent=state.stage===3,local=!!state.online&&state.localChar===3;
  if(event==='entry')return opponent?'narek-entry':null;
  const actorIsNarek=(side==='e'&&opponent)||(side==='p'&&local);
- if(event==='item')return actorIsNarek&&id==='uga'?'narek-uga':null;
+ if(event==='item')return actorIsNarek?({uga:'narek-uga',king:'narek-king'}[id]||null):null;
  if(event==='outcome'&&['p','e'].includes(state.winner)){
-  if(opponent)return state.winner==='e'?'narek-win':'narek-loss';
-  if(local)return state.winner==='p'?'narek-win':'narek-loss';
+  if(opponent)return (state.winner==='e'?'narek-win':'narek-loss')+(rng()<.5?'':'-2');
+  if(local)return (state.winner==='p'?'narek-win':'narek-loss')+(rng()<.5?'':'-2');
  }
  return null;
 }
 export function characterVoiceCue(state,event,side,id,result,rng=Math.random){
  if(event==='outcome'&&state?.stage===1)return rostikVoiceCue(state,event,side,id,result,rng);
  if(event==='outcome'&&state?.stage===2)return alfredoVoiceCue(state,event,side,id,result);
- if(event==='outcome'&&state?.stage===3)return narekVoiceCue(state,event,side,id);
+ if(event==='outcome'&&state?.stage===3)return narekVoiceCue(state,event,side,id,rng);
  if(event==='outcome'&&state?.stage===4)return glebVoiceCue(state,event,side,id,result,rng);
- return vityaVoiceCue(state,event,side,id,result)||alfredoVoiceCue(state,event,side,id,result)||rostikVoiceCue(state,event,side,id,result,rng)||glebVoiceCue(state,event,side,id,result,rng)||narekVoiceCue(state,event,side,id);
+ return vityaVoiceCue(state,event,side,id,result)||alfredoVoiceCue(state,event,side,id,result)||rostikVoiceCue(state,event,side,id,result,rng)||glebVoiceCue(state,event,side,id,result,rng)||narekVoiceCue(state,event,side,id,rng);
 }
 
 // Shared playback lock: pending speech (including a phone dialogue) blocks
@@ -151,7 +152,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.17');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.21');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;if(timer!==null){clearTimeout(timer);timer=null}active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
@@ -167,7 +168,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
   play(key){
    const a=Object.hasOwn(clips,key)?clips[key]:null;
    if(!a||terminalPlayed)return false;
-   if(['win','loss','alfredo-win','alfredo-loss','rostik-win','rostik-loss','rostik-win-2','rostik-loss-2','gleb-win','gleb-loss','gleb-win-2','gleb-loss-2','narek-win','narek-loss'].includes(key))terminalPlayed=true;
+   if(['win','loss','alfredo-win','alfredo-loss','rostik-win','rostik-loss','rostik-win-2','rostik-loss-2','gleb-win','gleb-loss','gleb-win-2','gleb-loss-2','narek-win','narek-loss','narek-win-2','narek-loss-2'].includes(key))terminalPlayed=true;
    halt(volume===0);
    if(volume===0)return false;
    active=a;const attempt=serial;
@@ -227,7 +228,7 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
  if(makeAudio){
   const files=['phone-remote.mp3','phone-unavailable.mp3','rostik-phone.mp3','rostik-phone-2.mp3'];
   for(let n=1;n<=8;n++)for(const type of [0,1])files.push('phone-'+n+'-'+type+'.mp3');
-  for(const file of files)try{const a=makeAudio('./assets/'+file+(file.startsWith('rostik-phone')?'?v=7.5.17':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
+  for(const file of files)try{const a=makeAudio('./assets/'+file+(file.startsWith('rostik-phone')?'?v=7.5.21':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
  }
  function playAnswer(text,file){
    const audio=clips.get(file);

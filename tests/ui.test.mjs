@@ -22,6 +22,11 @@ const markupSrc=code.slice(code.indexOf('function menuMarkup('),code.indexOf('fu
 const markupFor=()=>new Function('hard','checkpoint','CHAR','ROOMDATA','campaignCleared','ASSETS',markupSrc+'\nreturn menuMarkup')(false,null,[{id:'vitya',name:'Витя'}],[{label:'ПОМПА'}],[],{vitya:'./assets/vitya.webp'});
 const markup=markupFor();
 for(const paused of [false,true]){const html=markup(paused);assert.equal((html.match(/id="online-btn"/g)||[]).length,1);assert(html.indexOf('id="online-btn"')<html.indexOf('class="roster"'))}
+for(const id of ['start','normal','hard','stream-follow','settings-menu','rules','stream-feed'])assert(markup().includes('id="'+id+'"'));
+assert(markup().includes('Смотреть трансляцию'));
+const shuffle=new Function(markupSrc+';return {shuffledStreamNames,STREAM_CHAT_NAMES}')();
+for(let i=0;i<100;i++){const a=shuffle.shuffledStreamNames();assert.equal(new Set(a).size,shuffle.STREAM_CHAT_NAMES.length);assert.deepEqual([...a].sort(),[...shuffle.STREAM_CHAT_NAMES].sort())}
+assert.notDeepEqual(shuffle.shuffledStreamNames(()=>0),shuffle.shuffledStreamNames(()=>.999));
 assert(!/onlineUnlocked|secretDigits|141-online-unlocked/.test(code));
 for(const paused of [false,true])assert(!/stream-test|stream-code|ТЕСТ · НОВЫЙ ПРОЛОГ/.test(markup(paused)));
 assert(!/streamTestUnlocked|streamVersionTaps|processStreamMenuKey|STREAM_TEST_CODE|2361/.test(code));

@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,49);
+assert.equal(clips.length,53);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -54,7 +54,7 @@ assert.match(code,/voices:\.80/);
 assert.match(code,/\['voices','Реплики','Голос персонажей'\]/);
 assert.match(code,/transitionAnim===a\)playCharacterVoice\('entry'\)/);
 assert.match(code,/objectFx\('e',r\);playCharacterVoice\('item','e',r.id\)/);
-assert.match(code,/s=ev.state;playCharacterVoice\('item',side,r.id\)/);
+assert.match(code,/s=ev.state;discardStaleAmmoFx\(\);[^\n]*playCharacterVoice\('item',side,r.id\)/);
 assert.match(code,/function finish\(\).*playCharacterVoice\('outcome'\)/);
 assert.match(code,/if\(r.winner\)\{[^\n]*playCharacterVoice\('outcome'\)/);
 // Result screen keeps the session alive for rematch and preserves the outcome voice.
@@ -230,13 +230,25 @@ for(const [state,side] of [[na,'e'],[localNa,'p']]){
  assert.equal(characterVoiceCue(state,'item',side,'uga'),'narek-uga');
  assert.equal(narekVoiceCue(state,'item',side==='e'?'p':'e','uga'),null);
  assert.equal(narekVoiceCue(state,'item',side,'med'),null);
- assert.equal(narekVoiceCue({...state,winner:side},'outcome'),'narek-win');
- assert.equal(narekVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome'),'narek-loss');
+ assert.equal(narekVoiceCue({...state,winner:side},'outcome',null,null,()=>0),'narek-win');
+ assert.equal(narekVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome',null,null,()=>0),'narek-loss');
 }
-assert.equal(characterVoiceCue({stage:3,online:true,localChar:0,winner:'p'},'outcome'),'narek-loss');
-assert.equal(characterVoiceCue({stage:3,online:true,localChar:3,winner:'e'},'outcome'),'narek-win');
+assert.equal(characterVoiceCue({stage:3,online:true,localChar:0,winner:'p'},'outcome',null,null,null,()=>0),'narek-loss');
+assert.equal(characterVoiceCue({stage:3,online:true,localChar:3,winner:'e'},'outcome',null,null,null,()=>0),'narek-win');
 assert.equal(characterVoiceCue({stage:4,online:true,localChar:3,winner:'e'},'outcome',null,null,null,()=>0),'gleb-win');
 assert.equal(characterVoiceCue({stage:0,online:true,localChar:3,winner:'p'},'outcome'),'loss');
 assert.equal(characterVoiceCue({stage:2},'item','e','uga'),null);
 player.reset();player.setVolume(.5);assert(player.play('narek-entry'));assert(player.play('narek-uga'));assert(player.play('narek-loss'));assert(!player.play('narek-win'));assert(!player.play('narek-uga'));player.reset();
 console.log('PASS: all four Narek recordings; Uga, entry, actual match outcomes, local/remote seats and terminal priority.');
+
+for(const [state,side] of [[na,'e'],[localNa,'p']]){
+ assert.equal(characterVoiceCue(state,'item',side,'king'),'narek-king');
+ for(const [winner,key] of [[side,'narek-win'],[side==='e'?'p':'e','narek-loss']]){
+  assert.equal(narekVoiceCue({...state,winner},'outcome',null,null,()=>.49999),key);
+  assert.equal(narekVoiceCue({...state,winner},'outcome',null,null,()=>.5),key+'-2');
+ }
+}
+for(const key of ['narek-win-2','narek-loss-2']){player.reset();assert(player.play(key));assert(!player.play('narek-king'))}
+player.reset();assert(player.play('story-command'));player.stop();
+for(const name of ['narek-win-2','narek-loss-2','narek-king','story-command'])assert(fs.statSync(new URL('../assets/'+name+'.mp3',import.meta.url)).size>1000);
+console.log('PASS: new Narek king and equal outcome alternatives, command speech clip, terminal gating.');
