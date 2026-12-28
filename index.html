@@ -98,6 +98,17 @@
 @media(max-height:520px) and (orientation:landscape){
  #stream-overlay{inset:19px 0 76px}.stream-live{top:3px;padding:5px 9px}#stream-capture{top:36px;padding:10px}.stream-roster img{height:38px}.stream-title{font-size:27px}.stream-rules{font-size:10px}#stream-chat-box{top:36px;padding:8px}#stream-chat-list{gap:4px}
 }
+
+/* Rules reference: all item pools, readable on narrow displays. */
+.rules-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.rules-heading .btn{flex-shrink:0;margin-top:3px}
+.rules-label{font-size:12px;font-weight:bold;color:#d9af91;border-bottom:1px solid #574739;padding-bottom:7px;margin-top:22px}
+.rules-hero{margin:12px 0;padding:13px 15px 7px;border:1px solid #574739;background:#100c0b80}
+.rules-hero h3{margin:0 0 7px;font-size:13px;color:#e9c7a0;letter-spacing:.04em}
+.panel .rules-items{margin:5px 0 10px;padding-left:17px}
+.panel .rules-items li{padding-left:2px;margin:6px 0;overflow-wrap:anywhere}
+.panel .rules-items b{color:#e9c7a0}
+@media(max-width:700px){.rules-hero{padding:10px 11px 6px}.rules-heading{gap:7px}.rules-heading h2{font-size:25px}}
 </style></head>
 <body><main id="game" class="game"><canvas id="viewport" aria-label="Трёхмерная игровая комната"></canvas><div class="edge"></div><div id="grain" class="grain"></div>
 <div class="topbar"><div><div class="title"><span id="game-title">ОТДЕЛЕНИЕ 141</span><small id="room-label">ПОСЛЕДНИЙ СТОЛ</small></div><div id="progress" class="progress"></div></div><div class="tools"><button id="chat-toggle" class="btn" aria-expanded="false" hidden>Чат</button><button id="settings-btn" class="btn">⚙ Настройки</button><button id="look-reset" class="btn" title="Вернуться к прямому виду">Центр</button><button id="help" class="btn">?</button><button id="menu" class="btn">Меню</button></div></div>
@@ -121,4 +132,4 @@
  <div id="stream-chat-box" hidden><div id="stream-chat-title">ЧАТ ТРАНСЛЯЦИИ</div><div id="stream-chat-list"></div></div>
  <div id="stream-selection" hidden><div id="stream-status"></div><strong id="stream-selected-name"></strong></div>
 </div><div id="story-subtitle" aria-live="polite"></div><button id="story-skip" class="btn" aria-label="Пропустить катсцену">ПРОПУСТИТЬ · ESC</button></div><div id="flash" class="flash"></div><div id="overlay" class="overlay"><div id="panel" class="panel"><div class="eyebrow">ЗАГРУЗКА 3D</div><h2>Отделение 141</h2><p>Подготовка комнаты…</p></div></div><div id="fatal" class="fatal" hidden></div></main>
-<script type="module" src="./game.mjs?v=7.5.11"></script></body></html>
+<script type="module" src="./game.mjs?v=7.5.12"></script></body></html>

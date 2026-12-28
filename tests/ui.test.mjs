@@ -54,3 +54,25 @@ assert(!code.includes('function onlineStats('));
 assert(!code.includes('/api/stats'));
 assert(!code.includes('учитывается в рейтинге'));
 console.log('PASS: online menu has no personal stats or leaderboard entry point.');
+
+// Rules are generated directly from the authoritative pools and presentation aliases.
+const {CHAR:ruleChars,COMMON,ITEMS}=await import('../rules.mjs');
+const ruleAliasSrc=code.slice(code.indexOf('ITEMS.vape.name='),code.indexOf('/* Original three-dimensional'));
+const ruleMarkupSrc=code.slice(code.indexOf('function rulesMarkup('),code.indexOf("function rules(back="));
+const displayItems=structuredClone(ITEMS);
+const reference=new Function('CHAR','COMMON','ITEMS',ruleAliasSrc+'\n'+ruleMarkupSrc+'\nreturn rulesMarkup()')(ruleChars,COMMON,displayItems);
+const allIds=[...COMMON,...ruleChars.flatMap(c=>c.pool)];
+assert.equal(new Set(allIds).size,23);
+for(const id of allIds){
+ const entry='<li><b>'+displayItems[id].name+'</b> — '+displayItems[id].desc+'</li>';
+ assert.equal(reference.split(entry).length-1,1,'missing or duplicated '+id);
+}
+for(const c of ruleChars){
+ const group=reference.split('<h3>'+c.name+' · '+c.room+'</h3>')[1]?.split('</section>')[0];
+ assert(group,'missing group '+c.id);
+ for(const id of c.pool)assert(group.includes('<b>'+displayItems[id].name+'</b>'),'wrong pool '+id);
+}
+assert(reference.includes('Айфон')&&!reference.includes('<b>Вейп</b>'));
+assert(reference.includes('45%')&&reference.includes('35%')&&reference.includes('20%')&&reference.includes('80%'));
+assert(reference.includes('id="rules-back-top"')&&reference.includes('id="back"'));
+console.log('PASS: rules list all 23 current items with correct names, effects and opponent pools; two back buttons.');
