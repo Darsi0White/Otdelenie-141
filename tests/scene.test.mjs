@@ -67,7 +67,7 @@ for(let stage=0;stage<5;stage++){
    finishCharge();assert(weapon.visible&&!f.root.parent,'mortar animation cleanup')
   }s.hard=false;
  }
- for(const v of [0,1,null]){const a=fxShell(null,v);assert(a.userData.ammoVisualKind===weaponKind&&a.userData.shellType===v,'weapon-specific inspection prop');let b=new T.Box3().setFromObject(a).getSize(new T.Vector3());if(stage===3)assert(Math.abs(b.x-b.z)<.01&&Math.abs(b.x-b.y)<.01,'spherical cannonball');if(stage===2)assert(b.z>b.x*3,'slender rifle cartridge')}
+ for(const v of [0,1,null]){const a=fxShell(null,v);assert(a.userData.ammoVisualKind===weaponKind&&a.userData.shellType===v,'weapon-specific inspection prop');let b=new T.Box3().setFromObject(a).getSize(new T.Vector3());if(stage===3)assert(Math.abs(b.x-b.z)<.01&&Math.abs(b.x-b.y)<.01,'spherical cannonball');if(stage===2)assert(b.z>b.x*3,'slender rifle cartridge');if(stage===1)assert(b.z>.39&&b.z>b.x*4,'long distinct sniper cartridge')}
  if(stage===4){const award=room.getObjectByName('GlebSlayKingTrophy');assert(award,'Slay King trophy');let b=new T.Box3().setFromObject(award);assert(b.min.y>=.864&&b.max.y<1.402,'trophy fit shelf');assert(!torso.children.find(o=>o.isMesh&&Array.isArray(o.material))?.material[0].map||torso.children.find(o=>o.isMesh&&Array.isArray(o.material))?.material[0].map!==portraitTexture('gleb'),'no duplicated portrait hands on shirt')}
  const head=headPivot.getObjectByName('CharacterHead');
  assert(head&&head.parent===headPivot&&head.visible&&!head.frustumCulled,'persistent head geometry '+stage);
@@ -383,7 +383,7 @@ for(let stage=0;stage<5;stage++)for(let v of [0,1]){
  const dir=originalObj.getWorldDirection(new T.Vector3()).negate(),target=weapon.localToWorld(new T.Vector3(0,.14,0)).sub(originalObj.getWorldPosition(new T.Vector3())).normalize();assert(dir.dot(target)>.96,'camcorder aims at weapon');
  const before=ammoSnapshot(s),q=s.queue.slice(),tx=checkedAction(s,'p','item',0);assert(tx&&validInspection(before,tx.state,tx.result,'p'),'validated camera result');s=tx.state;assert(s.queue.every((x,j)=>x===q[j]),'inspection never changes queue');assert(tx.result.reveals[0]===v,'last shell, not first shell');
  const ms=objectFx('p',tx.result),f=secondaryFx.at(-1);assert(f.cameraHeld===originalHeld&&f.tool===originalObj,'same camcorder from pickup to reveal');assert(f.video.v===v&&f.video.pos===3,'LCD reveals authoritative last shell');
- updateHeld(f.start+500);const pixel=f.video.canvas.getContext('2d').getImageData(stage===2?320:230,130,1,1).data;assert(v===1?pixel[0]>pixel[2]:pixel[2]>pixel[0],'LCD uses correct shell color');
+ updateHeld(f.start+500);const pixel=f.video.canvas.getContext('2d').getImageData(stage===2?320:stage===1?365:230,130,1,1).data;assert(v===1?pixel[0]>pixel[2]:pixel[2]>pixel[0],'LCD uses correct shell color');
  assert(f.video.displayed===v,'LCD proof is current');const confirmedState=s;
  // Same frame, same shell type, different ammunition revision: old pixels must be replaced immediately.
  s=structuredClone(s);s.ammoRevision++;drawVideoLCD(f.video,500,true);
@@ -479,12 +479,12 @@ resetSlavikPose();assert(rob.root.position.equals(SLAVIK_HOME),'Slavik returns h
 console.log('PASS Slavik pose: 536 frames, clear path and strike, robot reference features');
 // Actual event integration: voice gates the walk; only the table impact changes the match.
 let pendingSlavik=null,afterSlavik=null,slavikLog='',shout='';
-const phoneSpeaker={setVolume(){},say(v){shout=v},reset(){}};
+const phoneSpeaker={reset(){}};const voices={setVolume(){},play(v){shout=v}};
 function closeHint(){}function log(v){slavikLog=v}
 function delayAfterVoice(fn){pendingSlavik=fn}function delay(fn){afterSlavik=fn}
 function route(){}function enemyTurn(){}
 s=initial(4);replenish(s);s.turn='e';s.actor.e.hp=3;s.actor.p.know[0]=s.queue[0];syncScene(s);
-const beforeSlavik=ammoSummary(s);assert(interact.includes(slavikRig.root)&&slavikRig.root.userData.interaction.type==='slavik','hover survives initial inventory sync');assert(interactionLabel(slavikRig.root.userData.interaction).includes('по просьбе Глеба Славик приходит на помощь и меняет предметы и патроны в дробовике'),'robot tooltip');const oldMonitor=monitorSignature;assert(startSlavikHelp()&&busy&&shout==='Славик, помоги!','Slavik voice and action lock');
+const beforeSlavik=ammoSummary(s);assert(interact.includes(slavikRig.root)&&slavikRig.root.userData.interaction.type==='slavik','hover survives initial inventory sync');assert(interactionLabel(slavikRig.root.userData.interaction).includes('по просьбе Глеба Славик приходит на помощь и меняет предметы и патроны в дробовике'),'robot tooltip');const oldMonitor=monitorSignature;assert(startSlavikHelp()&&busy&&shout==='gleb-slavik','Slavik voice and action lock');
 assert(slavikEvent.start===null&&!s.slavikUsed,'no early mutation');pendingSlavik();slavikEvent.start=0;
 tickSlavik(2599,seat(),forward());assert(!s.slavikUsed&&ammoSummary(s).revision===beforeSlavik.revision,'no mutation before hit');
 tickSlavik(2610,seat(),forward());assert(s.slavikUsed&&s.actor.p.know.every(v=>v===null)&&ammoSummary(s).revision===beforeSlavik.revision+1,'impact updates authoritative state');
@@ -515,7 +515,7 @@ for(const localChar of [0,1,2,3,4]){
  assert(room.name==='OnlineDuelRoom'&&room.userData.theme==='online-neutral'&&decor,'online room is independent of character '+localChar);
  assert(d.sub==='СЕКТОР ДУЭЛЕЙ'&&d.weapon===ROOMDATA[localChar].weapon&&weaponKind===d.weapon,'same authoritative weapon and neutral title');
  assert(opponent.userData.character===CHAR[enemyChar].id,'correct opponent remains');
- assert(!slavikRig&&!tolikRig&&!glebFishRig&&!room.getObjectByName('BuffetInterior')&&!room.getObjectByName('NarekInterior'),'no character-specific room or special gameplay furniture online');
+ assert(Object.keys(onlineSlaviks).length===Number(localChar===4)+Number(enemyChar===4)&&!tolikRig&&!glebFishRig&&!room.getObjectByName('BuffetInterior')&&!room.getObjectByName('NarekInterior'),'decorative Slavik, no character-specific gameplay furniture online');
  const labels=['67','ГАЗЯВА','139','АРЕНА','141'];
  const exhibits=labels.map(label=>decor.getObjectByName('OnlineExhibit-'+label));
  assert(exhibits.every(Boolean),'all five character references present');
@@ -547,9 +547,9 @@ for(const [localChar,enemyChar] of [[0,1],[1,2],[2,3],[3,4],[4,4]]){
  assert(watchRig&&watchRig.p.root!==watchRig.e.root&&watchRig.p.root.userData.character===CHAR[localChar].id&&watchRig.e.root.userData.character===CHAR[enemyChar].id,'two correct independent spectator actors');
  assert(!playerChair.visible&&watchRig.p.chair!==watchRig.e.chair,'two chairs, no extra first-person chair');
  for(const a of [watchRig.p,watchRig.e]){const head=a.head.getObjectByName('CharacterHead');assert(head.userData.profileDetail&&head.geometry.attributes.position.count>3500,'densely sculpted head on both spectator characters');assert(head.geometry.attributes.position.array.every(Number.isFinite),'profile geometry finite');assert(new T.Box3().setFromObject(a.legs).min.y>=-.002,'shoes seated on floor');}
- assert(!slavikEligible(s)&&!startSlavikHelp(),'no Slavik gameplay in online mode, including mirror Gleb');
+ assert(Object.keys(onlineSlaviks).length===Number(localChar===4)+Number(enemyChar===4)&&monitorMount.fixed&&!slavikEligible(s)&&!startSlavikHelp(),'no Slavik gameplay in online mode, including mirror Gleb');
  for(const aspect of [1.777,1,.52]){
-  camera.aspect=aspect;tickSpectatorScene(0);scene.updateMatrixWorld(true);
+  camera.aspect=aspect;tickSpectatorScene(0);scene.updateMatrixWorld(true);const tv=monitorRig.getWorldPosition(new T.Vector3()),tvNdc=tv.clone().project(camera);assert(monitorMount.fixed&&Math.abs(tvNdc.x)<.85&&Math.abs(tvNdc.y)<.85,'spectator TV on opposite wall visible');
   for(const side of ['p','e']){
    const a=watchRig[side],b=new T.Box3().setFromObject(a.head),pt=b.getCenter(new T.Vector3()),projected=pt.clone().project(camera);
    assert(Math.abs(projected.x)<.90&&Math.abs(projected.y)<.80,'both spectator heads in view '+localChar+' '+aspect+' '+side+' '+projected.toArray());
@@ -585,7 +585,46 @@ for(const [localChar,enemyChar] of [[0,1],[1,2],[2,3],[3,4],[4,4]]){
  clearSpectatorScene();stage3d=-1;
 }
 mode='play';s=initial(4);replenish(s);syncScene(s);
-console.log('PASS spectator: both characters, mobile/desktop camera visibility, alternating pickups, item use and real projectile color, no online Slavik.');
+console.log('PASS spectator: both characters, mobile/desktop camera visibility, alternating pickups, item use and real projectile color, independent Slavik rigs.');
+
+// Online mirror match: one rig per Gleb, fixed opposite sides of the TV.
+for(const view of ['play','spectate']){
+ mode=view;s=initialOnline(4,4);replenish(s);s.stage=s.localChar=4;syncScene(s);scene.updateMatrixWorld(true);
+ assert(onlineSlaviks.p&&onlineSlaviks.e&&onlineSlaviks.p.root!==onlineSlaviks.e.root,'two robots in mirror match');
+ assert(onlineSlaviks.p.home.z>0&&onlineSlaviks.e.home.z<0,'robots on opposite sides of monitor');
+ for(const side of ['p','e']){
+  const rig=onlineSlaviks[side],peer=onlineSlaviks[other(side)];
+  for(let n=0;n<=535;n+=5){
+   const f=onlineSlavikPoseAt(rig,n/100);poseSlavik(rig,f.pos,f.yaw,f.gait,f.strike,f.lean);scene.updateMatrixWorld(true);
+   assert(Math.sign(f.pos.z)===Math.sign(rig.home.z),'robot stays in owner half');
+   const bounds=new T.Box3().setFromObject(rig.root);assert(bounds.min.x>1.8&&!bounds.intersectsBox(new T.Box3().setFromObject(peer.root)),'robots do not collide');
+   finite(rig.root);
+  }
+  resetSlavikPose();
+ }
+}
+for(const view of ['play','spectate'])for(const [localChar,enemyChar] of [[2,0],[0,2],[2,2]]){
+ mode=view;s=initialOnline(localChar,enemyChar);replenish(s);s.stage=enemyChar;s.localChar=localChar;
+ for(const side of ['p','e'])if(seatCharacter(s,side)===2){s.actor[side].inv=['leyla','leyla','gpu'];s.actor[side].slots=[0,1,2]}
+ syncScene(s);scene.updateMatrixWorld(true);
+ for(const side of ['p','e']){
+  const pets=view==='spectate'?watchRig[side].pets:side==='p'?localLeylaPets:leylaPets;
+  assert(pets.filter(p=>p.visible).length===(seatCharacter(s,side)===2?2:0),'correct visible shoulder dogs: '+view+' '+localChar+' '+enemyChar+' '+side);
+  if(seatCharacter(s,side)===2)assert(itemModels.filter(o=>o.userData.interaction.side===side&&o.userData.interaction.id==='leyla').length===2,'two collar markers');
+  if(view==='spectate'&&seatCharacter(s,side)===2){
+   const f=startWatchAction({kind:'item',actor:side,item:'leyla',itemIndex:0},100);assert(f.pet&&f.prop,'spectator dog leaves actual shoulder');
+   for(let ms=100;f.visualMs<700;ms+=35)tickSpectatorScene(ms);
+   assert(f.prop.visible&&!f.pet.visible&&pets.filter(p=>p.visible).length===1,'only used dog leaves shoulder, other remains');
+   finishWatchAction();assert(pets.filter(p=>p.visible).length===2,'uncanceled dogs restored after presentation');
+  }
+ }
+ if(view==='play'&&localChar===2)for(const aspect of [1.777,1,.52]){
+  camera.aspect=aspect;camera.fov=aspect<.85?82:59;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);syncLeylaPets(s);scene.updateMatrixWorld(true);
+  for(const pet of localLeylaPets){const pt=new T.Box3().setFromObject(pet).getCenter(new T.Vector3()).project(camera);assert(Math.abs(pt.x)<.95&&Math.abs(pt.y)<.95,'own Leyla visible at shoulder on '+aspect)}
+ }
+}
+mode='play';s=initial(4);replenish(s);syncScene(s);
+console.log('PASS: independent mirrored robots; two Leyla dogs and collars for all three online Alfredo pairings, first-person and spectator flight.');
 
 const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;
 const host=makeStreamHost();

@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,53);
+assert.equal(clips.length,56);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -56,7 +56,7 @@ assert.match(code,/transitionAnim===a\)playCharacterVoice\('entry'\)/);
 assert.match(code,/objectFx\('e',r\);playCharacterVoice\('item','e',r.id\)/);
 assert.match(code,/s=ev.state;discardStaleAmmoFx\(\);[^\n]*playCharacterVoice\('item',side,r.id\)/);
 assert.match(code,/function finish\(\).*playCharacterVoice\('outcome'\)/);
-assert.match(code,/if\(r.winner\)\{[^\n]*playCharacterVoice\('outcome'\)/);
+assert.match(code,/if\(r.winner\)\{[^\n]*playSeatCharacter\('outcome','e'\)[^\n]*playSeatCharacter\('outcome','p'\)/);
 // Result screen keeps the session alive for rematch and preserves the outcome voice.
 const resultBlock=code.slice(code.indexOf('function onlineResult(ctx)'),code.indexOf('function showOnlineWaiting'));
 assert.match(resultBlock,/opponentFallen=won;playerFallen=!won/);
@@ -216,7 +216,7 @@ assert.equal(glebVoiceCue(gb,'damage','e',null,gHit),null);
 assert.equal(glebVoiceCue({stage:3},'emotion','e',null,gHit),null);
 player.reset();player.setVolume(.5);assert(player.play('gleb-emotion'));assert(player.play('gleb-loss'));assert(!player.play('gleb-win'));assert(!player.play('gleb-med'));player.reset();
 assert.match(code,/if\(ms>0\)playCharacterVoice\('emotion','e',null,r\)/);
-assert.match(code,/if\(ms\)playCharacterVoice\('emotion','e',null,r\);await waitGameplay/);
+assert.match(code,/if\(ms\)playCharacterVoice\('emotion','e',null,r\);[^\n]*playSeatCharacter\('emotion','p',r\);await waitGameplay/);
 for(const term of ['gleb-win-2','gleb-loss-2']){player.reset();assert(player.play(term));assert(!player.play('gleb-rocket'));assert(!player.play('gleb-win'));}player.reset();
 console.log('PASS: 20 Gleb recordings; equal variant probabilities, item ownership, cuff recipients, and alternate terminal locks.');
 
@@ -249,6 +249,19 @@ for(const [state,side] of [[na,'e'],[localNa,'p']]){
  }
 }
 for(const key of ['narek-win-2','narek-loss-2']){player.reset();assert(player.play(key));assert(!player.play('narek-king'))}
-player.reset();assert(player.play('story-command'));player.stop();
+for(const cue of ['story-command','story-player-wake','story-player-hear','gleb-slavik']){player.reset();assert(player.play(cue));assert.equal(speaking.at(-1),true);player.stop();assert.equal(speaking.at(-1),false)}
 for(const name of ['narek-win-2','narek-loss-2','narek-king','story-command'])assert(fs.statSync(new URL('../assets/'+name+'.mp3',import.meta.url)).size>1000);
 console.log('PASS: new Narek king and equal outcome alternatives, command speech clip, terminal gating.');
+
+// Entry and outcome cues are attached to either seat, even mirror matches.
+const seatSrc=code.slice(code.indexOf('function seatCharacterCue('),code.indexOf('function playSeatCharacter('));
+const seatCue=new Function('CHAR','other','characterVoiceCue',seatSrc+';return seatCharacterCue')([{}, {}, {}, {}, {}],v=>v==='p'?'e':'p',characterVoiceCue);
+for(let p=0;p<5;p++)for(let e=0;e<5;e++)for(const winner of ['p','e']){
+ const state={online:true,localChar:p,stage:e,winner};
+ for(const side of ['p','e']){
+  const prefix=['','rostik-','alfredo-','narek-','gleb-'][side==='p'?p:e];
+  assert.equal(seatCue(state,'entry',side,null,()=>0),prefix+'entry');
+  assert.equal(seatCue(state,'outcome',side,null,()=>0),prefix+(side===winner?'win':'loss'));
+ }
+}
+console.log('PASS: both online seat entry and outcome cues for all 25 character pairs.');

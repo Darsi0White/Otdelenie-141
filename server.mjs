@@ -38,7 +38,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
  }
  // Explicit allowlist for the public post-action snapshot, including no private inspection data.
  function publicWatchState(v){
-  const actor={};for(const k of ['p','e']){const a=v.actor[k];actor[k]={hp:a.hp,max:a.max,shield:a.shield,armorId:a.armorId,boost:a.boost,boostId:a.boostId,block:a.block,usedLens:a.usedLens,usedItem:a.usedItem,inv:a.inv.slice(),slots:a.slots.slice(),know:v.queue.map(()=>null)}}
+  const actor={};for(const k of ['p','e']){const a=v.actor[k];actor[k]={hp:a.hp,max:a.max,shield:a.shield,armorId:a.armorId,boost:a.boost,boostId:a.boostId,block:a.block,usedLens:a.usedLens,usedItem:a.usedItem,slavikUsed:!!a.slavikUsed,inv:a.inv.slice(),slots:a.slots.slice(),know:v.queue.map(()=>null)}}
   return {stage:v.stage,roomStage:v.roomStage,localChar:v.localChar,online:true,hard:v.hard,cycle:v.cycle,queue:v.queue.map(()=>null),ammo:{...v.ammo},initialCounts:v.initialCounts.slice(),turn:v.turn,winner:v.winner,actor};
  }
  function spectatorView(m,after){
@@ -46,6 +46,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   // Initial connection needs only the current snapshot, not historical action data.
   const events=m.events.p.filter(e=>e.revision>after).map(e=>{
    const base={revision:e.revision,kind:e.kind,actor:e.actor,publicAfter:publicWatchState(e.state)};
+   if(e.kind==='slavik')return {...base,result:e.result};
    if(e.kind==='item')return {...base,item:e.result.id,itemIndex:e.index};
    if(e.kind==='shot')return {...base,target:e.result.target,v:e.result.v,loss:e.result.loss,boostId:e.result.boostId,winner:e.result.winner};
    return base;
@@ -174,6 +175,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
    let tx;
    if(data.kind==='item'&&Number.isInteger(data.index)&&usable(m.s,seat,data.index))tx=checkedAction(m.s,seat,'item',data.index,rng);
    if(data.kind==='shot'&&['p','e'].includes(data.target))tx=checkedAction(m.s,seat,'shot',data.target==='p'?seat:other(seat),rng);
+   if(data.kind==='slavik')tx=checkedAction(m.s,seat,'slavik',null,rng);
    if(!tx)return send(422,{error:'invalid-action'});
    m.s=tx.state;const r=tx.result;p.lastAction=data.actionId;record(m,data.kind,seat,r,data.kind==='item'?data.index:undefined);
    if(!m.s.winner&&!m.s.queue.length)record(m,'load',null,replenish(m.s,rng));

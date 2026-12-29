@@ -23,11 +23,12 @@ const FILES=Object.freeze({
  'gleb-win-2':'gleb-win-2.mp3',
  'gleb-helmet':'gleb-helmet.mp3',
  'gleb-helmet-2':'gleb-helmet-2.mp3',
- 'gleb-med-2':'gleb-med-2.mp3',
+ 'gleb-med-2':'gleb-med-2.mp3','gleb-slavik':'gleb-slavik.mp3',
 
  'narek-entry':'narek-entry.mp3','narek-uga':'narek-uga.mp3',
  'narek-win':'narek-win.mp3','narek-loss':'narek-loss.mp3',
- 'narek-win-2':'narek-win-2.mp3','narek-loss-2':'narek-loss-2.mp3','narek-king':'narek-king.mp3','story-command':'story-command.mp3'
+ 'narek-win-2':'narek-win-2.mp3','narek-loss-2':'narek-loss-2.mp3','narek-king':'narek-king.mp3','story-command':'story-command.mp3',
+ 'story-player-wake':'story-player-wake.mp3','story-player-hear':'story-player-hear.mp3'
 });
 
 export function vityaVoiceCue(state,event,side,id){
@@ -152,7 +153,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.23');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.29');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;if(timer!==null){clearTimeout(timer);timer=null}active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);

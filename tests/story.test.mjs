@@ -32,7 +32,7 @@ assert.match(code,/s\.stage===CHAR\.length-1&&!s\.online\).*runTransition\('free
 assert.match(code,/if\(transitionAnim!==a\)return/);assert.match(code,/if\(skipStory\(\)\)/);
 console.log('PASS: forest path, cleanup and campaign/online gating.');
 
-for(const text of ['Когда элден ринг?','139','лулумбоча придет?','газява','Лера Морфи','давай кукинг','додеп в кс ждем','бк в доте будет?'])assert(STREAM_CHAT.some(m=>m.text===text));
+for(const text of ['Когда элден ринг?','139','лулумбочка придет?','газява','Лера Морфи','давай кукинг','додеп в кс ждем','бк в доте будет?'])assert(STREAM_CHAT.some(m=>m.text===text));
 for(let i=1;i<STREAM_CHAT.length;i++)assert(STREAM_CHAT[i-1].at<STREAM_CHAT[i].at);
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>0),'tankist_141');
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>.999),'shum');
@@ -94,6 +94,10 @@ for(const aspect of [9/16,4/3,16/9,21/9]){
 }
 assert(STREAM_CUES.every((cue,i)=>cue.at>=0&&cue.at<STREAM_PROLOGUE_DURATION&&(!i||cue.at>=STREAM_CUES[i-1].at)));
 for(const cue of STREAM_CUES)if(cue.id.startsWith('story-'))assert(fs.existsSync(new URL('../assets/'+cue.id+'.mp3',import.meta.url)));
+const recorded=STREAM_CUES.filter(c=>c.recorded);assert.deepEqual(recorded.map(c=>c.id),['story-player-wake','story-player-hear','story-command']);
+for(const cue of recorded){assert.equal(STREAM_LINES.find(l=>l.start===cue.at)?.start,cue.at);assert(stream.sample(cue.at+100,16/9).subtitle);}
+assert.match(code,/if\(cue\.recorded\).*voices\.play\(cue\.id\)/);
+assert.match(code,/if\(p\.recordingPlayed\)voices\.stop\(\)/);
 const lines=STREAM_LINES.filter(l=>l.voice);
 assert.deepEqual(lines.map(l=>l.voice),[1,2,3,4,5,6,7,8,9]);
 for(const [i,l] of lines.entries()){

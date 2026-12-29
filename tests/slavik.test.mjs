@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initial,initialOnline,replenish,slavikEligible,slavikHelp,ammoSummary,auditAmmo,checkedAction,COMMON,CHAR,ITEMS,HEAL_CAP,odds,validAmmoView} from '../rules.mjs';
+import {initial,initialOnline,replenish,slavikEligible,slavikHelp,validSlavik,ammoSummary,auditAmmo,checkedAction,COMMON,CHAR,ITEMS,HEAL_CAP,odds,validAmmoView} from '../rules.mjs';
 let n=0,seed=1;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 for(let len=2;len<=8;len++)for(let bits=0;bits<1<<len;bits++)for(const hard of [false,true]){
  const q=Array.from({length:len},(_,i)=>(bits>>i)&1),hot=q.reduce((a,b)=>a+b,0);
@@ -27,8 +27,12 @@ for(let len=2;len<=8;len++)for(let bits=0;bits<1<<len;bits++)for(const hard of [
  n++;
 }
 const solo=initial(4);replenish(solo,rng);solo.turn='e';solo.actor.e.hp=3;assert(slavikEligible(solo));
-for(const bad of [{stage:3},{online:true},{winner:'p'},{turn:'p'},{queue:[1]}])assert(!slavikEligible({...solo,...bad}));
+for(const bad of [{stage:3},{online:true,characters:{p:4,e:3}},{winner:'p'},{turn:'p'},{queue:[1]}])assert(!slavikEligible({...solo,...bad}));
 assert(!slavikEligible({...solo,actor:{...solo.actor,e:{...solo.actor.e,block:true}}}));
 assert(!slavikEligible({...solo,actor:{...solo.actor,e:{...solo.actor.e,hp:4}}}));
-const online=initialOnline(4,4,rng);replenish(online,rng);online.turn='e';online.actor.e.hp=1;assert(!slavikEligible(online));
+const online=initialOnline(4,4,rng);replenish(online,rng);online.turn='e';online.actor.e.hp=1;online.actor.p.hp=3;assert(slavikEligible(online,'e'));assert(!slavikEligible(online,'p'));
+const a=slavikHelp(online,rng,'e');assert(validSlavik(online,a.state,a.result,'e'));assert(a.state.actor.e.slavikUsed&&!a.state.actor.p.slavikUsed);assert(!slavikEligible(a.state,'e'));
+a.state.turn='p';const b=slavikHelp(a.state,rng,'p');assert(b&&b.state.actor.e.slavikUsed&&b.state.actor.p.slavikUsed);assert(validSlavik(a.state,b.state,b.result,'p'));assert(!slavikEligible(b.state,'p'));
+for(let i=0;i<5;i++){const m=initialOnline(4,i,rng);replenish(m,rng);m.turn='p';m.actor.p.hp=3;const v=slavikHelp(m,rng,'p');assert(v&&validSlavik(m,v.state,v.result,'p'));assert(v.state.actor.e.inv.every(id=>CHAR[i].pool.includes(id)));assert(auditAmmo(v.state))}
+
 console.log('PASS: Slavik: '+n+' configurations (all remaining shell patterns for lengths 2–8, both difficulties); counts, private knowledge, inventory caps, subsequent shots and audit.');

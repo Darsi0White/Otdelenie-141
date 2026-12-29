@@ -33,12 +33,12 @@ export const ITEMS={
  candy:{name:'Конфетка',desc:'Восстанавливает одно сердце.',kind:'heal'},
  bag:{name:'Рюкзак',desc:'Даёт шлем или конфетку. Другой рюкзак не выпадает.',kind:'bag'}
 };
-export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.10', AMMO_PROTOCOL=4;
+export const cap=5, ONLINE_HP=5, BUILD_VERSION='7.4.11', AMMO_PROTOCOL=5;
 export const other=a=>a==='p'?'e':'p';
 const choice=(arr,rng=Math.random)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 export function initial(stage=0,hard=false,trophy=null){const c=CHAR[stage];
- const make=max=>({hp:max,max,inv:[],slots:[],shield:0,block:false,boost:false,boostId:null,know:[],usedItem:false,usedLens:false});
+ const make=max=>({hp:max,max,inv:[],slots:[],shield:0,block:false,boost:false,boostId:null,know:[],usedItem:false,usedLens:false,slavikUsed:false});
  return {stage,hard,cycle:0,ammoRevision:0,history:[],queue:[],initialCounts:[0,0],turn:'p',winner:null,shots:0,spent:0,trophy,belief:[],actor:{p:make(c.p),e:make(c.hp)}};
 }
 // Six places on each table strip; only five may be occupied.
@@ -186,11 +186,15 @@ function take(s,fromEnd=false){assertQueue(s);if(!s.queue.length)throw Error('Em
 // Solo final-boss ability: one atomic, audited rearrangement per duel.
 // It changes neither shell counts nor item counts, health, shields or boosts.
 // Each replacement respects the same healing/rocket limits as normal draws.
-export function slavikEligible(s){
- return !!s&&!s.online&&s.stage===4&&!s.slavikUsed&&!s.winner&&s.turn==='e'&&s.actor.e.hp<=3&&!s.actor.e.block&&!s.actor.e.usedItem&&s.queue.length>=2;
+export function seatCharacter(s,side){return s.online?(s.characters?.[side]??(side==='p'?s.localChar:s.stage)):(side==='e'?s.stage:null)}
+export function slavikEligible(s,side='e'){
+ if(!s||!['p','e'].includes(side)||s.winner||s.turn!==side||seatCharacter(s,side)!==4)return false;
+ const a=s.actor[side];
+ if(!a||a.hp<1||a.hp>3||a.block)return false;
+ return s.online?!a.slavikUsed&&s.queue.length>0:side==='e'&&!s.slavikUsed&&!a.usedItem&&s.queue.length>=2;
 }
-export function slavikHelp(state,rng=Math.random){
- if(!slavikEligible(state))return null;
+export function slavikHelp(state,rng=Math.random,owner='e'){
+ if(!slavikEligible(state,owner))return null;
  const s=structuredClone(state);assertQueue(s);
  const before=ammoSummary(s),order=shuffle(s.queue.map((_,i)=>i),rng);
  s.queue=order.map(i=>s.queue[i]);
@@ -206,17 +210,29 @@ export function slavikHelp(state,rng=Math.random){
  }
  for(const side of ['p','e']){
   const a=s.actor[side],previous=a.inv.slice();a.know=s.queue.map(()=>null);a.inv=[];
-  const pool=side==='p'?COMMON:CHAR[4].pool;
+  const character=seatCharacter(s,side),pool=character==null?COMMON:CHAR[character].pool;
   for(const old of previous){
    const available=pool.filter(id=>id!==old&&eligibleDraw(id,a));
    const replacement=choice(available.length?available:pool.filter(id=>eligibleDraw(id,a)),rng);
    a.inv.push(replacement);
   }
  }
- s.actor.e.usedItem=true;s.slavikUsed=true;assertQueue(s);
+ if(s.online)s.actor[owner].slavikUsed=true;else{s.actor.e.usedItem=true;s.slavikUsed=true}assertQueue(s);
  const after=ammoSummary(s);
- if(!sameAmmo(after,{...before,revision:before.revision+1})||!validAmmoView(s))throw Error('Slavik shuffle transaction mismatch');
+ if(!sameAmmo(after,{...before,revision:before.revision+1})||!validAmmoView(s)||(s.online&&!validSlavik(state,s,{ammoBefore:before,ammoAfter:after},owner)))throw Error('Slavik shuffle transaction mismatch');
  return {state:s,result:{ammoBefore:before,ammoAfter:after}};
+}
+// Validate both authoritative and privacy-filtered online snapshots.
+export function validSlavik(before,after,result,owner){
+ if(!before?.online||!after?.online||!slavikEligible(before,owner)||!validAmmoView(after))return false;
+ const a=ammoSummary(before),b=ammoSummary(after);
+ if(!sameAmmo(a,result?.ammoBefore)||!sameAmmo(b,result?.ammoAfter)||!sameAmmo(b,{...a,revision:a.revision+1})||before.cycle!==after.cycle||before.turn!==after.turn||before.winner!==after.winner)return false;
+ return ['p','e'].every(side=>{
+  const x=before.actor[side],y=after.actor[side],c=seatCharacter(before,side);
+  return c===seatCharacter(after,side)&&['hp','max','shield','boost','boostId','block','usedItem','usedLens'].every(k=>x[k]===y[k])&&
+   !!y.slavikUsed===(side===owner||!!x.slavikUsed)&&y.know.every(v=>v===null)&&x.inv.length===y.inv.length&&equalKnowledge(x.slots,y.slots)&&
+   y.inv.every(id=>CHAR[c]?.pool.includes(id))&&directHeals(y)<=HEAL_CAP&&y.inv.filter(id=>id==='rocket').length<=1&&(!y.boost||!y.inv.includes('rocket'));
+ });
 }
 const type=shellName;
 export function usable(s,a,i){let me=s.actor[a],r=s.actor[other(a)],id=me?.inv[i],d=ITEMS[id];if(!d||s.winner||s.turn!==a||me.block||me.usedItem||(id==='lens'&&me.usedLens)||!s.queue.length)return false;
@@ -285,6 +301,7 @@ export function initialOnline(p,e,rng=Math.random){
 }
 
 export function checkedAction(state,a,kind,arg,rng=Math.random){
+ if(kind==='slavik')return state.online?slavikHelp(state,rng,a):null;
  const next=structuredClone(state),before=ammoSnapshot(state);
  const result=kind==='shot'?shot(next,a,arg):kind==='item'?item(next,a,arg,rng):null;
  if(!result)return null;
