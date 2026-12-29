@@ -25,6 +25,9 @@ const FILES=Object.freeze({
  'gleb-helmet-2':'gleb-helmet-2.mp3',
  'gleb-med-2':'gleb-med-2.mp3','gleb-slavik':'gleb-slavik.mp3',
 
+ 'narek-duplicate-1':'narek-duplicate-1.mp3','narek-duplicate-2':'narek-duplicate-2.mp3',
+ 'story-door-rostik':'story-door-rostik.mp3','story-door-alfredo':'story-door-alfredo.mp3','story-door-narek':'story-door-narek.mp3','story-door-gleb':'story-door-gleb.mp3',
+ 'story-next-rostik':'story-next-rostik.mp3','story-next-alfredo':'story-next-alfredo.mp3','story-next-narek':'story-next-narek.mp3',
  'narek-fireball-1':'narek-fireball-1.mp3','narek-fireball-2':'narek-fireball-2.mp3','narek-sparky-1':'narek-sparky-1.mp3','narek-sparky-2':'narek-sparky-2.mp3','narek-icespirit-1':'narek-icespirit-1.mp3','narek-icespirit-2':'narek-icespirit-2.mp3','narek-elite-1':'narek-elite-1.mp3','narek-elite-2':'narek-elite-2.mp3','narek-entry':'narek-entry.mp3','narek-uga':'narek-uga.mp3',
  'narek-win':'narek-win.mp3','narek-loss':'narek-loss.mp3',
  'narek-win-2':'narek-win-2.mp3','narek-loss-2':'narek-loss-2.mp3','narek-king':'narek-king.mp3','story-command':'story-command.mp3',
@@ -105,7 +108,7 @@ export function narekVoiceCue(state,event,side,id,rng=Math.random){
  const opponent=state.stage===3,local=!!state.online&&state.localChar===3;
  if(event==='entry')return opponent?'narek-entry':null;
  const actorIsNarek=(side==='e'&&opponent)||(side==='p'&&local);
- if(event==='item'){if(!actorIsNarek)return null;if(['fireball','sparky','iceSpirit','elite'].includes(id))return 'narek-'+id.toLowerCase()+'-'+(rng()<.5?'1':'2');return {uga:'narek-uga',king:'narek-king'}[id]||null;}
+ if(event==='item'){if(!actorIsNarek)return null;if(['fireball','sparky','iceSpirit','elite','duplicate'].includes(id))return 'narek-'+id.toLowerCase()+'-'+(rng()<.5?'1':'2');return {uga:'narek-uga',king:'narek-king'}[id]||null;}
  if(event==='outcome'&&['p','e'].includes(state.winner)){
   if(opponent)return (state.winner==='e'?'narek-win':'narek-loss')+(rng()<.5?'':'-2');
   if(local)return (state.winner==='p'?'narek-win':'narek-loss')+(rng()<.5?'':'-2');
@@ -143,17 +146,17 @@ export function voiceMusicVolume(master,music,speaking){
 
 export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{}){
  const clips={};
- let active=null,volume=1,terminalPlayed=false,speaking=false,serial=0,timer=null;
+ let active=null,volume=1,clipGain=1,terminalPlayed=false,speaking=false,serial=0,timer=null;
  function setSpeaking(next){if(speaking!==next){speaking=next;onSpeaking(next)}}
  function halt(restore=true){
   ++serial;if(timer!==null){clearTimeout(timer);timer=null}
-  const previous=active;active=null;
+  const previous=active;active=null;clipGain=1;
   if(previous){try{previous.pause();previous.currentTime=0;}catch{}}
   if(restore)setSpeaking(false);
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.29');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.33');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;if(timer!==null){clearTimeout(timer);timer=null}active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
@@ -163,19 +166,20 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  return {
   setVolume(value){
    volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
-   for(const a of Object.values(clips))a.volume=volume;
+   for(const a of Object.values(clips))a.volume=a===active?volume*clipGain:volume;
    if(volume===0)halt();
   },
-  play(key){
+  setGain(value){clipGain=Math.max(0,Math.min(1,Number(value)||0));if(active)active.volume=volume*clipGain},
+  play(key,opts={}){
    const a=Object.hasOwn(clips,key)?clips[key]:null;
    if(!a||terminalPlayed)return false;
    if(['win','loss','alfredo-win','alfredo-loss','rostik-win','rostik-loss','rostik-win-2','rostik-loss-2','gleb-win','gleb-loss','gleb-win-2','gleb-loss-2','narek-win','narek-loss','narek-win-2','narek-loss-2'].includes(key))terminalPlayed=true;
    halt(volume===0);
    if(volume===0)return false;
-   active=a;const attempt=serial;
+   active=a;clipGain=Math.max(0,Math.min(1,opts.gain??1));const attempt=serial;
    const failed=()=>{if(active===a&&serial===attempt)halt()};
    setSpeaking(true);timer=setTimeout(failed,VOICE_WATCHDOG_MS);
-   try{a.currentTime=0;a.volume=volume;const promise=a.play();if(promise)promise.catch(failed);}catch{failed();return false;}
+   try{a.currentTime=0;a.volume=volume*clipGain;const promise=a.play();if(promise)promise.catch(failed);}catch{failed();return false;}
    return true;
   },
   stop(){halt()},

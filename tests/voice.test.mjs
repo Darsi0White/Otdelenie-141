@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,64);
+assert.equal(clips.length,73);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -62,8 +62,8 @@ const resultBlock=code.slice(code.indexOf('function onlineResult(ctx)'),code.ind
 assert.match(resultBlock,/opponentFallen=won;playerFallen=!won/);
 assert(!/leaveOnline\(true\)|clearOnlineSession\(\)|voices\.reset\(\)/.test(resultBlock));
 assert.match(code,/const voices=createVoicePlayer\(undefined,speaking=>\{.*musicDucked=characterSpeaking\|\|phoneSpeaking;applyMusicLevel\(\)\}/);
-assert.match(code,/musicGain.gain.value=musicLevel\(\)/);
-assert.match(code,/musicFallback.volume=musicLevel\(\)/);
+assert.match(code,/playlist.setVolume\(musicLevel\(\)\)/);
+assert.match(code,/playlist.play\(\)/);
 console.log('PASS: ducking and restoration including mute, rejected playback, errors and reset; Vitya cues, valid events, online sides, outcomes, priority, volume, reset, all 5 audio assets and integration.');
 
 for(let pos=1;pos<=8;pos++)for(let v of [0,1]){
@@ -266,4 +266,6 @@ for(let p=0;p<5;p++)for(let e=0;e<5;e++)for(const winner of ['p','e']){
 }
 console.log('PASS: both online seat entry and outcome cues for all 25 character pairs.');
 
-for(const id of ["fireball","sparky","iceSpirit","elite"]){for(const side of ["p","e"]){const state={stage:3,online:true,localChar:3};for(const [rng,i] of [[()=>.49,1],[()=>.5,2]]){const key="narek-"+id.toLowerCase()+"-"+i;assert.equal(narekVoiceCue(state,"item",side,id,rng),key);assert(fs.statSync(new URL("../assets/"+key+".mp3",import.meta.url)).size>1000)}}}
+for(const id of ["fireball","sparky","iceSpirit","elite","duplicate"]){for(const side of ["p","e"]){const state={stage:3,online:true,localChar:3};for(const [rng,i] of [[()=>.49,1],[()=>.5,2]]){const key="narek-"+id.toLowerCase()+"-"+i;assert.equal(narekVoiceCue(state,"item",side,id,rng),key);assert(fs.statSync(new URL("../assets/"+key+".mp3",import.meta.url)).size>1000)}}}
+
+player.reset();player.setVolume(.6);assert(player.play('story-door-rostik',{gain:.3}));const door=clips.find(a=>a.url.includes('story-door-rostik.mp3'));assert(Math.abs(door.volume-.18)<1e-10);player.setGain(.8);assert(Math.abs(door.volume-.48)<1e-10);player.setVolume(.5);assert(Math.abs(door.volume-.4)<1e-10);player.reset();assert(player.play('narek-duplicate-1'));assert.equal(clips.find(a=>a.url.includes('narek-duplicate-1.mp3')).volume,.5);player.reset();

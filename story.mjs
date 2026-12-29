@@ -188,7 +188,7 @@ export function freedomPose(t,seatZ,seatY,exitPose){
 // The chat is narrative data, never a connection to a real streaming service.
 export const STREAM_TIMING=Object.freeze({
  capture:11200,invite:21000,select:34000,connected:36500,viewer:38700,
- resume:50500,hall:57500,arrival:91500,end:108500
+ resume:50500,hall:57500,arrival:107500,end:124500
 });
 export const STREAM_PROLOGUE_DURATION=STREAM_TIMING.end;
 export const STREAM_CHAT=Object.freeze([
@@ -223,6 +223,22 @@ export function chooseStreamViewer(chat,rng=Math.random){
  const eligible=[...new Set(chat.filter(m=>m.text.trim().toUpperCase()===STREAM_START_WORD).map(m=>m.name))];
  return eligible.length?eligible[Math.min(eligible.length-1,Math.max(0,Math.floor(rng()*eligible.length)))]:null;
 }
+// Closed doors remain geometry only; these cues are heard from the corridor.
+export const HALL_DOORS=Object.freeze([
+ {id:'story-door-rostik',at:78300,duration:2170,side:-1,z:0,label:'02',text:'За дверью: ДА ЗА ЧТОО!'},
+ {id:'story-door-alfredo',at:84000,duration:3660,side:1,z:-8,label:'03',text:'За дверью: [приглушённый смех]'},
+ {id:'story-door-narek',at:90800,duration:2060,side:-1,z:-18,label:'04',text:'За дверью: ГОРИТЕ ЯРЧЕ!'},
+ {id:'story-door-gleb',at:97700,duration:1120,side:1,z:-28,label:'05',text:'За дверью: ДАВАЙ, НАЛИВАЙ!'}
+]);
+export function roomHandoff(stage){
+ const plans=[
+  {duration:10500,unlock:1300,openEnd:2500,cueAt:2450,cueEnd:5600,walk:6200,cue:'story-next-rostik',subtitle:'[Возглас Ростика]'},
+  {duration:10900,unlock:1450,openEnd:2600,cueAt:2600,cueEnd:6350,walk:6550,cue:'story-next-alfredo',subtitle:'[Смех Кирилла]'},
+  {duration:10800,unlock:1300,openEnd:2450,cueAt:2450,cueEnd:5650,walk:6500,cue:'story-next-narek',subtitle:'[Игровые звуки и возглас Нарека]',effects:true},
+  {duration:11500,unlock:4850,openEnd:6100,cueAt:2500,cueEnd:4650,walk:6800,cue:null,subtitle:'Глеб: Ну что, дошёл?'}
+ ];
+ return plans[stage]||null;
+}
 export const STREAM_LINES=Object.freeze([
  {start:700,end:3550,voice:1,text:'Глеб: Здарова, чат! Смотрите, что я сегодня принёс.'},
  {start:3850,end:11060,voice:2,text:'Глеб: С помощью ИИ сделал ещё одну рофло-игру. Первый открытый тест проведём прямо на стриме.'},
@@ -236,7 +252,8 @@ export const STREAM_LINES=Object.freeze([
  {start:66500,end:70250,text:'Зритель: Где я? Что происходит? Кто вы такие?'},
  {start:70400,end:72250,text:'Зритель: Вы меня слышите?'},
  {start:72300,end:75200,text:'Огнев, Райзен, тащите его сюда.'},
- {start:94900,end:97500,text:'Крупье: Проходи. Тебя уже ждут.'}
+ ...HALL_DOORS.map(d=>({start:d.at,end:d.at+d.duration,text:d.text})),
+ {start:110900,end:113500,text:'Крупье: Проходи. Тебя уже ждут.'}
 ]);
 const lineAt=ms=>STREAM_LINES.find(l=>ms>=l.start&&ms<l.end)?.text||'';
 /* Sound effects run alongside the narration. Every cue is on the absolute timeline so
@@ -248,12 +265,12 @@ export const STREAM_CUES=Object.freeze([
  ...Array.from({length:8},(_,i)=>({at:61600+i*660,id:'story-step'})),
  {at:66500,id:'story-player-wake',recorded:true},{at:70400,id:'story-player-hear',recorded:true},
  {at:72000,id:'story-comms'},{at:72300,id:'story-command',recorded:true},{at:75300,id:'story-grab'},
- ...Array.from({length:11},(_,i)=>({at:75850+i*650,id:'story-step'})),
- ...Array.from({length:11},(_,i)=>({at:83300+i*620,id:'story-step'})),
- {at:89600,id:'story-prep'},{at:92000,id:'door'},
- ...Array.from({length:4},(_,i)=>({at:97750+i*620,id:'story-step'})),
- {at:101900,id:'door'},...Array.from({length:3},(_,i)=>({at:104100+i*610,id:'story-step'})),
- {at:107400,id:'item'}
+ ...Array.from({length:44},(_,i)=>({at:75850+i*650,id:'story-step'})),
+ ...HALL_DOORS.map(door=>({at:door.at,id:door.id,recorded:true,door})),
+ {at:106000,id:'story-prep'},{at:108000,id:'door'},
+ ...Array.from({length:4},(_,i)=>({at:113750+i*620,id:'story-step'})),
+ {at:117900,id:'door'},...Array.from({length:3},(_,i)=>({at:120100+i*610,id:'story-step'})),
+ {at:123400,id:'item'}
 ].sort((a,b)=>a.at-b.at));
 // One continuous recording keeps all nine lines gapless at their native speed.
 // Follow media time while it plays, then hand the clock to the silent scenes.
@@ -351,17 +368,17 @@ const blackMaterial=()=>std(0x161516,.95);
 function streamEscort(aspect){
  const sc=new T.Scene();sc.background=new T.Color(0x0b0908);sc.fog=new T.FogExp2(0x0b0908,.077);const cam=cameraFor(aspect);
  const wall=std(0xffffff,.98,0,tex('#47372f','wall',909)),floor=std(0xffffff,.91,0,tex('#514138','wall',443)),metal=std(0x39312d,.78,.28),wood=std(0xffffff,.92,0,tex('#382c24','wood',763)),dark=std(0x171416,.92),coat=std(0xffffff,.96,0,tex('#2b292a','cloth',879)),coat2=std(0xffffff,.96,0,tex('#38312f','cloth',891)),pants=std(0x1d1b1b),skin=std(0x685448),mask=basic(0x080606);
- const hallEnd=-22.85,hallStart=7.6,centre=(hallEnd+hallStart)/2,length=hallStart-hallEnd;
+ const hallEnd=-39.8,hallStart=7.6,centre=(hallEnd+hallStart)/2,length=hallStart-hallEnd;
  box(sc,5.6,.14,length,floor,0,-.07,centre);box(sc,5.6,.14,length,dark,0,3.45,centre);
- const sideWall=std(0xffffff,.98,0,tex('#423832','wall',917));sideWall.map.repeat.set(9,1);
+ const sideWall=std(0xffffff,.98,0,tex('#423832','wall',917));sideWall.map.repeat.set(14,1);
  for(let x of [-2.78,2.78]){
   box(sc,.16,3.45,length,sideWall,x,1.725,centre);
   for(let z=6.9;z>=hallEnd;z-=3.15){box(sc,.22,3.45,.16,metal,x*.94,1.725,z);box(sc,.12,.12,3,metal,x*.94,.22,z-1.47)}
   pipe(sc,[[x*.93,2.96,7.2],[x*.93,2.96,0],[x*.93,2.96,-11],[x*.93,2.96,hallEnd+.25]],metal,.038);
  }
  box(sc,5.6,3.45,.18,wall,0,1.725,hallEnd);box(sc,5.6,3.45,.18,dark,0,1.725,hallStart);
- // Continuous concrete walls. The only door is at the far end of the hall.
- wall.map.repeat.set(1,1);floor.map.repeat.set(2,9);
+ // Solid concrete behind every closed side door; no interiors are exposed.
+ wall.map.repeat.set(1,1);floor.map.repeat.set(2,15);
  const conduit=std(0x141211,.84,.15),rust=std(0x55382c,.92,.17);
  for(const side of [-1,1]){
   const x=side*2.45;
@@ -369,17 +386,39 @@ function streamEscort(aspect){
    const h=2.86-.12*n;
    pipe(sc,[[x,h,7],[x,h,1.5],[x,h,-3],[x-side*(.12+n*.1),h-.25-.20*n,-7.7],[x,h,-11],[x,h,-17],[x,h,hallEnd+.25]],n===0?rust:conduit,n===0?.049:.021);
   }
-  for(const z of [-2.5,-11.8,-18.5]){
+  for(const z of [-2.5,-11.8,-18.5,-26.2,-34.2]){
    pipe(sc,[[x,2.77,z+.32],[x*.98,2.3,z],[x*.94,2.02,z-.19],[x,2.69,z-.41]],conduit,.017);
   }
  }
  let failingLight,failingTube;
- for(let z of [5,1.1,-3.3,-7.7,-12.1,-16.5,-21.0]){
+ for(let z of [5,1.1,-3.3,-7.7,-12.1,-16.5,-21.0,-25.5,-30,-34.5,-38.5]){
   box(sc,5.36,.19,.24,metal,0,3.24,z);box(sc,.72,.10,.25,dark,0,3.07,z);
   const tube=basic(z<-16?0xc6a06c:0x938e7d,{toneMapped:false});
   box(sc,.58,.025,.15,tube,0,3.012,z);
   const lamp=point(sc,z<-16?0xe8a76a:0xbdb9ac,z<-16?5.8:3.7,6.6,0,2.93,z);
   if(z===-7.7){failingLight=lamp;failingTube=tube}
+ }
+ const doors=[];
+ const slabs=[std(0x42423e,.87,.27),wood,std(0x343c42,.85,.35),std(0x49332b,.93,.12)];
+ const placements=[...HALL_DOORS,{side:1,z:3.4,label:'А'},{side:-1,z:-9,label:'Б'},{side:1,z:-20,label:'06'},{side:-1,z:-31.5,label:'07'}];
+ for(const [i,d] of placements.entries()){
+  const root=group(sc,d.side*2.50,0,d.z,'ClosedCorridorDoor-'+d.label);root.rotation.y=-d.side*Math.PI/2;
+  const w=i%3===0?1.95:1.55,h=i%2?2.45:2.65;
+  box(root,w,h,.14,slabs[i%4],0,h/2,.017);
+  for(const q of [-1,1])box(root,.12,h+.12,.20,metal,q*(w/2+.065),h/2,.045);
+  box(root,w+.25,.14,.20,metal,0,h+.075,.045);
+  box(root,w*.82,.10,.045,metal,0,.24,.105);
+  if(i%2===0){box(root,w*.65,.22,.038,conduit,0,1.75,.104);for(let n=0;n<6;n++)box(root,.045,.17,.025,metal,(n-2.5)*w*.09,1.75,.131)}
+  box(root,.14,.20,.045,metal,w*.34,1.10,.11);box(root,.21,.045,.055,rust,w*.31,1.11,.15);
+  plaque(root,.53,.23,0,h-.23,.104,d.label);
+  for(let q of [-1,1])for(let n of [.27,h-.29])box(root,.045,.065,.028,metal,q*w*.43,n,.10);
+  doors.push(root);
+ }
+ for(const [i,d] of placements.filter((_,i)=>i%2===0).entries()){
+  const c=group(sc,d.side*2.44,2.95,d.z+1.6,'SurveillanceCamera-'+i);c.rotation.y=-d.side*Math.PI/2+d.side*.42;c.rotation.x=.22;
+  box(c,.21,.12,.27,metal,0,0,-.10);box(c,.31,.19,.38,conduit,0,0,.15);box(c,.36,.065,.25,metal,0,.11,.21);
+  const lens=new T.Mesh(new T.CylinderGeometry(.062,.062,.025,14),basic(0x0b1115));lens.rotation.x=Math.PI/2;lens.position.set(0,0,.354);c.add(lens);
+  box(c,.025,.025,.013,basic(0xad3627,{toneMapped:false}),.10,-.04,.35);
  }
  const door=group(sc,.68,0,hallEnd+.12,'EscortDoor');box(door,1.75,2.63,.12,wood,0,1.31,0);
  for(let x of [-.93,.93])box(door,.13,2.73,.19,metal,x,1.365,.04);
@@ -397,12 +436,12 @@ function streamEscort(aspect){
   const dip=motion?sm(t,22,23.9)*(1-sm(t,25.25,26.8)):0;
   failingLight.intensity=2.1-1.95*dip;
   failingTube.color.set(0x938e7d).multiplyScalar(.7-.63*dip);
-  const dist=blendFrames(t,[[0,[0,0,0],[0,0,0]],[18.3,[0,0,0],[0,0,0]],[24.1,[0,0,10.2],[0,0,0]],[25.3,[0,0,10.45],[0,0,0]],[31.6,[0,0,25.9],[0,0,0]],[34,[0,0,25.9],[0,0,0]]]).pos.z;
-  const walking=(sm(t,18.3,19.1)*(1-sm(t,23.7,24.3))+sm(t,25.1,26)*(1-sm(t,31.0,31.8)));
+  const dist=blendFrames(t,[[0,[0,0,0],[0,0,0]],[18.3,[0,0,0],[0,0,0]],[21,[0,0,3.8],[0,0,0]],[26.8,[0,0,11.8],[0,0,0]],[33.5,[0,0,21.8],[0,0,0]],[40.6,[0,0,31.8],[0,0,0]],[48.5,[0,0,42.4],[0,0,0]],[50,[0,0,42.4],[0,0,0]]]).pos.z;
+  const walking=sm(t,18.3,19.1)*(1-sm(t,48,48.8));
   const sway=motion?Math.sin(t*8.6)*.033*walking:0;
-  const finish=sm(t,30.2,31.7),camZ=4.58-dist;
+  const finish=sm(t,47,48.5),camZ=4.58-dist;
   const glance=(a,b,c,d)=>sm(t,a,b)*(1-sm(t,c,d));
-  const yaw=(motion?1:.4)*(.16*glance(0,2,2,4.4)-.21*glance(19.2,20.7,20.7,22.3)+.29*glance(22.5,24.3,25,26.6)-.12*glance(27,28.3,28.3,30));
+  const yaw=.16*glance(0,2,2,4.4)+HALL_DOORS.reduce((sum,d)=>{let k=(d.at-STREAM_TIMING.hall)/1000;return sum+d.side*(motion?.84:.68)*glance(k-1.6,k+.25,k+.95,k+2.7)},0);
   const pitch=T.MathUtils.lerp(-.075,.18,sm(t,2.3,8.2))*(1-rise)-.025*rise;
   cam.position.set(.03+sway+.65*finish,.25+.11*sm(t,1.2,4.1)+1.55*rise+(motion?.027*Math.abs(Math.sin(t*8.6))*walking:0),camZ);
   const dir=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
@@ -412,9 +451,9 @@ function streamEscort(aspect){
   // the viewer slows under the dim tube.
   for(const d of guards){
    const side=d.side,move=sm(t,4.1,4.8)*(1-sm(t,8.6,9.2));
-   const initialZ=-4.6+7.0*approach,escortLead=1.65+.65*sm(t,23.8,24.7)*(1-sm(t,25.4,26.2));
+   const initialZ=-4.6+7.0*approach,escortLead=1.65;
    d.root.position.set(side*(1.55-.65*approach+.27*turn+.24*finish)+.40*finish,0,T.MathUtils.lerp(initialZ,camZ-escortLead,turn)+.75*finish);
-   d.root.rotation.y=T.MathUtils.lerp(side*.10,Math.PI,turn)+side*.45*sm(t,31.5,33.2);
+   d.root.rotation.y=T.MathUtils.lerp(side*.10,Math.PI,turn)+side*.45*sm(t,48.5,49.8);
    const stride=Math.sin(t*8.8+side*.8)*(move+walking)*.45;
    d.legs[0].rotation.x=stride;d.legs[1].rotation.x=-stride;d.arms[1].arm.rotation.x=-stride*.55;
    if(side===-1)d.arms[0].arm.rotation.x=stride*.55-.28*sm(t,24.4,24.85)*(1-sm(t,25.1,25.75));
@@ -422,9 +461,9 @@ function streamEscort(aspect){
    if(d.lamp){d.lamp.visible=turn<.9;d.arms[0].arm.rotation.x=-1.05*(1-turn);d.arms[0].elbow.rotation.x=-.85*(1-turn);sc.updateMatrixWorld(true);if(turn<.9)d.lamp.lookAt(cam.position)}
   }
   const eyeOpen=sm(t,.75,2.0),blink=sm(t,2.15,2.35)*(1-sm(t,2.38,2.65));
-  return {scene:sc,camera:cam,fade:Math.max(1-eyeOpen,.66*blink,sm(t,33.45,34)),glare:(motion?.36:.10)*sm(t,7.2,8.6)*(1-sm(t,9.8,10.5)),subtitle:lineAt(ms),stream:null,phase:'hall'};
+  return {scene:sc,camera:cam,fade:Math.max(1-eyeOpen,.66*blink,sm(t,49.45,50)),glare:(motion?.36:.10)*sm(t,7.2,8.6)*(1-sm(t,9.8,10.5)),subtitle:lineAt(ms),stream:null,phase:'hall'};
  }
- return {scene:sc,camera:cam,guards,door,wakeHands,sample,dispose(){disposeTree(sc)}};
+ return {scene:sc,camera:cam,guards,door,doors,wakeHands,sample,dispose(){disposeTree(sc)}};
 }
 // The last shot uses the real first room and its moving entry leaf. Only the
 // three escorts are temporary objects owned by this sequence.

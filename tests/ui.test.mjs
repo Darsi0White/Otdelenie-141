@@ -19,7 +19,7 @@ console.log('PASS: closed chat, incoming only, deduplicated unread, opening/clos
 
 // Actual menu markup is identical for fresh and returning players, with the campaign introduction enabled by default.
 const markupSrc=code.slice(code.indexOf('function menuMarkup('),code.indexOf('function showMenu('));
-const markupFor=()=>new Function('hard','checkpoint','CHAR','ROOMDATA','campaignCleared','ASSETS',markupSrc+'\nreturn menuMarkup')(false,null,[{id:'vitya',name:'Витя'}],[{label:'ПОМПА'}],[],{vitya:'./assets/vitya.webp'});
+const markupFor=()=>new Function('hard','checkpoint','CHAR','ROOMDATA','campaignCleared','ASSETS','musicMarkup',markupSrc+'\nreturn menuMarkup')(false,null,[{id:'vitya',name:'Витя'}],[{label:'ПОМПА'}],[],{vitya:'./assets/vitya.webp'},()=>'<div data-music-controls></div>');
 const markup=markupFor();
 for(const paused of [false,true]){const html=markup(paused);assert.equal((html.match(/id="online-btn"/g)||[]).length,1);assert(html.indexOf('id="online-btn"')<html.indexOf('class="roster"'))}
 for(const id of ['start','normal','hard','stream-follow','settings-menu','rules','stream-feed'])assert(markup().includes('id="'+id+'"'));

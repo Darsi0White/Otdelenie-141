@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.mjs';
-import {createForest,freedomPose,createStreamPrologue,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,createStreamClock} from '../story.mjs';
+import {createForest,freedomPose,createStreamPrologue,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,HALL_DOORS,roomHandoff,createStreamClock} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
@@ -49,7 +49,7 @@ for(const aspect of [9/16,4/3,16/9,21/9])for(const motion of [true,false]){
   finite(shot.scene);finite(shot.camera);
   assert(shot.fade>=0&&shot.fade<=1);assert(shot.glare>=0&&shot.glare<=1);
   if(shot.stream){assert(shot.stream.chat.every(m=>m.at<=ms));assert.equal(shot.stream.invited,ms>=STREAM_TIMING.invite&&ms<STREAM_TIMING.viewer)}
-  if(shot.phase==='hall')assert(Math.abs(shot.camera.position.x)<2.5&&shot.camera.position.z>-22.85);
+  if(shot.phase==='hall')assert(Math.abs(shot.camera.position.x)<2.5&&shot.camera.position.z>-39.8);
   streamSamples++;
  }
 }
@@ -69,15 +69,18 @@ const initialGuardZ=stream.hall.guards.map(g=>g.root.position.z);
 const command=stream.sample(72900,16/9);assert.equal(command.subtitle,'Огнев, Райзен, тащите его сюда.');
 assert(stream.hall.guards.every((g,i)=>g.root.position.z>initialGuardZ[i]+3));
 const doorObjects=[];stream.hall.scene.traverse(o=>{if(/door/i.test(o.name))doorObjects.push(o.name)});
-assert.deepEqual(doorObjects,['EscortDoor']);
-assert(!fs.readFileSync(new URL('../story.mjs',import.meta.url),'utf8').includes('ClosedCorridorDoor'));
-
-const left=stream.sample(78200,16/9).camera.getWorldDirection(new T.Vector3()).x;
-const right=stream.sample(82000,16/9).camera.getWorldDirection(new T.Vector3()).x;
-assert(left<-.1&&right>.1);
-const pause1=stream.sample(81900,16/9).camera.position.z,pause2=stream.sample(82600,16/9).camera.position.z;
-assert(Math.abs(pause2-pause1)<.45);
-const dealer=stream.sample(96000,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
+assert(doorObjects.includes('EscortDoor'));assert.equal(doorObjects.filter(x=>x.startsWith('ClosedCorridorDoor')).length,8);
+const initialDoors=stream.hall.doors.map(d=>d.quaternion.clone());
+for(const [i,d] of HALL_DOORS.entries()){
+ const shot=stream.sample(d.at+250,16/9,true);
+ assert(Math.sign(shot.camera.getWorldDirection(new T.Vector3()).x)===d.side);
+ assert(Math.abs(shot.camera.position.z-d.z)<2.1);
+ assert.equal(shot.subtitle,d.text);
+ if(i)assert(d.at-HALL_DOORS[i-1].at-HALL_DOORS[i-1].duration>1800);
+ assert(stream.hall.doors.every((door,j)=>door.quaternion.equals(initialDoors[j])));
+}
+for(let i=0;i<4;i++){const h=roomHandoff(i);assert(h.unlock<h.openEnd&&h.openEnd<h.walk&&h.walk<h.duration);if(i===3){assert.equal(h.cue,null);assert(h.cueEnd<h.unlock)}else{assert(h.cue&&h.cueAt>h.unlock&&h.cueEnd<h.walk);assert(fs.existsSync(new URL('../assets/'+h.cue+'.mp3',import.meta.url)))}}
+const dealer=stream.sample(112000,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
 assert.equal(dealer.scene,liveScene);assert(stream.arrival.dealer.arms[0].arm.rotation.z<-1);assert(entryDoor.rotation.y<-1.5);
 let lastDir=null;
 for(let ms=STREAM_TIMING.arrival;ms<=STREAM_PROLOGUE_DURATION;ms+=50){
@@ -94,9 +97,9 @@ for(const aspect of [9/16,4/3,16/9,21/9]){
 }
 assert(STREAM_CUES.every((cue,i)=>cue.at>=0&&cue.at<STREAM_PROLOGUE_DURATION&&(!i||cue.at>=STREAM_CUES[i-1].at)));
 for(const cue of STREAM_CUES)if(cue.id.startsWith('story-'))assert(fs.existsSync(new URL('../assets/'+cue.id+'.mp3',import.meta.url)));
-const recorded=STREAM_CUES.filter(c=>c.recorded);assert.deepEqual(recorded.map(c=>c.id),['story-player-wake','story-player-hear','story-command']);
+const recorded=STREAM_CUES.filter(c=>c.recorded);assert.deepEqual(recorded.map(c=>c.id),['story-player-wake','story-player-hear','story-command',...HALL_DOORS.map(d=>d.id)]);
 for(const cue of recorded){assert.equal(STREAM_LINES.find(l=>l.start===cue.at)?.start,cue.at);assert(stream.sample(cue.at+100,16/9).subtitle);}
-assert.match(code,/if\(cue\.recorded\).*voices\.play\(cue\.id\)/);
+assert.match(code,/if\(cue\.recorded\).*voices\.play\(cue\.id,/);
 assert.match(code,/if\(p\.recordingPlayed\)voices\.stop\(\)/);
 const lines=STREAM_LINES.filter(l=>l.voice);
 assert.deepEqual(lines.map(l=>l.voice),[1,2,3,4,5,6,7,8,9]);
@@ -111,7 +114,7 @@ assert(fs.statSync(new URL('../assets/gleb-prologue.mp3',import.meta.url)).size>
 stream.dispose();assert(hostDisposed);assert(!sentinelDisposed&&sentinel.parent===liveScene);assert(!liveScene.getObjectByName('StreamArrivalActors'));assert.equal(entryDoor.rotation.y,0);
 assert(!/streamTestUnlocked|createPrologue\b|withStory==='stream'/.test(code));
 assert.match(code,/createStreamPrologue\(camera.aspect,makeStreamHost\(\),Math.random,\{scene,entryDoor,playerChair\}\)/);
-console.log('PASS:',streamSamples,'stream frames, simulated selection, monitor abduction, resumed broadcast, waking, doorless corridor, pauses, dealer, live room, seamless seat, cleanup, sound cues, campaign introduction.');
+console.log('PASS:',streamSamples,'stream frames, simulated selection, monitor abduction, resumed broadcast, waking, closed corridor doors, pauses, dealer, live room, seamless seat, cleanup, sound cues, campaign introduction.');
 
 const audio={currentTime:0,paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};
 const speaking=[];
@@ -140,7 +143,7 @@ console.log('PASS: all nine subtitles, narration clock, ducking, resume, skip, m
 
 // Exercise the actual campaign start and cutscene cleanup path with stubbed rendering/audio.
 const startSrc=code.slice(code.indexOf('function start(stage,'),code.indexOf('function completeTransition('));
-const endSrc=code.slice(code.indexOf('function endPrologue(){'),code.indexOf('function tickPrologue('));
+const endSrc=code.slice(code.indexOf('function endPrologue(){'),code.indexOf('function hallVoiceGain('));
 const skipSrc=code.slice(code.indexOf('function skipStory(){'),code.indexOf('function start(stage,'));
 function exerciseStart(stage,isDemo,withStory,hard,skip){
  const events=[],saved=[],fade={style:{}};
