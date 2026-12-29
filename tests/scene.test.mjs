@@ -15,7 +15,7 @@ portraitContext.drawImage(portraitImage,0,0);
 const pixels=portraitContext.getImageData(0,0,825,1100).data;
 for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)throw Error('Rostik texture must be fully opaque');
 const els=new Map();
-const get=id=>{if(!els.has(id))els.set(id,{clientWidth:1366,clientHeight:768,style:{},classList:{toggle(){}}});return els.get(id)};
+const get=id=>{if(!els.has(id))els.set(id,{clientWidth:1366,clientHeight:768,style:{},dataset:{},classList:{toggle(){}}});return els.get(id)};
 globalThis.document={createElement(){return createCanvas(256,256)},getElementById:get};
 globalThis.window={devicePixelRatio:1};
 THREE.TextureLoader.prototype.load=function(url){let tex=new THREE.Texture();tex.userData.file=url;return tex};
@@ -546,6 +546,7 @@ for(const [localChar,enemyChar] of [[0,1],[1,2],[2,3],[3,4],[4,4]]){
  assert(room.userData.theme==='online-neutral'&&room.getObjectByName('OnlineNeutralDecor'),'spectator shares neutral room');
  assert(watchRig&&watchRig.p.root!==watchRig.e.root&&watchRig.p.root.userData.character===CHAR[localChar].id&&watchRig.e.root.userData.character===CHAR[enemyChar].id,'two correct independent spectator actors');
  assert(!playerChair.visible&&watchRig.p.chair!==watchRig.e.chair,'two chairs, no extra first-person chair');
+ for(const a of [watchRig.p,watchRig.e]){const head=a.head.getObjectByName('CharacterHead');assert(head.userData.profileDetail&&head.geometry.attributes.position.count>3500,'densely sculpted head on both spectator characters');assert(head.geometry.attributes.position.array.every(Number.isFinite),'profile geometry finite');assert(new T.Box3().setFromObject(a.legs).min.y>=-.002,'shoes seated on floor');}
  assert(!slavikEligible(s)&&!startSlavikHelp(),'no Slavik gameplay in online mode, including mirror Gleb');
  for(const aspect of [1.777,1,.52]){
   camera.aspect=aspect;tickSpectatorScene(0);scene.updateMatrixWorld(true);
@@ -561,16 +562,23 @@ for(const [localChar,enemyChar] of [[0,1],[1,2],[2,3],[3,4],[4,4]]){
   for(const live of [0,1]){
    const f=startWatchAction({kind:'shot',actor:side,target:other(side),v:live},100);assert(f&&f.model===weapon,'third-person pickup');
    const home=weapon.position.clone();
-   for(const ms of [0,200,420,650,730]){tickSpectatorScene(100+ms);finite(watchRig[side].root);finite(weapon)}
-   assert(weapon.position.distanceTo(home)>.30,'weapon moves into hand before shot');f.fired=true;
-   const dest=watchRig[other(side)].head.getWorldPosition(new T.Vector3());
-   animateShot(side,other(side),live,false,{model:f.model,targetPoint:dest});const fx=shotAnim;
-   if(localChar===3){assert(fx.mortar&&fx.projectile.userData.shellType===live&&fx.projectile.children[0].material.color.getHex()===(live?0xde362f:0x6ab8ed),'confirmed mortar projectile color');assert(!fx.casing,'no fake mortar casing');const start=fx.projectile.position.clone();updateShotFx(fx.start+220);assert(fx.projectile.visible&&fx.projectile.position.distanceTo(start)>.05,'mortar ball visibly flies');updateShotFx(fx.start+MORTAR_FLIGHT_MS+1);assert(!fx.projectile.visible,'mortar flight ends')}
+   let tm=100;tickSpectatorScene(tm);tickSpectatorScene(tm+=1800);
+   assert(f.visualMs<=81&&!f.fired,'slow or background tab does not skip frames');
+   while(f.visualMs<f.fireAt-70){tickSpectatorScene(tm+=35);finite(watchRig[side].root);finite(weapon)}
+   assert(weapon.position.distanceTo(home)>.30&&!f.fired,'weapon moves into hand before shot');
+   while(!f.fired)tickSpectatorScene(tm+=35);
+   const fx=shotAnim;assert(fx&&fx.watch&&fx.live===live,'shot starts on rendered frame with confirmed ammo');
+   if(live){assert(fx.flash.visible&&fx.flash.material.opacity>.8,'live muzzle flash visible');assert(fx.mortar||fx.watchTrace?.visible,'spectator sees live tracer or projectile');}
+   else assert(!fx.flash&&!fx.watchTrace,'blank has no false live effect');
+   const start=fx.projectile?.position.clone();
+   for(let j=0;j<3;j++)tickSpectatorScene(tm+=55);
+   if(live)assert(fx.flash.visible&&fx.flash.material.opacity>.1,'flash lasts several frames');
+   if(fx.mortar){assert(fx.projectile.userData.shellType===live&&fx.projectile.children[0].material.color.getHex()===(live?0xde362f:0x6ab8ed),'confirmed mortar projectile color');assert(!fx.casing,'no fake mortar casing');assert(fx.projectile.visible&&fx.projectile.position.distanceTo(start)>.05,'mortar ball visibly flies');while(f.visualMs-f.firedAt<=MORTAR_FLIGHT_MS)tickSpectatorScene(tm+=35);assert(!fx.projectile.visible,'mortar flight ends')}
    finishWatchAction();assert(!watchAction&&!shotAnim&&weapon.visible,'spectator action cleanup');
   }
   const id=s.actor[side].inv[0],f=startWatchAction({kind:'item',actor:side,item:id,itemIndex:0},100);
   assert(f&&f.source,'item animation uses the correct physical inventory object');
-  for(const dt of [0,300,650,1000]){tickSpectatorScene(100+dt);finite(watchRig[side].root);if(f.prop)finite(f.prop)}
+  for(let dt=0;f.visualMs<1000;dt+=35){tickSpectatorScene(100+dt);finite(watchRig[side].root);if(f.prop)finite(f.prop)}
   if(f.prop)assert(f.prop.visible&&!f.source.visible,'item lifted and not duplicated');
   finishWatchAction();
  }

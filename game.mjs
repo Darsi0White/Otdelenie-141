@@ -1,7 +1,7 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.26";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.27";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.23";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
@@ -798,7 +798,7 @@ function onlineDuelDecor(p){
  }
  batchMovingGroups(decor);return decor;
 }
-function buildRoom(i,enemyIndex=i,neutral=false){clearSlavik();slavikRig=null;tableRig=null;glebFishRig=null;tolikRig=null;clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);const weaponStage=i;let d=neutral?{...ONLINE_ROOM,weapon:ROOMDATA[i].weapon,label:ROOMDATA[i].label}:ROOMDATA[i];if(neutral)i=5;room.name=neutral?'OnlineDuelRoom':'CampaignRoom-'+i;room.userData.theme=neutral?'online-neutral':i;scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
+function buildRoom(i,enemyIndex=i,neutral=false,spectatorDetail=false){clearSlavik();slavikRig=null;tableRig=null;glebFishRig=null;tolikRig=null;clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);const weaponStage=i;let d=neutral?{...ONLINE_ROOM,weapon:ROOMDATA[i].weapon,label:ROOMDATA[i].label}:ROOMDATA[i];if(neutral)i=5;room.name=neutral?'OnlineDuelRoom':'CampaignRoom-'+i;room.userData.theme=neutral?'online-neutral':i;scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
  let wall=roomWallMaterial(d.wall,i===1||i===5),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
  box(room,9,.12,13,floor,0,-.07,.6);wallBox(room,6.9,4.2,.18,wall,-1.05,2.05,-4.75);wallBox(room,.69,4.2,.18,wall,4.15,2.05,-4.75);wallBox(room,1.42,1.45,.18,wall,3.07,3.47,-4.75);for(let x of [-4.47,4.47])wallBox(room,.18,4.2,9.3,wall,x,2.05,-.2);box(room,9,.15,9.3,beam,0,4.2,-.2);
  for(let x of [-4.25,-2.4,2.4,4.25]){if(i!==1||Math.abs(x)>4)box(room,.17,4.1,.18,beam,x,2,-4.52);box(room,.20,.18,8.7,beam,x,3.99,-.1)}
@@ -842,7 +842,7 @@ function buildRoom(i,enemyIndex=i,neutral=false){clearSlavik();slavikRig=null;ta
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
  roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===5)onlineDuelDecor(room);if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);register(slavikRig.root,{type:'slavik'});tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
- monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=weaponKind==='cannon'?Math.PI-.28:-.12;room.add(weapon);register(weapon,{type:'weapon'});
+ monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex,spectatorDetail);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=weaponKind==='cannon'?Math.PI-.28:-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=neutral?'online:'+weaponStage+':'+enemyIndex:i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
 }
@@ -1029,15 +1029,29 @@ function coatPoint(d,u,v,offset=0){
  let r=sampleContour(d.body,v),a=(u-(r[1]+r[2])*.5)/Math.max(.001,(r[2]-r[1])*.5),cz=Math.sqrt(Math.max(0,1-a*a));
  return [(u-.5)*figWidth,(figBase-v)*figHeight,-.082+cz*r[3]+offset];
 }
-function sculptSection(d,texture,isHead,cloth,skin,hair){
- const rows=isHead?d.head:d.body,n=isHead?48:32,base=isHead?d.neck:figBase,frontZ=isHead?.033:-.082;
+function sculptSection(d,texture,isHead,cloth,skin,hair,detail=false){
+ const rows=isHead?d.head:d.body,n=detail?(isHead?72:44):(isHead?48:32),base=isHead?d.neck:figBase,frontZ=isHead?.033:-.082;
  let dense=[];
- for(let i=0;i<rows.length-1;i++){let a=rows[i],b=rows[i+1],steps=isHead?3:2;for(let j=0;j<steps;j++){let t=j/steps;dense.push(a.map((x,k)=>T.MathUtils.lerp(x,b[k],t)))}}dense.push(rows.at(-1));
+ for(let i=0;i<rows.length-1;i++){let a=rows[i],b=rows[i+1],steps=detail?(isHead?4:3):(isHead?3:2);for(let j=0;j<steps;j++){let t=j/steps;dense.push(a.map((x,k)=>T.MathUtils.lerp(x,b[k],t)))}}dense.push(rows.at(-1));
  let pos=[],uv=[],color=[],frontIndices=[],hairIndices=[],skinIndices=[],clothIndices=[];
  for(let r of dense){let [v,l,rr,depth]=r,center=(l+rr)/2,half=(rr-l)/2;for(let j=0;j<=n;j++){
    let ang=-Math.PI/2+j*2*Math.PI/n,sx=Math.sin(ang),cz=Math.cos(ang),u=center+sx*half,x=(u-.5)*figWidth,y=(base-v)*figHeight;
    let z=frontZ+cz*(cz>=0?depth:(isHead?depth*.83:depth*.86));
    if(isHead&&cz>0)z+=faceRelief(d,u,v)*Math.pow(cz,.85);
+   if(detail){
+    // Fuller temple, occiput and jaw contours rather than a flat extruded portrait.
+    const flank=Math.pow(1-Math.max(0,cz),2);
+    if(isHead){
+     x+=Math.sign(sx)*flank*(.023*normalBell(v-d.eye+.055,.105)-.012*normalBell(v-d.mouth,.061));
+     z-=Math.max(0,-cz)*(.027*normalBell(v-d.eye+.08,.13)+.012*normalBell(v-d.neck+.045,.065));
+     const hairline=d.hairEnd+.042+.027*Math.abs(sx);
+     if(v<hairline&&cz<.07){const ripple=(d.id==='rostik'?.011:.004)*Math.sin(ang*19+v*75)*Math.sin(v*53);x+=sx*ripple;z+=cz*ripple;}
+    }else{
+     // Shoulder and flank folds follow the continuous fabric surface.
+     const fold=.009*Math.sin(v*52+Math.abs(sx)*4)*normalBell(v-.69,.20)*flank;
+     x+=sx*fold;z+=cz*fold;
+    }
+   }
    // A narrow neck, full skull and full back remain three-dimensional.
    pos.push(x,y,z);uv.push(u,1-v);
    // Vitya is brown-haired, not ginger; keep the original red rim light subtle.
@@ -1048,7 +1062,8 @@ function sculptSection(d,texture,isHead,cloth,skin,hair){
    let a=i*(n+1)+j,b=a+n+1,tri=[a,b,a+1,b,b+1,a+1];
    if(j<n/2)frontIndices.push(...tri);
    else if(!isHead)clothIndices.push(...tri);
-   else if(dense[i][0]<(d.id==='vitya'?.30:d.id==='rostik'?.335:d.id==='helin'?.30:d.hairEnd+.045))hairIndices.push(...tri);
+   else if(detail&&d.id==='rostik'&&dense[i][0]>.335&&dense[i][0]<.45&&Math.abs(Math.sin(-Math.PI/2+(j+.5)*2*Math.PI/n))>.64)clothIndices.push(...tri);
+   else if(dense[i][0]<((d.id==='vitya'?.30:d.id==='rostik'?.335:d.id==='helin'?.30:d.hairEnd+.045)+(detail?.035*Math.max(0,-Math.cos(-Math.PI/2+(j+.5)*2*Math.PI/n)):0)))hairIndices.push(...tri);
    else skinIndices.push(...tri);
  }
  // Close the upper and lower boundaries with the corresponding back or cloth surface.
@@ -1074,6 +1089,7 @@ function sculptSection(d,texture,isHead,cloth,skin,hair){
  }
  let front=!isHead&&d.id==='gleb'?cloth:new T.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.88,metalness:0,flatShading:false,side:T.DoubleSide,vertexColors:true,alphaTest:d.id==='rostik'?0:.07,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:isHead?.20:.13});
  let o=new T.Mesh(geo,[front,hair,skin,cloth]);o.castShadow=o.receiveShadow=true;
+ if(detail)o.userData.profileDetail=true;
  if(isHead){
   o.name='CharacterHead';geo.computeBoundingBox();geo.computeBoundingSphere();
   // This small articulated mesh must not disappear due to a stale culling bound.
@@ -1085,7 +1101,7 @@ function surfaceStroke(parent,d,pts,material,thick=.006){
  let verts=pts.map(([u,v])=>facePoint(d,u,v,.013));
  for(let k=1;k<verts.length;k++)link(parent,verts[k-1],verts[k],thick,thick,material,5);
 }
-function addHeadFeatures(g,d,i,hair,skin){
+function addHeadFeatures(g,d,i,hair,skin,detail=false){
  // Hair stays on the sculpted head silhouette. No separate protruding facets.
  if(d.id==='helin'){
    let f=mat(0x161111,.65,.1);
@@ -1104,12 +1120,12 @@ function addHeadFeatures(g,d,i,hair,skin){
    surfaceStroke(g,d,[[.514,.320],[.526,.360],[.522,.405],[.511,.449]],seam,.003);
    for(let side of [-1,1]){let p=facePoint(d,side<0?.36:.64,.353,.006);link(g,p,[p[0]+side*.027,p[1]+.045,-.065],.006,.005,seam,5)}
  }
- if(d.id==='narek'||d.id==='gleb'){
+ if(d.id==='narek'||d.id==='gleb'||detail&&['vitya','helin'].includes(d.id)){
    // Sculpt compact ears as a continuous curved helix and shallow concha, nestled into the skull.
    let v=d.eye+.014,row=sampleContour(d.head,v),cy=(d.neck-v)*figHeight;
    for(let q of [-1,1]){
     let x=((q<0?row[1]:row[2])-.5)*figWidth-q*.009;
-    let ear=group(g,x,cy,-.008);ear.rotation.y=q*.35;ear.rotation.z=-q*.09;
+    let ear=group(g,x,cy,-.008);ear.rotation.y=q*(detail?.78:.35);ear.rotation.z=-q*.09;if(detail&&d.hood)ear.scale.setScalar(.78);
     const rings=[[.12,.012],[.40,.010],[.70,.022],[.86,.034],[1,.015],[.88,-.012]],n=24,pos=[],col=[],idx=[];
     for(let [rad,z] of rings)for(let k=0;k<n;k++){
      let t=k*2*Math.PI/n,c=Math.cos(t),si=Math.sin(t),xx=.036*rad*c*(.83+.14*si)+.008*rad*si,yy=.062*rad*si;
@@ -1121,22 +1137,29 @@ function addHeadFeatures(g,d,i,hair,skin){
    }
  }
 }
-function makeOpponent(i){
+function makeOpponent(i,detail=false){
  const d=actorLook[i],c=CHAR[i];
  if(d.id!==c.id)throw Error('Incorrect character art: '+c.id+' '+d.id);
  let root=group(null,0,1.10,-1.87);
  root.userData={character:c.id,art:d.id};
  let texture=portraitTexture(d.id);
- let cloth=mat(d.cloth,.96,0,'wall'),skin=mat(d.skin,.89,0,'skin'),hair=mat(d.hair,.96,0,'wall');
+ const profileMaterial=(color,rough,kind)=>{
+  const base=mat(color,rough,0,kind);
+  if(!detail)return base;
+  const key='profile:'+color+':'+rough+':'+kind;
+  if(!matCache[key]){const m=base.clone();m.flatShading=false;matCache[key]=m;}
+  return matCache[key];
+ };
+ let cloth=profileMaterial(d.cloth,.96,'wall'),skin=profileMaterial(d.skin,.89,'skin'),hair=profileMaterial(d.hair,.96,'wall');
  torso=group(root,0,0,0);
- torso.add(sculptSection(d,texture,false,cloth,skin,hair));
+ torso.add(sculptSection(d,texture,false,cloth,skin,hair,detail));
  // Neck is seated into the shoulder geometry instead of a floating cylinder.
  let neckY=(figBase-d.neck)*figHeight;
  ell(torso,0,neckY+.014,-.008,.109,.13,.113,skin,12,8);
  headPivot=group(torso,0,neckY,0);headPivot.name='CharacterHeadPivot';
  headPivot.scale.set(1.065,1.065,1.015);
- headPivot.add(sculptSection(d,texture,true,cloth,skin,hair));
- addHeadFeatures(headPivot,d,i,hair,skin);
+ headPivot.add(sculptSection(d,texture,true,cloth,skin,hair,detail));
+ addHeadFeatures(headPivot,d,i,hair,skin,detail);
  if(d.hood){
   // Raised back and side folds of the hood, unobtrusive cloth drawstrings.
   for(let q of [-1,1]){
@@ -1156,8 +1179,8 @@ function makeOpponent(i){
  let shY=(figBase-shV)*figHeight,shX=.418+ (d.id==='helin'?.025:0);
  function arm(side){
    let a=group(torso,side*shX,shY,.01),elbowY=shY-.32;
-   let upper=link(a,[0,.02,0],[side*.12,-.32,.10],.111,.147,cloth,10);
-   let shoulder=ell(a,side*.005,-.035,.005,.14,.145,.15,cloth,10,7);shoulder.rotation.z=side*-.20;
+   let upper=link(a,[0,.02,0],[side*.12,-.32,.10],.111,.147,cloth,detail?18:10);
+   let shoulder=ell(a,side*.005,-.035,.005,.14,.145,.15,cloth,detail?18:10,detail?12:7);shoulder.rotation.z=side*-.20;
    let elbow=group(a,side*.12,-.32,.10),endY=.062-elbowY;
    if(d.hood){
     link(elbow,[0,0,0],[-side*.115,endY,.40],.088,.118,cloth,10);
@@ -1394,7 +1417,7 @@ function leylaTag(){
  let buckle=group(g,0,.037,.119);for(let x of [-.025,.025])box(buckle,.009,.048,.014,gold,x,0,0);for(let y of [-.022,.022])box(buckle,.055,.009,.014,gold,0,y,0);box(buckle,.009,.030,.018,gold,0,0,0);
  ring(g,.021,.006,gold,0,.018,.137,Math.PI/2);let tag=cyl(g,.044,.044,.015,gold,0,.012,.188,0,0,0,16);ell(g,0,.022,.188,.025,.004,.025,mat(0xa84633),12,6);return g
 }
-function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,baseKey=state.online?'online:'+rs+':'+state.stage:rs===state.stage?rs:rs+':'+state.stage,key=mode==='spectate'?baseKey+':watch:'+state.localChar:baseKey;if(stage3d!==key){clearSpectatorScene();interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage,!!state.online);if(mode==='spectate')buildSpectatorScene(state);stage3d=key}updateMonitor(state);if(mode==='spectate')syncSpectatorEquipment(state);else{updateEquipment(state);syncLeylaPets(state)}
+function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,baseKey=state.online?'online:'+rs+':'+state.stage:rs===state.stage?rs:rs+':'+state.stage,key=mode==='spectate'?baseKey+':watch:'+state.localChar:baseKey;if(stage3d!==key){clearSpectatorScene();interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage,!!state.online,mode==='spectate');if(mode==='spectate')buildSpectatorScene(state);stage3d=key}updateMonitor(state);if(mode==='spectate')syncSpectatorEquipment(state);else{updateEquipment(state);syncLeylaPets(state)}
  const signature=JSON.stringify(['p','e'].map(k=>[state.actor[k].inv,state.actor[k].slots]));if(rootItems.userData.signature===signature)return;rootItems.userData.signature=signature;clearItems();hoverObject=null;chosenObject=null;
  const positions=[[-.95,.57],[.95,.57],[-.95,1.19],[.95,1.19],[-1.57,.88],[1.57,.88]],enemyPositions=[[-1.33,.55],[1.33,.55],[-1.33,1.19],[1.33,1.19],[-1.99,.87],[1.99,.87]];
  for(let side of ['p','e']){let items=state.actor[side].inv;items.forEach((id,index)=>{let o=id==='leyla'?leylaTag():makeProp(id),slot=state.actor[side].slots[index],xy=(side==='p'?positions:enemyPositions)[slot]||(side==='p'?positions:enemyPositions)[index];let x=xy[0],z=xy[1]*(side==='p'?1:-1);o.rotation.y=(side==='p'?.15:Math.PI-.15)+Math.sin(slot*2.7)*.15;rootItems.add(o);o.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(o),size=bb.getSize(new T.Vector3()),scale=Math.min(1.60,.475/Math.max(size.x,size.z),.59/size.y);o.scale.multiplyScalar(scale);o.updateMatrixWorld(true);bb.setFromObject(o);let c=bb.getCenter(new T.Vector3());o.position.set(x-c.x,1.141-bb.min.y,z-c.z);o.userData.base=o.position.clone();o.userData.baseScale=o.scale.x;
@@ -1497,11 +1520,11 @@ function makeRocketVisual(){
  if(!rocketVisualTemplate){let g=rocketVisualTemplate=group(null),steel=mat(0x5e6250,.82,.16),nose=mat(0xa98250,.60,.25);cyl(g,.045,.045,.23,steel,0,0,.05,Math.PI/2,0,0,10);ell(g,0,0,-.10,.061,.061,.095,nose,10,7);for(let n=0;n<4;n++){let fin=box(g,.018,.13,.09,steel,0,0,.16);fin.rotation.z=n*Math.PI/2;fin.position.set(Math.sin(n*Math.PI/2)*.034,Math.cos(n*Math.PI/2)*.034,.16)}mergeGeometryUnder(g,true);}
  const g=duplicateTemplate(rocketVisualTemplate);g.name='FlyingRocket';return g;
 }
-function releaseShotFx(a){if(!a)return;for(let o of [a.light,a.casing,a.flash,a.projectile,a.trail,a.impact,...(a.smoke||[]),...(a.sparks||[])])o?.parent?.remove(o);for(let m of a.owned||[])m.dispose()}
+function releaseShotFx(a){if(!a)return;for(let o of [a.light,a.casing,a.flash,a.projectile,a.trail,a.impact,a.watchTrace,...(a.smoke||[]),...(a.sparks||[])])o?.parent?.remove(o);for(let m of a.owned||[])m.dispose()}
 function animateShot(side,target,live,rocket=false,override=null){
  if(!isShell(live))throw Error('Shot type must be confirmed');
  if(shotAnim)releaseShotFx(shotAnim);
- let a=shotAnim={side,target,live,start:performance.now(),duration:950,rocket:rocket&&live===1,owned:[],smoke:[],sparks:[]};if(!effectGroup)return;
+ let a=shotAnim={side,target,live,start:performance.now(),duration:950,rocket:rocket&&live===1,watch:!!override?.watch,owned:[],smoke:[],sparks:[]};if(!effectGroup)return;
  let model=override?.model||(side==='p'&&held?.obj?held.obj:enemyAim?.launcher||weapon);scene.updateMatrixWorld(true);
  let muzzle=model?.userData.muzzle||[0,.29,-.47];a.muzzle=model?model.localToWorld(new T.Vector3(...muzzle)):new T.Vector3(0,1.65,-.25);
  a.direction=new T.Vector3(...(weaponKind==='cannon'&&model?.userData.ammoAxis?model.userData.ammoAxis:[0,0,-1])).transformDirection(model?.matrixWorld||new T.Matrix4());
@@ -1525,17 +1548,26 @@ function animateShot(side,target,live,rocket=false,override=null){
  }
  if(weaponKind!=='cannon'){a.casing=fxShell(effectGroup,live);a.casing.scale.setScalar(.54);a.casingOrigin=model?model.localToWorld(new T.Vector3(.13,.14,.08)):new T.Vector3(.13,1.28,.15);a.casing.position.copy(a.casingOrigin);a.casing.visible=false;}
  for(let i=0;live===1&&i<(a.rocket?12:5);i++){let m=new T.SpriteMaterial({map:fxSmokeTexture(),transparent:true,opacity:0,depthWrite:false}),q=new T.Sprite(m);effectGroup.add(q);a.owned.push(m);a.smoke.push(q)}
+ if(a.watch&&live&&!a.rocket&&!a.mortar&&override?.targetPoint){
+  const end=override.targetPoint.clone(),dir=end.clone().sub(a.muzzle),len=dir.length();
+  if(len>.16){
+   end.addScaledVector(dir.normalize(),-.12);
+   const m=new T.MeshBasicMaterial({color:0xffc583,transparent:true,opacity:.78,depthWrite:false});
+   a.watchTrace=link(effectGroup,a.muzzle.toArray(),end.toArray(),.012,.020,m,8);a.watchTrace.castShadow=a.watchTrace.receiveShadow=false;a.owned.push(m);
+  }
+ }
  if(live){
   a.light=new T.PointLight(0xff9a49,0,6);a.light.position.copy(a.muzzle).addScaledVector(a.direction,a.rocket?.10:0);effectGroup.add(a.light);
-  let m=new T.SpriteMaterial({map:flashMap(),transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending});a.flash=new T.Sprite(m);effectGroup.add(a.flash);a.owned.push(m);a.flash.position.copy(a.muzzle).addScaledVector(a.direction,a.rocket?.10:.08);
+  let m=new T.SpriteMaterial({map:flashMap(),transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending});a.flash=new T.Sprite(m);if(a.watch){m.depthTest=false;a.flash.renderOrder=10;}effectGroup.add(a.flash);a.owned.push(m);a.flash.position.copy(a.muzzle).addScaledVector(a.direction,a.rocket?.10:.08);
   for(let i=0;i<(a.rocket?18:7);i++){let mm=new T.SpriteMaterial({map:flashMap(),transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}),q=new T.Sprite(mm);effectGroup.add(q);a.owned.push(mm);a.sparks.push(q)}
  }
 }
-function updateShotFx(now){let a=shotAnim;if(!a)return 0;let t=Math.max(0,(now-a.start)/a.duration),hit=a.live?Math.exp(-t*18):0;
+function updateShotFx(now){let a=shotAnim;if(!a)return 0;let t=Math.max(0,(now-a.start)/a.duration),hit=a.live?(a.watch?Math.max(0,1-Math.max(0,now-a.start-145)/145):Math.exp(-t*18)):0;
  if(t>=1){clearEnemyAim();releaseShotFx(a);shotAnim=null;return 0}
  if(a.mortar){const u=T.MathUtils.clamp((now-a.start)/MORTAR_FLIGHT_MS,0,1);a.projectile.position.copy(a.mortarPath.getPoint(u));a.projectile.visible=u<1;}
  else if(a.projectile){const ms=now-a.start,u=T.MathUtils.clamp(ms/ROCKET_FLIGHT_MS,0,1),impact=Math.max(0,ms-ROCKET_FLIGHT_MS);a.projectile.position.copy(a.muzzle).lerp(a.flightEnd,u);a.projectile.visible=u<1;a.trail.visible=u<1;a.trail.position.copy(a.projectile.position).addScaledVector(a.flightEnd.clone().sub(a.muzzle).normalize(),-.22);a.trail.material.opacity=.7+.2*Math.sin(ms*.08);a.impact.visible=u===1&&impact<300;a.impact.material.opacity=a.impact.visible?Math.exp(-impact/95):0;a.impact.scale.setScalar(.85+1.6*Math.min(impact/300,1));if(a.light&&u===1)a.light.position.copy(a.flightEnd);}
- if(a.light)a.light.intensity=a.rocket&&now-a.start>=ROCKET_FLIGHT_MS?45*Math.exp(-(now-a.start-ROCKET_FLIGHT_MS)/95):hit*(a.rocket?20:weaponKind==='cannon'?28:19);if(a.flash){a.flash.material.opacity=hit;a.flash.scale.setScalar((a.rocket?.32:weaponKind==='cannon'?.85:.55)*(1+.5*t));a.flash.visible=t<(a.rocket?.32:.18)}
+ if(a.light)a.light.intensity=a.rocket&&now-a.start>=ROCKET_FLIGHT_MS?45*Math.exp(-(now-a.start-ROCKET_FLIGHT_MS)/95):hit*(a.rocket?20:weaponKind==='cannon'?28:19);if(a.flash){a.flash.material.opacity=hit;a.flash.scale.setScalar((a.rocket?.32:weaponKind==='cannon'?.85:.55)*(1+.5*t));a.flash.visible=a.watch?hit>.02:t<(a.rocket?.32:.18)}
+ if(a.watchTrace){a.watchTrace.material.opacity=.8*Math.max(0,1-(now-a.start)/190);a.watchTrace.visible=a.watchTrace.material.opacity>.02;}
  if(a.casing){let u=T.MathUtils.clamp((t-.12)/.65,0,1),dest=new T.Vector3(a.casingOrigin.x+(a.side==='p'?.63:-.58),1.22,a.casingOrigin.z-.18);a.casing.visible=weaponKind!=='cannon'&&t>.12;a.casing.position.copy(a.casingOrigin).lerp(dest,u);a.casing.position.y+=.31*Math.sin(Math.PI*u)+(u>.82?.045*Math.sin((u-.82)*Math.PI/.18):0);a.casing.rotation.set(u*8,u*6,u*10)}
  a.smoke.forEach((q,i)=>{let u=T.MathUtils.clamp(t-i*.05,0,1);q.position.copy(a.muzzle).addScaledVector(a.direction,.17+.25*u).add(new T.Vector3(Math.sin(i*2.3)*u*.17,.65*u,Math.cos(i)*u*.12));q.scale.setScalar(a.rocket?.18+u*.85:.07+u*.36);q.material.opacity=Math.sin(Math.PI*u)*(a.live?.49:.18)});
  a.sparks.forEach((q,i)=>{let u=t*4,alpha=Math.max(0,1-u),angle=i*2.4;q.position.copy(a.muzzle).addScaledVector(a.direction,.11+u*.45).add(new T.Vector3(Math.cos(angle)*u*.22,Math.sin(angle)*u*.3-u*u*.08,0));q.scale.setScalar((a.rocket?.09:.043)*alpha);q.material.opacity=alpha;q.visible=alpha>0});
@@ -1852,7 +1884,7 @@ function buildSpectatorScene(state){
  const enemy={root:opponent,body:torso,head:headPivot,left:leftArm,right:rightArm,chair:opponentChair,pets:leylaPets};
  const saved={torso,headPivot,leftArm,rightArm,opponentChair,leylaPet,leylaPets};let player;
  try{
-  leylaPets=[];leylaPet=null;const root=makeOpponent(state.localChar);
+  leylaPets=[];leylaPet=null;const root=makeOpponent(state.localChar,true);
   player={root,body:torso,head:headPivot,left:leftArm,right:rightArm,chair:opponentChair,pets:leylaPets};
   room.add(root);root.position.z=1.87;root.rotation.y=Math.PI;
   player.chair.position.z*=-1;player.chair.rotation.y=Math.PI;
@@ -1862,10 +1894,19 @@ function buildSpectatorScene(state){
   a.root.name='SpectatorActor-'+side;a.yaw=side==='p'?Math.PI:0;a.seat=side==='p'?1.87:-1.87;a.equipment={};
   // Original seated lower-body geometry: visible from the side, not floating above a chair.
   const legs=group(room,0,0,a.seat);legs.rotation.y=a.yaw;a.legs=legs;const cloth=mat(actorLook[side==='p'?state.localChar:state.stage].cloth,.92,0,'wall');
-  for(const q of [-1,1]){link(legs,[q*.26,.91,-.08],[q*.33,.78,.48],.17,.145,cloth);link(legs,[q*.33,.78,.48],[q*.34,.17,.50],.14,.11,cloth);bevel(legs,.27,.15,.43,.045,BLACK(),q*.34,.095,.60);}
+  for(const q of [-1,1]){
+   link(legs,[q*.26,.91,-.08],[q*.33,.78,.48],.17,.145,cloth,18);
+   ell(legs,q*.33,.775,.47,.147,.145,.157,cloth,16,10);
+   link(legs,[q*.33,.78,.48],[q*.34,.17,.50],.14,.11,cloth,18);
+   const footwear=mat(0x282320,.87,0,'wall'),sole=mat(0x171516,.9,0);
+   bevel(legs,.27,.055,.47,.025,sole,q*.34,.035,.61);
+   bevel(legs,.255,.145,.43,.045,footwear,q*.34,.125,.61);
+   bevel(legs,.22,.11,.21,.03,footwear,q*.34,.19,.47);
+   for(let j=0;j<3;j++)link(legs,[q*.34-.075,.206,.60+j*.04],[q*.34+.075,.206,.60+j*.04],.006,.006,mat(0x574b43,.91,0),6);
+  }
  }
  // Dedicated subtle fill from spectator aisle; both faces remain readable.
- const fill=new T.PointLight(0xffd5bd,7,9,1.7);fill.position.set(-2.95,2.92,0);room.add(fill);
+ const fill=new T.PointLight(0xffd5bd,10,9,1.7);fill.position.set(-2.95,2.92,0);room.add(fill);
  watchRig={e:enemy,p:player,fill};watchAction=null;
  const pose=spectatorCameraPose(camera.aspect);camera.position.copy(pose.position);camera.fov=pose.fov;camera.updateProjectionMatrix();camera.lookAt(pose.look);camera.updateMatrixWorld(true);
 }
@@ -1891,11 +1932,11 @@ function watchAimHand(a,arm,side,model,socket,t,grip=.8){
 }
 function startWatchAction(ev,now=performance.now()){
  if(!watchRig||!['p','e'].includes(ev.actor))return null;
- finishWatchAction();const a=watchRig[ev.actor],f={ev,a,start:now,shot:ev.kind==='shot',item:ev.kind==='item',fired:false};
+ finishWatchAction();const a=watchRig[ev.actor],f={ev,a,start:now,visualMs:0,lastFrame:null,waiters:[],shot:ev.kind==='shot',item:ev.kind==='item',fired:false};
  if(f.shot){
   f.model=ev.boostId==='rocket'?makeLauncher():weapon;
   f.launcher=f.model!==weapon;if(f.launcher){effectGroup.add(f.model);f.model.scale.setScalar(.78);f.model.visible=false}
-  f.duration=1700;f.fireAt=730;
+  f.fireAt=740;f.impactAt=f.fireAt+(ev.boostId==='rocket'&&ev.v===1?ROCKET_FLIGHT_MS:weaponKind==='cannon'?MORTAR_FLIGHT_MS:145);f.returnAt=Math.max(f.fireAt+430,f.impactAt+100);f.duration=f.returnAt+580;
  }else if(f.item&&ITEMS[ev.item]){
   const i=Number.isInteger(ev.itemIndex)?ev.itemIndex:s.actor[ev.actor].inv.indexOf(ev.item);
   f.source=itemModels.find(o=>o.userData.interaction.side===ev.actor&&o.userData.interaction.index===i&&o.userData.interaction.id===ev.item);
@@ -1908,13 +1949,13 @@ function startWatchAction(ev,now=performance.now()){
 }
 function finishWatchAction(){
  if(!watchAction)return;const f=watchAction;f.prop?.parent?.remove(f.prop);if(f.launcher)f.model.parent?.remove(f.model);if(f.source){f.source.visible=true;const c=f.source.getObjectByName('rocketButtonCap');if(c)c.position.y=.159;}
- if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}watchAction=null;
+ if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}watchAction=null;for(const w of f.waiters.splice(0))w.resolve(false);$('watch-event').hidden=true;
  if(weapon){weapon.visible=true;weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,weaponKind==='cannon'?Math.PI-.28:-.12,0)}
 }
 function tickWatchAction(now){
  const f=watchAction;if(!f)return;const {a,ev}=f,ms=Math.max(0,now-f.start),sm=T.MathUtils.smoothstep;
  if(f.shot){
-  const reach=sm(ms,0,420)*(1-sm(ms,1100,1700)),lift=sm(ms,150,650)*(1-sm(ms,1100,1700)),self=ev.actor===ev.target,side=ev.actor==='p'?-1:1;
+  const reach=sm(ms,0,420)*(1-sm(ms,f.returnAt,f.duration)),lift=sm(ms,150,650)*(1-sm(ms,f.returnAt,f.duration)),self=ev.actor===ev.target,side=ev.actor==='p'?-1:1;
   const home=new T.Vector3(0,weaponHomeY,0),grip=a.body.localToWorld(new T.Vector3(self?.24:.08,.40,.73));
   const pos=home.clone().lerp(grip,lift),target=watchRig[ev.target].head.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.13,0)),dir=target.clone().sub(grip).normalize();
   const base=new T.Quaternion().setFromEuler(new T.Euler(0,weaponKind==='cannon'?Math.PI-.28:-.12,0));
@@ -1925,7 +1966,7 @@ function tickWatchAction(now){
   // Choose the closest proper socket on each side in the actor's own coordinate system.
   const pts=sockets.map((p,i)=>({p,i,x:a.body.worldToLocal(f.model.localToWorld(new T.Vector3(...p))).x})).sort((x,y)=>x.x-y.x);
   watchAimHand(a,a.left,-1,f.model,pts[0].p,reach);watchAimHand(a,a.right,1,f.model,pts.at(-1).p,reach);
-  if(f.fired&&ms-f.fireAt<300)watchRig[ev.target].head.rotation.x-=.12*Math.exp(-(ms-f.fireAt)/200);
+  if(f.fired&&ev.v===1&&ms>=f.impactAt&&ms-f.impactAt<320)watchRig[ev.target].head.rotation.x-=.14*Math.exp(-(ms-f.impactAt)/200);
  }else{
   const reach=sm(ms,0,300)*(1-sm(ms,1100,1450)),lift=sm(ms,270,650),ease=sm(ms,1050,1450),kind=ITEMS[ev.item].kind,food=kind==='heal'||ev.item==='hookah'||ev.item==='beer';
   const face=a.head.getWorldPosition(new T.Vector3()),dest=a.body.localToWorld(new T.Vector3(.16,.42,.67));
@@ -1948,10 +1989,38 @@ function tickWatchAction(now){
   a.head.rotation.x-=.07*lift*(1-ease);
  }
 }
+// Drive replay by rendered frames, not a wall-clock timeout: a background
+// tab or a slow phone cannot skip the firing/impact frames.
+function waitWatchMilestone(f,at){
+ if(watchAction!==f)return Promise.resolve(false);
+ if(f.visualMs>=at)return Promise.resolve(true);
+ return new Promise(resolve=>f.waiters.push({at,resolve}));
+}
+function tickWatchTimeline(now){
+ const f=watchAction;if(!f)return;
+ const dt=f.lastFrame===null?16:T.MathUtils.clamp(now-f.lastFrame,0,65);
+ f.lastFrame=now;f.visualMs=Math.min(f.duration,f.visualMs+dt);
+ tickWatchAction(f.start+f.visualMs);
+ if(f.shot&&!f.fired&&f.visualMs>=f.fireAt){
+  f.fired=true;f.firedAt=f.visualMs;
+  const ev=f.ev,targetPoint=watchRig[ev.target].head.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.13,0));
+  animateShot(ev.actor,ev.target,ev.v,ev.boostId==='rocket',{model:f.model,targetPoint,watch:true});
+  f.fxStart=shotAnim?.start;sound(ev.v===1?'shot':'dry',ev.boostId==='rocket');
+  const label=$('watch-event');label.textContent=(ev.v===1?'БОЕВОЙ':'ХОЛОСТОЙ')+' · '+(ev.actor===ev.target?'В СЕБЯ':'В СОПЕРНИКА');label.dataset.live=String(ev.v);label.hidden=false;
+ }
+ if(f.shot&&shotAnim&&f.fxStart!==undefined)updateShotFx(f.fxStart+f.visualMs-f.firedAt);
+ // Wait until the projectile actually arrives (including a frame crossing
+ // fireAt late); never update health before the visible flight completes.
+ const arrival=f.fired?Math.max(f.impactAt,f.firedAt+(f.impactAt-f.fireAt)):f.impactAt;
+ for(let i=f.waiters.length-1;i>=0;i--){
+  const w=f.waiters[i],at=f.shot&&w.at===f.impactAt?arrival:w.at;
+  if(f.visualMs>=at){f.waiters.splice(i,1);w.resolve(true)}
+ }
+}
 function tickSpectatorScene(now){
  const pose=spectatorCameraPose(camera.aspect);if(camera.fov!==pose.fov){camera.fov=pose.fov;camera.updateProjectionMatrix()}camera.position.copy(pose.position);camera.lookAt(pose.look);camera.updateMatrixWorld(true);
  for(const side of ['e','p']){
-  const a=watchRig[side];a.root.position.set(0,1.10+Math.sin(animTime*1.35+(side==='e'?0:2))*.009,a.seat);a.root.rotation.set(0,a.yaw,0);a.head.rotation.set(.025*Math.sin(animTime*1.23),side==='p'?.34:-.34,.012*Math.cos(animTime*.7));restoreArm(a.left,a.left.rest);restoreArm(a.right,a.right.rest);
+  const a=watchRig[side];a.root.position.set(0,1.10+Math.sin(animTime*1.35+(side==='e'?0:2))*.009,a.seat);a.root.rotation.set(0,a.yaw,0);a.head.rotation.set(.025*Math.sin(animTime*1.23),side==='p'?.62:-.62,.012*Math.cos(animTime*.7));restoreArm(a.left,a.left.rest);restoreArm(a.right,a.right.rest);
   if(s?.winner===side)a.head.rotation.x=-.08;
   if(s?.winner&&s.winner!==side){a.root.rotation.z=side==='p'?.14:-.14;a.head.rotation.x=.25}
   if(s?.actor[side]?.block&&!(watchAction?.a===a)){a.left.a.rotation.z=.36;a.right.a.rotation.z=-.36}
@@ -1959,7 +2028,7 @@ function tickSpectatorScene(now){
  for(const o of itemModels){o.position.copy(o.userData.base);o.visible=true}
  if(!watchAction&&!loadAnim&&weapon){weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,weaponKind==='cannon'?Math.PI-.28:-.12,0);weapon.visible=true}
  if(loadAnim?.rifle)tickRifleReload(now);if(loadAnim?.mortar)tickMortarReload(now);
- tickWatchAction(now);if(shotAnim)updateShotFx(now);
+ tickWatchTimeline(now);
  for(const side of ['p','e']){const a=watchRig[side],g=a.equipment.cuffs;if(g){const l=a.left.h.getWorldPosition(new T.Vector3()),r=a.right.h.getWorldPosition(new T.Vector3());g.children[0].position.copy(l);g.children[1].position.copy(r);for(let i=0;i<9;i++)g.children[i+2].position.copy(l).lerp(r,(i+1)/10)}}
  tickGlebPets(animTime);if(renderer.shadowMap.enabled&&now-lastShadowAt>85){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
 }
@@ -2638,7 +2707,7 @@ function updateViewArms(h){
 function readyToShoot(){return active()&&armed&&held?.type==='weapon'&&held.phase!=='return'}
 
 const game=$('game'),panel=$('panel'),overlay=$('overlay');
-const defaults={master:.50,music:.50,effects:.75,voices:.80,quality:'medium',brightness:1.04,motion:true,grain:true,tooltip:true,shortcuts:false};
+const defaults={master:.50,music:.30,effects:.75,voices:.80,quality:'medium',brightness:1.04,motion:true,grain:true,tooltip:true,shortcuts:false};
 let settings={...defaults};try{Object.assign(settings,JSON.parse(localStorage.getItem('141-v4-settings')||'{}'))}catch{}
 let s=null,busy=false,armed=false,selected=-1,epoch=0,mode='menu',hard=false,demo=false,returnPage='menu',checkpoint=null,menuPaused=false;
 try{checkpoint=JSON.parse(localStorage.getItem('141-v4-checkpoint')||'null')}catch{}
@@ -2725,7 +2794,7 @@ function hideModal(){if(mode==='online-select')stopLobbyPresence();stopMenuChat(
 function portalMarkup(body,page){
  const selected=page.startsWith('online')?'online':page;
  const nav=(id,key,icon,label)=>'<button data-portal="'+key+'" class="stream-nav '+(selected===key?'portal-selected':'')+'" id="'+id+'"><span>'+icon+'</span>'+label+'</button>';
- return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.26</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+ return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.27</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
 }
 function bindPortalNav(back='menu'){
  const nav=page=>{if(mode==='online-wait'&&online)leaveOnline();if(page==='online')onlineMenu();else if(page==='settings')settingsPage(back);else if(page==='rules')rules(back);else showMenu(back==='play'||menuPaused)};
@@ -2733,7 +2802,7 @@ function bindPortalNav(back='menu'){
  panel.querySelectorAll('[data-portal-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.portalStage,true));
 }
 function menuMarkup(paused=false){return `<div class="stream-shell">
-<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.26</span></header>
+<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.27</span></header>
 <div class="stream-body">
 <aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
 ${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
@@ -3033,18 +3102,27 @@ async function replaySpectatorEvent(ctx,ev){
  if(ev.kind==='load'){
   s=after;render();paintSpectator(ctx);const a=ammoSummary(s);log('Перезарядка · '+a.hot+' боевых · '+a.blank+' холостых');sound('load');chargeDisplay(a.hot,a.blank);await wait(1800);if(spectator!==ctx)return;finishCharge();
  }else if(ev.kind==='shot'&&isShell(ev.v)&&['p','e'].includes(ev.target)){
-  log(name+' · берёт оружие');sound('click');const f=startWatchAction(ev);if(!f)throw Error('spectator missing actors');await wait(f.fireAt);if(spectator!==ctx)return;
-  tickWatchAction(performance.now());f.fired=true;animateShot(ev.actor,ev.target,ev.v,ev.boostId==='rocket',{model:f.model,targetPoint:watchRig[ev.target].head.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.13,0))});sound(ev.v===1?'shot':'dry',ev.boostId==='rocket');
-  log(name+' · '+shellName(ev.v)+(ev.loss?' · −'+ev.loss+' HP':''));if(weaponKind==='cannon'||ev.boostId==='rocket'){await wait(ev.boostId==='rocket'?ROCKET_FLIGHT_MS:MORTAR_FLIGHT_MS);if(spectator!==ctx)return}
-  s=after;render();paintSpectator(ctx);await wait(Math.max(100,f.duration-(performance.now()-f.start)));if(spectator!==ctx)return;finishWatchAction();
+  log(name+' · берёт оружие');sound('click');const f=startWatchAction(ev);if(!f)throw Error('spectator missing actors');if(!await waitWatchMilestone(f,f.impactAt)||spectator!==ctx)return;
+  log(name+' · '+shellName(ev.v)+(ev.loss?' · −'+ev.loss+' HP':''));s=after;render();paintSpectator(ctx);if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();
  }else if(ev.kind==='item'&&ITEMS[ev.item]){
-  log(name+' · '+ITEMS[ev.item].name);sound(ev.item==='vape'?'phone':'item');const f=startWatchAction(ev);if(!f)throw Error('spectator missing item actor');await wait(f.commitAt);if(spectator!==ctx)return;
-  s=after;render();paintSpectator(ctx);await wait(Math.max(100,f.duration-(performance.now()-f.start)));if(spectator!==ctx)return;finishWatchAction();
+  log(name+' · '+ITEMS[ev.item].name);sound(ev.item==='vape'?'phone':'item');const f=startWatchAction(ev);if(!f)throw Error('spectator missing item actor');if(!await waitWatchMilestone(f,f.commitAt)||spectator!==ctx)return;
+  s=after;render();paintSpectator(ctx);if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();
  }else{s=after;render();paintSpectator(ctx)}
+}
+function toggleWatchAudio(force){
+ const box=$('watch-audio'),open=force??box.hidden;box.hidden=!open;$('watch-audio-toggle').setAttribute('aria-expanded',String(open));
+ if(open)for(const key of ['master','music','effects','voices']){const el=$('watch-volume-'+key);el.value=String(settings[key]);$('watch-value-'+key).textContent=Math.round(settings[key]*100)+'%';}
+}
+function bindWatchAudio(){
+ $('watch-audio-toggle').onclick=()=>toggleWatchAudio();$('watch-audio-close').onclick=()=>toggleWatchAudio(false);
+ for(const key of ['master','music','effects','voices']){
+  const el=$('watch-volume-'+key);el.oninput=()=>{settings[key]=Math.max(0,Math.min(1,Number(el.value)));$('watch-value-'+key).textContent=Math.round(settings[key]*100)+'%';try{localStorage.setItem('141-v4-settings',JSON.stringify(settings))}catch{}volumes();};
+ }
+ toggleWatchAudio(false);
 }
 async function watchRoom(id){
  if(spectator||online||!/^([a-f0-9]{16})$/.test(id))return;
- const ctx=spectator={id,revision:0,first:true,presenceAt:0,players:null};stopLobbyPresence();epoch++;cleanAnim();busy=true;armed=false;hideCinema();overlay.hidden=true;mode='spectate';game.classList.add('spectating');$('spectator-info').hidden=false;$('watch-scores').hidden=false;$('spectator-status').textContent='Подключение к дуэли…';$('spectator-back').onclick=stopSpectating;
+ const ctx=spectator={id,revision:0,first:true,presenceAt:0,players:null};stopLobbyPresence();epoch++;cleanAnim();busy=true;armed=false;hideCinema();overlay.hidden=true;mode='spectate';game.classList.add('spectating');$('spectator-info').hidden=false;$('watch-scores').hidden=false;$('spectator-status').textContent='Подключение к дуэли…';$('spectator-back').onclick=stopSpectating;bindWatchAudio();
  while(spectator===ctx){
   try{
    if(Date.now()-ctx.presenceAt>=7000){ctx.presenceAt=Date.now();net('/api/presence',null,{id:presenceId(),profileKey:onlineProfile().key}).catch(()=>{})}
@@ -3066,7 +3144,7 @@ async function watchRoom(id){
   await wait(650);
  }
 }
-function stopSpectating(){if(!spectator)return;spectator=null;finishWatchAction();finishCharge();clearSpectatorScene();stage3d=-1;stopLobbyPresence();game.classList.remove('spectating');$('spectator-info').hidden=true;$('watch-scores').hidden=true;log('');onlineMenu()}
+function stopSpectating(){if(!spectator)return;spectator=null;toggleWatchAudio(false);$('watch-event').hidden=true;finishWatchAction();finishCharge();clearSpectatorScene();stage3d=-1;stopLobbyPresence();game.classList.remove('spectating');$('spectator-info').hidden=true;$('watch-scores').hidden=true;log('');onlineMenu()}
 function onlineMenu(){
  if(online)leaveOnline();menuPaused=false;epoch++;cleanAnim();busy=false;armed=false;hideCinema();lobbyData=null;
  setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><p class="online-profile">ВАШЕ ИМЯ: <strong id="online-name">Назначается автоматически</strong></p><div class="row online-modes"><button class="btn" data-kind="public">ОБЩАЯ ОЧЕРЕДЬ</button><button class="btn" data-kind="create">СОЗДАТЬ КОМНАТУ</button><button class="btn" data-kind="invite">ПО КОДУ</button></div><div id="join-code-box" class="online-profile" hidden><label for="join-code">КОД КОМНАТЫ</label><input id="join-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" autocomplete="off"></div><p id="online-mode-note"></p><p id="online-form-error" class="online-error" aria-live="polite"></p><div class="roster online-roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="lobby-grid"><section class="portal-card"><div class="lobby-heading"><h3>Игроки онлайн</h3><select id="lobby-filter" aria-label="Фильтр игроков"><option value="all">Все</option><option value="online">В сети</option><option value="playing">В игре</option><option value="waiting">Ожидают</option></select></div><div id="lobby-players" class="lobby-list">Подключение…</div></section><section class="portal-card"><h3>Открытые дуэли</h3><p class="small">Можно смотреть, не участвуя. Закрытые комнаты недоступны наблюдателям.</p><div id="lobby-rooms" class="lobby-list">Подключение…</div></section></div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
@@ -3168,5 +3246,5 @@ $('chat-toggle').onclick=()=>toggleChat($('online-chat').hidden);$('chat-close')
 // Do not leave on reload/pagehide: the seat and match remain reserved until server timeout or explicit exit.
 
 $('look-reset').onclick=resetLook;$('items').onclick=e=>{let b=e.target.closest('[data-item]');if(b)inspect(+b.dataset.item)};$('weapon').onclick=arm;$('self').onclick=()=>actShot('p','p');$('rival').onclick=()=>actShot('p','e');$('menu').onclick=()=>{if(mode==='spectate')stopSpectating();else if(mode==='play')showMenu(true);else if(mode==='settings'||mode==='rules')showMenu(!!s&&!s.winner)};$('help').onclick=()=>{if(mode==='play')rules('play');else if(mode==='menu')rules('menu')};$('settings-btn').onclick=()=>{if(mode==='play')settingsPage('play');else if(mode==='menu')settingsPage('menu')};
-window.addEventListener('keydown',e=>{if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(mode==='spectate'){stopSpectating();return}if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode==='spectate'){if(!$('watch-audio').hidden)toggleWatchAudio(false);else stopSpectating();return}if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
 if(initScene()){s=initial(0,false);syncScene(s);render();if(!resumeOnline())showMenu(false);volumes()}
