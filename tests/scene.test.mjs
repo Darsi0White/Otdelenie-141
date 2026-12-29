@@ -60,6 +60,13 @@ for(let stage=0;stage<5;stage++){
   for(let j=0;j<=32;j++){tickRifleReload(loadAnim.start+j/32*loadAnim.duration);assert(Math.abs(new T.Box3().setFromObject(weapon).min.y-1.145)<.004,'rifle grounded through reload');assert(mag.position.y>=-.064&&mag.position.y<=0,'mag stays attached');finite(weapon)}
   finishCharge();assert(mag.position.y===0&&weapon.visible,'reload resets');
  }
+ if(stage===3){
+  for(const hard of [false,true]){s.hard=hard;chargeDisplay(2,2);const f=loadAnim.mortar;assert(f&&f.balls.length===4,'mortar uses four projectiles');assert(f.balls.every((b,i)=>b.userData.ammoVisualKind==='cannon'&&b.userData.shellType===(hard?null:i<2?1:0)),'mortar load shows composition only, neutral hardcore');
+   for(let j=0;j<64;j++){tickMortarReload(loadAnim.start+j/64*loadAnim.duration);assert(f.balls.filter(b=>b.visible).length<=1,'one cannonball enters mortar at once');finite(f.root)}
+   finishCharge();assert(weapon.visible&&!f.root.parent,'mortar animation cleanup')
+  }s.hard=false;
+ }
+ for(const v of [0,1,null]){const a=fxShell(null,v);assert(a.userData.ammoVisualKind===weaponKind&&a.userData.shellType===v,'weapon-specific inspection prop');let b=new T.Box3().setFromObject(a).getSize(new T.Vector3());if(stage===3)assert(Math.abs(b.x-b.z)<.01&&Math.abs(b.x-b.y)<.01,'spherical cannonball');if(stage===2)assert(b.z>b.x*3,'slender rifle cartridge')}
  if(stage===4){const award=room.getObjectByName('GlebSlayKingTrophy');assert(award,'Slay King trophy');let b=new T.Box3().setFromObject(award);assert(b.min.y>=.864&&b.max.y<1.402,'trophy fit shelf');assert(!torso.children.find(o=>o.isMesh&&Array.isArray(o.material))?.material[0].map||torso.children.find(o=>o.isMesh&&Array.isArray(o.material))?.material[0].map!==portraitTexture('gleb'),'no duplicated portrait hands on shirt')}
  const head=headPivot.getObjectByName('CharacterHead');
  assert(head&&head.parent===headPivot&&head.visible&&!head.frustumCulled,'persistent head geometry '+stage);
@@ -375,7 +382,7 @@ for(let stage=0;stage<5;stage++)for(let v of [0,1]){
  const dir=originalObj.getWorldDirection(new T.Vector3()).negate(),target=weapon.localToWorld(new T.Vector3(0,.14,0)).sub(originalObj.getWorldPosition(new T.Vector3())).normalize();assert(dir.dot(target)>.96,'camcorder aims at weapon');
  const before=ammoSnapshot(s),q=s.queue.slice(),tx=checkedAction(s,'p','item',0);assert(tx&&validInspection(before,tx.state,tx.result,'p'),'validated camera result');s=tx.state;assert(s.queue.every((x,j)=>x===q[j]),'inspection never changes queue');assert(tx.result.reveals[0]===v,'last shell, not first shell');
  const ms=objectFx('p',tx.result),f=secondaryFx.at(-1);assert(f.cameraHeld===originalHeld&&f.tool===originalObj,'same camcorder from pickup to reveal');assert(f.video.v===v&&f.video.pos===3,'LCD reveals authoritative last shell');
- updateHeld(f.start+500);const pixel=f.video.canvas.getContext('2d').getImageData(230,130,1,1).data;assert(v===1?pixel[0]>pixel[2]:pixel[2]>pixel[0],'LCD uses correct shell color');
+ updateHeld(f.start+500);const pixel=f.video.canvas.getContext('2d').getImageData(stage===2?320:230,130,1,1).data;assert(v===1?pixel[0]>pixel[2]:pixel[2]>pixel[0],'LCD uses correct shell color');
  assert(f.video.displayed===v,'LCD proof is current');const confirmedState=s;
  // Same frame, same shell type, different ammunition revision: old pixels must be replaced immediately.
  s=structuredClone(s);s.ammoRevision++;drawVideoLCD(f.video,500,true);

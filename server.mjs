@@ -13,7 +13,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
  const inviteCode=()=>{let code;do{code=String(randomInt(100000,1000000))}while(invites.has(code));return code};
  function onlineCount(){
   const now=clock(),ids=new Set();
-  for(const [id,t] of presence)if(now-t<=presenceTTL)ids.add(id);
+  for(const [id,v] of presence)if(now-v.t<=presenceTTL)ids.add(id);
   for(const p of sessions.values())if(!p.closed&&!p.match?.closed&&now-p.touched<=presenceTTL)ids.add(p.presenceId||p.token);
   return ids.size;
  }
@@ -23,6 +23,30 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   actor:{p:{...s.actor[seat],inv:[...s.actor[seat].inv],slots:[...s.actor[seat].slots],know:[...s.actor[seat].know]},
     e:{...s.actor[other(seat)],inv:[...s.actor[other(seat)].inv],slots:[...s.actor[other(seat)].slots],know:s.queue.map(()=>null)}}
  });
+ function publicLobby(){
+  const now=clock(),players=new Map(),rooms=[];
+  for(const [id,v] of presence)if(now-v.t<=presenceTTL)players.set(v.name,{name:v.name,status:'online',room:null});
+  for(const p of sessions.values()){
+   if(p.closed||p.match?.closed||now-p.touched>presenceTTL)continue;
+   const m=p.match,playing=m&&!m.s.winner,room=playing&&!m.private?m.id.slice(0,16):null;
+   players.set(p.name,{name:p.name,status:playing?'playing':m?'online':'waiting',room,char:p.char});
+  }
+  for(const m of matches.values())if(!m.private&&!m.closed&&!m.s.winner&&Object.values(m.players).every(p=>!p.closed&&now-p.touched<=presenceTTL)){
+   rooms.push({id:m.id.slice(0,16),label:m.id.slice(0,8),stage:m.s.roomStage,players:['p','e'].map(k=>({name:m.players[k].name,char:m.players[k].char,hp:m.s.actor[k].hp})),cycle:m.s.cycle});
+  }
+  return {onlineCount:onlineCount(),players:[...players.values()].sort((a,b)=>a.name.localeCompare(b.name)),rooms};
+ }
+ function spectatorView(m,after){
+  const state=playerView(m.s,'p');state.actor.p.know=state.queue.map(()=>null);
+  const events=m.events.p.filter(e=>e.revision>after).map(e=>{
+   const base={revision:e.revision,kind:e.kind,actor:e.actor};
+   // Never include reveal results, chat, credentials, or either player's private knowledge.
+   if(e.kind==='item')return {...base,item:e.result.id};
+   if(e.kind==='shot')return {...base,target:e.result.target,v:e.result.v,loss:e.result.loss,boostId:e.result.boostId,winner:e.result.winner};
+   return base;
+  });
+  return {status:m.closed?'closed':'matched',room:m.id.slice(0,16),revision:m.revision,state,events,players:['p','e'].map(k=>({name:m.players[k].name,char:m.players[k].char}))};
+ }
  function record(m,kind,actor,result,index){
   const revision=++m.revision;
   for(const seat of ['p','e']){
@@ -39,7 +63,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
  }
  function cleanup(){
   const now=clock();
-  for(const [id,t] of presence)if(now-t>presenceTTL)presence.delete(id);
+  for(const [id,v] of presence)if(now-v.t>presenceTTL)presence.delete(id);
   for(const [t,p] of sessions){if(now-p.touched>(p.match?matchHeartbeat:waitingTTL)){close(p,'opponent-left');sessions.delete(t)}}
   for(let i=waiting.length-1;i>=0;i--)if(waiting[i].closed||!sessions.has(waiting[i].token))waiting.splice(i,1);
   for(const [id,m] of matches)if(now-m.touched>TTL)matches.delete(id);
@@ -83,7 +107,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256,onlineVersion:2,names:'numeric-auto'});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256,onlineVersion:2,names:'numeric-auto',lobbyVersion:1});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}
@@ -92,10 +116,12 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
     if(req.method==='GET')return send(200,{onlineCount:onlineCount()});
     if(req.method!=='POST'||!validPresenceId(data.id))return send(400,{error:'presence-id'});
     if(data.leave===true)presence.delete(data.id);
-    else if(presence.has(data.id)||presence.size<presenceCap)presence.set(data.id,clock());
+    else if(presence.has(data.id)||presence.size<presenceCap)presence.set(data.id,{t:clock(),name:playerName(identify(data.profileKey)||createHash('sha256').update('presence:'+data.id).digest('hex'))});
     else return send(503,{error:'presence-capacity'});
-    return send(200,{onlineCount:onlineCount()});
+    return send(200,data.lobby===true?publicLobby():{onlineCount:onlineCount()});
    }
+   if(req.method==='GET'&&u.pathname==='/api/lobby')return send(200,publicLobby());
+   if(req.method==='GET'&&u.pathname==='/api/watch'){const id=u.searchParams.get('room');if(!/^[a-f0-9]{16}$/.test(id||''))return send(404,{error:'room-not-found'});const m=[...matches.values()].find(m=>!m.private&&m.id.startsWith(id));if(!m)return send(404,{error:'room-not-found'});return send(200,spectatorView(m,Math.max(0,Number(u.searchParams.get('after'))||0)))}
    if(u.pathname==='/api/stats')return send(404,{error:'not-found'});
    if(req.method==='POST'&&u.pathname==='/api/join'){
     if(data.protocol!==AMMO_PROTOCOL)return send(426,{error:'update-required',version:BUILD_VERSION,protocol:AMMO_PROTOCOL});

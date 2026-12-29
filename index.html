@@ -159,10 +159,58 @@
 @media(prefers-reduced-motion:reduce){.unfollow-scare .stream-scare-face{animation:none;bottom:0;opacity:.85}.unfollow-scare .stream-preview-grid{animation:none}}
 
 .game.rifle-reload .cinema{align-items:flex-start;padding-top:clamp(62px,11vh,112px);background:#0000}.game.rifle-reload .cinema-content{width:min(86%,390px);padding:10px}.game.rifle-reload .cinema-shells .shell{height:31px;width:14px;border-bottom-width:6px}
+
+/* Portal pages use the same fixed-size broadcast frame; feeds scroll independently. */
+.stream-shell{display:flex;flex-direction:column;min-height:0}
+.stream-body{height:min(76dvh,690px);min-height:0;grid-template-rows:minmax(0,1fr)}
+.stream-main,.stream-side{min-height:0;overflow:auto;scrollbar-color:#66518a #161021;scrollbar-width:thin}
+.stream-chat{height:100%;overflow:hidden}.stream-chat header,.stream-chat footer{flex:none}
+.stream-feed{flex:1 1 0;min-height:0;height:0}
+.stream-side .roster img{object-position:center 7%}
+.stream-subbody{grid-template-columns:180px minmax(0,1fr);height:min(79dvh,740px)}
+.portal-main{padding:clamp(16px,2.1vw,30px);color:#e4d9f4;background:linear-gradient(145deg,#141123,#100d19);font:13px/1.5 system-ui,sans-serif}
+.portal-main h2{color:#c3a0f4;font:750 clamp(24px,3vw,34px)/1.15 system-ui;margin:0 0 18px;letter-spacing:-.03em}
+.portal-main h3{color:#cab5f0;font:650 15px/1.3 system-ui;margin:0 0 10px}
+.portal-main .eyebrow,.portal-main .section{color:#a990d7;font:700 10px/1.4 system-ui;letter-spacing:.13em}
+.portal-main .btn{background:#211832;border:1px solid #55436e;border-radius:6px;color:#e1d3f5;letter-spacing:.01em;font:650 12px system-ui;padding:10px 13px}
+.portal-main .btn.primary,.portal-main .btn.selected{background:linear-gradient(110deg,#7144af,#9159cb);border-color:#ad82ef;color:#fff}
+.portal-main .btn:hover{border-color:#bc8dff;filter:brightness(1.13)}
+.portal-main .small,.portal-main small{color:#a99bbf}
+.stream-nav.portal-selected{background:#3a2359;border-color:#7850ad;color:#f0e2ff}
+.portal-card{padding:16px;border:1px solid #332a4c;border-radius:8px;background:#151125;min-width:0}
+.portal-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:12px 0 20px}
+.portal-main .field{border-bottom:1px solid #2d243e;padding:13px 0;gap:14px}
+.portal-main .field label{color:#e4d9f5}.portal-main .field small{color:#9e90b2}.portal-main .field .val{color:#c6a9f6}
+.portal-main input[type=range],.portal-main input[type=checkbox]{accent-color:#a473ee}
+.portal-main input,.portal-main select{color:#dacaef;background:#1a142c;border-color:#493566;border-radius:5px}
+.portal-main .rules-heading{align-items:flex-start}.portal-main ul{margin:0 0 16px;padding:12px 16px 12px 32px;border:1px solid #322943;background:#151122;border-radius:8px}
+.portal-main li{padding:5px 0;color:#d4c6e8}.portal-main li::marker{color:#a777e9}
+.rules-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 14px}
+.rules-tabs .btn{flex:0 1 auto;padding:9px 10px;white-space:normal}
+.rules-pane[hidden]{display:none!important}.portal-main .rules-items{list-style:none;padding:0 14px}.portal-main .rules-items li{border-bottom:1px solid #332843;padding:13px 0}.portal-main .rules-items li:last-child{border-bottom:0}
+.portal-main .rules-items b{color:#dbc5ff;font-size:14px}.portal-main .rules-hero{margin:0;background:transparent;border:0;padding:0}
+.portal-main .online-profile,.portal-main .invite-box{border-color:#493566;background:#1b142c}
+.online-roster{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.online-roster button{min-width:85px;flex:1;background:#1a142b;border:1px solid #392e4e;color:#eadcf9;border-radius:6px}.online-roster button:hover{border-color:#bc8dff}.online-roster img{object-fit:cover;object-position:center 8%;height:100px;width:100%}.online-roster small{font-size:10px}
+.lobby-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;margin:18px 0}
+.lobby-heading{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:8px}
+.lobby-heading h3{margin:0}.lobby-heading select{padding:6px;font-size:11px;max-width:100%}
+.lobby-list{max-height:320px;min-height:80px;overflow:auto;scrollbar-width:thin;color:#ab9abe;font-size:12px}
+.lobby-player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:9px 0;border-bottom:1px solid #2d243f}
+.lobby-player b,.lobby-room b{color:#e4d6f5;overflow-wrap:anywhere}.lobby-player small{grid-column:1/-1}
+.presence-status{white-space:nowrap;color:#86dcb6}.presence-status:before{content:'●';font-size:8px;margin-right:5px}.presence-status.playing{color:#e4bd76}.presence-status.waiting{color:#b79ae7}
+.lobby-room{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;border-bottom:1px solid #2d243f}.lobby-room small{display:block;font-size:10px;margin-top:3px;overflow-wrap:anywhere}.lobby-room .btn{white-space:nowrap;padding:8px 10px}
+.cinema-shells .shell.ammo-mortar,.game.rifle-reload .cinema-shells .shell.ammo-mortar{width:26px;height:26px;border:1px solid #e8a494;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ffb3a5,#ca3730 50%,#691b19)}
+.cinema-shells .shell.ammo-mortar.blank{background:radial-gradient(circle at 30% 25%,#b1e4ff,#428fc6 50%,#1b4674);border-color:#84bfe4}.cinema-shells .shell.ammo-mortar.unknown{background:radial-gradient(circle at 30% 25%,#a89472,#51483e 60%,#31291f);border-color:#afa17d}
+.cinema-shells .shell.ammo-rifle,.game.rifle-reload .cinema-shells .shell.ammo-rifle{width:14px;height:43px;clip-path:polygon(50% 0,74% 14%,74% 29%,92% 38%,92% 92%,100% 92%,100% 100%,0 100%,0 92%,8% 92%,8% 38%,26% 29%,26% 14%);border:0;border-radius:0;background:linear-gradient(180deg,#e35348 0 39%,#c2a166 39% 93%,#e0c58e 93%)}
+.cinema-shells .shell.ammo-rifle.blank{background:linear-gradient(180deg,#70c3fa 0 39%,#c2a166 39% 93%,#e0c58e 93%)}.cinema-shells .shell.ammo-rifle.unknown{background:linear-gradient(180deg,#786b55 0 39%,#ac9975 39% 93%,#c7b78d 93%)}
+#spectator-info{position:absolute;top:80px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;padding:9px 13px;background:#151021e8;border:1px solid #73539c;border-radius:7px;color:#e2d1f6;font:12px system-ui;max-width:94%;width:max-content}
+#spectator-info[hidden]{display:none}.game.spectating .deck,.game.spectating .foot,.game.spectating #settings-btn,.game.spectating #help,.game.spectating #chat-toggle{display:none!important}.game.spectating #spectator-back{white-space:nowrap}
+@media(max-width:950px){.stream-subbody{grid-template-columns:143px minmax(0,1fr)}.portal-settings-grid,.lobby-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.stream-body,.stream-subbody{height:auto;min-height:0;display:flex;flex-direction:column}.stream-main,.stream-side{overflow:visible}.stream-chat{height:180px;flex:none}.stream-feed{flex:1 1 0;min-height:0;height:0}.stream-side .roster img{height:65px;object-position:center 6%}.stream-subbody .stream-side{order:0}.stream-subbody .stream-main{order:1;padding:13px}.portal-main .field{gap:9px}.portal-main .field input[type=range]{max-width:100%}.portal-card{padding:12px}.online-roster img{height:80px}.online-roster button{min-width:76px}.rules-tabs .btn{font-size:10px;padding:8px}.lobby-grid{grid-template-columns:1fr}#spectator-info{top:72px;font-size:10px;gap:6px}}
 </style></head>
 <body><main id="game" class="game"><canvas id="viewport" aria-label="Трёхмерная игровая комната"></canvas><div class="edge"></div><div id="grain" class="grain"></div>
 <div class="topbar"><div><div class="title"><span id="game-title">ОТДЕЛЕНИЕ 141</span><small id="room-label">ПОСЛЕДНИЙ СТОЛ</small></div><div id="progress" class="progress"></div></div><div class="tools"><button id="chat-toggle" class="btn" aria-expanded="false" hidden>Чат</button><button id="settings-btn" class="btn">⚙ Настройки</button><button id="look-reset" class="btn" title="Вернуться к прямому виду">Центр</button><button id="help" class="btn">?</button><button id="menu" class="btn">Меню</button></div></div>
-<aside id="hud" hidden></aside><aside id="online-chat" class="online-chat" hidden><div class="chat-head"><b>ЧАТ ДУЭЛИ</b><button id="chat-close" class="btn" aria-label="Закрыть чат">×</button></div><div id="chat-log" role="log" aria-live="polite"></div><form id="chat-form"><input id="chat-input" maxlength="240" autocomplete="off" placeholder="Сообщение…" aria-label="Сообщение"><button class="btn primary" type="submit">→</button></form><small id="chat-note" aria-live="polite"></small></aside>
+<div id="spectator-info" hidden><span id="spectator-status"></span><button id="spectator-back" class="btn">В лобби</button></div><aside id="hud" hidden></aside><aside id="online-chat" class="online-chat" hidden><div class="chat-head"><b>ЧАТ ДУЭЛИ</b><button id="chat-close" class="btn" aria-label="Закрыть чат">×</button></div><div id="chat-log" role="log" aria-live="polite"></div><form id="chat-form"><input id="chat-input" maxlength="240" autocomplete="off" placeholder="Сообщение…" aria-label="Сообщение"><button class="btn primary" type="submit">→</button></form><small id="chat-note" aria-live="polite"></small></aside>
 <aside id="health" class="sr-only" aria-live="polite"></aside><div class="mid"><span id="turn" class="turn">ОЖИДАНИЕ</span><div id="ammo-status" class="ammo-status" hidden></div><div id="next-shell" class="ammo-status chamber-status" hidden></div><div id="last-shell" class="ammo-status chamber-status" hidden></div><div id="checked-shells" class="ammo-status" hidden></div><div id="lens-allowance" class="ammo-status lens-allowance" hidden></div><div id="log" class="log" aria-live="polite"></div></div>
 <div class="deck"><div class="actionbar"><button id="self" class="btn" disabled>В СЕБЯ</button><button id="weapon" class="btn" hidden disabled>ОРУЖИЕ</button><button id="rival" class="btn" disabled>В СОПЕРНИКА</button></div><div id="items" class="itembar"></div></div><div class="foot">ПОТЯНИТЕ СЦЕНУ — ОСМОТР · F — ПРИМЕНИТЬ · R — ЦЕНТР · ESC — МЕНЮ</div><div id="hint" class="hint" hidden></div><div id="hoverlabel" class="hoverlabel" hidden></div>
 <div id="cinema" class="cinema"><div id="cinema-body" class="cinema-content"></div></div><div id="story-glare"></div><div id="cut-fade"></div><div id="horror-black" aria-hidden="true"></div><div id="story-ui" hidden><div id="stream-overlay" hidden>
@@ -183,4 +231,4 @@
  <div id="stream-chat-box" hidden><div id="stream-chat-title">ЧАТ ТРАНСЛЯЦИИ</div><div id="stream-chat-list"></div></div>
  <div id="stream-selection" hidden><div id="stream-status"></div><strong id="stream-selected-name"></strong></div>
 </div><div id="story-subtitle" aria-live="polite"></div><button id="story-skip" class="btn" aria-label="Пропустить катсцену">ПРОПУСТИТЬ · ESC</button></div><div id="flash" class="flash"></div><div id="overlay" class="overlay"><div id="panel" class="panel"><div class="eyebrow">ЗАГРУЗКА 3D</div><h2>Отделение 141</h2><p>Подготовка комнаты…</p></div></div><div id="fatal" class="fatal" hidden></div></main>
-<script type="module" src="./game.mjs?v=7.5.21"></script></body></html>
+<script type="module" src="./game.mjs?v=7.5.22"></script></body></html>
