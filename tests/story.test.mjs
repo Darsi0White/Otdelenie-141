@@ -199,5 +199,16 @@ assert.equal(finale.sample(F.outside+1000,16/9).phase,'forest');assert(!finale.r
 assert.equal(finale.sample(F.voice+100,16/9).subtitle,'Проснись, ты в матрице.');
 assert.equal(finale.sample(F.end,16/9).phase,'wake');assert.equal(finale.desk.surface.name,'OfflineMonitor');
 assert.equal(finale.sample(F.end,16/9).fade,0);
+for(const aspect of [9/16,4/3,16/9,21/9]){
+ const first=finale.sample(F.desk+400,aspect);assert(first.fade>0&&!finale.desk.victim.g.visible);
+ const before=finale.sample(F.desk+3000,aspect).camera.position.clone();
+ const after=finale.sample(F.end,aspect);assert(finale.desk.victim.g.visible&&after.camera.position.distanceTo(before)>2);
+ after.camera.updateMatrixWorld(true);finale.desk.scene.updateMatrixWorld(true);
+ const head=finale.desk.victim.head.getWorldPosition(new T.Vector3()).project(after.camera);
+ assert(Math.abs(head.x)<.8&&Math.abs(head.y)<.8&&head.z<1,'seated player visible after pullback');
+ const monitor=finale.desk.surface.getWorldPosition(new T.Vector3()).project(after.camera);
+ assert(Math.abs(monitor.x)<.85&&Math.abs(monitor.y)<.85,'monitor visible after pullback');
+}
+assert(code.includes('ВЫ УСПЕШНО ПРОШЛИ ИГРУ'));
 for(const id of ['story-finale-wake','story-forest-ambience','story-dealer','story-next-gleb'])assert(fs.statSync(new URL('../assets/'+id+'.mp3',import.meta.url)).size>1000);
 finale.dispose();console.log('PASS: new finale, opening door, daylight, first person, third person runner and offline monitor across aspect ratios.');

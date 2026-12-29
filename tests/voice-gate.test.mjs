@@ -58,7 +58,7 @@ const makeOnline=new Function('voiceGate',timing+onlineCode+`
   {kind:'item',revision:1,actor:'p',index:0,result:{id:'med',msg:'ok'},state:{turn:'p',winner:null}},
   {kind:'item',revision:2,actor:'e',index:0,result:{id:'med',msg:'ok'},state:{turn:'p',winner:null}}
  ]};let online=ctx,starts=0,sent=0,settingsOpen=false;const liveSettingsOpen=()=>settingsOpen;
- const discardStaleAmmoFx=()=>{},ammoItemNotice=(_s,_side,r)=>r.msg,wait=()=>Promise.resolve(),render=()=>{},holdItem=()=>{},closeHint=()=>{},animateItem=()=>{starts++},sound=()=>{},log=()=>{},validInspection=()=>true,ammoSnapshot=()=>({}),objectFx=()=>100,dropHeld=()=>{},speakPhone=()=>{},CHAR=[{name:'Gleb'}],ITEMS={med:{name:'Med'}};
+ const itemCommitMs=()=>1500,discardStaleAmmoFx=()=>{},ammoItemNotice=(_s,_side,r)=>r.msg,wait=()=>Promise.resolve(),render=()=>{},holdItem=()=>{},closeHint=()=>{},animateItem=()=>{starts++},sound=()=>{},log=()=>{},validInspection=()=>true,ammoSnapshot=()=>({}),objectFx=()=>100,dropHeld=()=>{},speakPhone=()=>{},CHAR=[{name:'Gleb'}],ITEMS={med:{name:'Med'}};
  const playCharacterVoice=()=>voiceGate.set('character',true),clearShotNotice=()=>{},ammoSummary=()=>({revision:1}),currentChamber=()=>null;
  const net=async()=>{sent++;return{status:'matched'}},receiveOnline=()=>{},cleanAnim=()=>{},showOnlineWaiting=()=>{};
  s.stage=0;ctx.events.forEach(e=>e.state.stage=0);

@@ -117,7 +117,7 @@ for(const health of [4,5]){
  const ui=new Function('initialState','usable','checkedAction','ammoSnapshot','ammoSummary','validInspection','ITEMS',`
  let s=initialState,busy=false,armed=false,held=null,mode='play',lastShotVisual=null,notice='',selected=-1;
  const active=()=>!busy&&s.turn==='p',clearShotNotice=()=>{},log=v=>notice=v,render=()=>{},sound=()=>{},animateItem=()=>{},closeHint=()=>{selected=-1},
- holdItem=i=>{held={type:'item',index:i}},dropHeld=()=>{held=null},objectFx=()=>1850,playCharacterVoice=()=>{},speakPhone=()=>{},delayAfterVoice=fn=>fn(),delay=fn=>fn(),
+ itemCommitMs=()=>1500,holdItem=i=>{held={type:'item',index:i}},dropHeld=()=>{held=null},objectFx=()=>1850,playCharacterVoice=()=>{},speakPhone=()=>{},delayAfterVoice=fn=>fn(),delay=fn=>fn(),
  ammoItemNotice=(state,side,r)=>r.msg,loadRound=()=>{throw Error('unexpected reload')},route=()=>{busy=false};
  function itemUnavailable(){return s.actor.p.hp===s.actor.p.max?'Здоровье уже полное.':'Недоступно'}
  function localAction(side,kind,index,expected){

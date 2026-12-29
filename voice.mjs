@@ -157,7 +157,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.34');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.35');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;if(timer!==null){clearTimeout(timer);timer=null}active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);

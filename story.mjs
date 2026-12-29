@@ -117,7 +117,7 @@ function deskScene(aspect,selectedViewer=null){
   return {scene:sc,camera:cam,fade:Math.max(1-sm(time,0,.65),sm(time,10.85,11.38)),glare:0,subtitle:'',stream:null,phase:'viewer'};
  }
  function sampleWake(time,aspect,motion=true){
-  setAspect(cam,aspect);victim.g.visible=false;for(const a of arms)a.base.visible=false;
+  setAspect(cam,aspect);for(const a of arms)a.base.visible=false;
   if(surface.name!=='OfflineMonitor'){
    surface.name='OfflineMonitor';ctx.fillStyle='#100e0e';ctx.fillRect(0,0,768,432);
    ctx.strokeStyle='#514940';ctx.lineWidth=2;ctx.strokeRect(26,26,716,380);
@@ -127,9 +127,17 @@ function deskScene(aspect,selectedViewer=null){
    display.needsUpdate=true;
   }
   screenLight.intensity=3.6;rear.intensity=1.4;
-  const u=sm(time,.15,2.1),z=aspect<.85?1.64:1.04;
-  cam.position.set(0,1.21+.53*u,z+.05*(1-u));cam.lookAt(0,1.34+.60*u,-1.43);
-  return {scene:sc,camera:cam,fade:1-sm(time,.25,1.9),glare:0,subtitle:'',phase:'wake'};
+  const narrow=aspect<.85,u=sm(time,.30,2.1),pull=sm(time,3.8,9.7),z=narrow?1.15:.66;
+  const eye=V(0,1.15+.67*u,z),target=V(0,1.23+.72*u,-1.43);
+  cam.position.copy(eye).lerp(V(narrow?1.25:1.90,2.45,narrow?3.72:3.26),pull);
+  cam.lookAt(target.lerp(V(.04,1.60,-.66),pull));
+  // The head is hidden until the camera is clear of the seated body.
+  victim.g.position.set(0,0,.55);victim.g.visible=pull>.20;victim.upper.rotation.x=-.055-.17*(1-u);
+  victim.head.rotation.set(-.04-.08*(1-u)+(motion?.009*Math.sin(time*1.7):0),-.025,0);
+  // A brief opening of the eyes, reflex blink, then focus on the monitor.
+  const blackout=Math.max(1-sm(time,.24,1.20),sm(time,1.26,1.48)*(1-sm(time,1.54,1.86)),sm(time,2.11,2.24)*(1-sm(time,2.27,2.49)));
+  return {scene:sc,camera:cam,fade:blackout,glare:0,subtitle:'',phase:'wake'};
+
  }
  return {scene:sc,camera:cam,sampleViewer,sampleWake,arms,victim,surface};
 }
@@ -200,7 +208,7 @@ export function freedomPose(t,seatZ,seatY,exitPose){
 }
 
 // Final campaign sequence: continuous passage, woodland escape, and awakening.
-export const FINALE_TIMING=Object.freeze({room:9000,door:14800,open:15900,outside:17700,run:21800,pull:25300,voice:28500,desk:31700,end:37100});
+export const FINALE_TIMING=Object.freeze({room:9000,door:14800,open:15900,outside:17700,run:21800,pull:25300,voice:28500,desk:31700,end:44500});
 export function createFinale(aspect){
  const sc=new T.Scene(),cam=cameraFor(aspect),forest=createForest(),desk=deskScene(aspect);
  sc.add(forest.root);forest.root.position.set(0,0,0);cam.far=150;
