@@ -32,6 +32,8 @@ assert.match(code,/s\.stage===CHAR\.length-1&&!s\.online\).*runTransition\('free
 assert.match(code,/if\(transitionAnim!==a\)return/);assert.match(code,/if\(skipStory\(\)\)/);
 console.log('PASS: forest path, cleanup and campaign/online gating.');
 
+for(const text of ['Когда элден ринг?','139','лулумбоча придет?','газява','Лера Морфи','давай кукинг','додеп в кс ждем','бк в доте будет?'])assert(STREAM_CHAT.some(m=>m.text===text));
+for(let i=1;i<STREAM_CHAT.length;i++)assert(STREAM_CHAT[i-1].at<STREAM_CHAT[i].at);
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>0),'tankist_141');
 assert.equal(chooseStreamViewer(STREAM_CHAT,()=>.999),'shum');
 assert.equal(chooseStreamViewer([{name:'x',text:'Hi'}]),null);

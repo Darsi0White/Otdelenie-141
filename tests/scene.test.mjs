@@ -505,11 +505,45 @@ for(const last of [0,1]){
 console.log('PASS Slavik integration: voice, atomic hit, shake, reset, no repeat.');
 
 
+// Every online matchup has the same archive setting, but retains the shared
+// server weapon and correct opponent. Leaving online restores campaign decor.
+let onlineDecorSignature=null,onlineLightSignature=null;
+for(const localChar of [0,1,2,3,4]){
+ const enemyChar=4-localChar;
+ mode='play';s=initialOnline(localChar,enemyChar);replenish(s);s.stage=enemyChar;s.localChar=localChar;syncScene(s);scene.updateMatrixWorld(true);
+ const d=roomPresentation(s),decor=room.getObjectByName('OnlineNeutralDecor');
+ assert(room.name==='OnlineDuelRoom'&&room.userData.theme==='online-neutral'&&decor,'online room is independent of character '+localChar);
+ assert(d.sub==='СЕКТОР ДУЭЛЕЙ'&&d.weapon===ROOMDATA[localChar].weapon&&weaponKind===d.weapon,'same authoritative weapon and neutral title');
+ assert(opponent.userData.character===CHAR[enemyChar].id,'correct opponent remains');
+ assert(!slavikRig&&!tolikRig&&!glebFishRig&&!room.getObjectByName('BuffetInterior')&&!room.getObjectByName('NarekInterior'),'no character-specific room or special gameplay furniture online');
+ const labels=['67','ГАЗЯВА','139','АРЕНА','141'];
+ const exhibits=labels.map(label=>decor.getObjectByName('OnlineExhibit-'+label));
+ assert(exhibits.every(Boolean),'all five character references present');
+ const boxes=exhibits.map(o=>new T.Box3().setFromObject(o));
+ for(let j=0;j<boxes.length;j++){assert(boxes[j].max.z<-3.5&&boxes[j].min.x<-1.9,'exhibits stay at back wall');for(let k=j+1;k<boxes.length;k++)assert(!boxes[j].intersectsBox(boxes[k]),'exhibits do not overlap');}
+ let interactions=0;decor.traverse(o=>{if(o.userData.interaction)interactions++});assert(!interactions,'decor never clickable');
+ const signature=JSON.stringify(boxes.map(b=>[b.min.toArray(),b.max.toArray()]));
+ const lights=room.children.filter(o=>o.isLight).map(o=>[o.color.getHex(),o.intensity,o.position.toArray()]);const lightSignature=JSON.stringify(lights);
+ if(onlineDecorSignature){assert(signature===onlineDecorSignature&&lightSignature===onlineLightSignature,'independent of weapon profile');}else{onlineDecorSignature=signature;onlineLightSignature=lightSignature;}
+ for(const aspect of [1.777,1,.52]){
+  const narrow=aspect<.85;camera.aspect=aspect;camera.fov=narrow?82:59;camera.position.set(0,narrow?2.36:2.16,narrow?3.75:3.04);camera.lookAt(camera.position.clone().add(new T.Vector3(0,Math.sin(-.22),-Math.cos(-.22))));camera.updateProjectionMatrix();camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);
+  const a=headPivot.getObjectByName('CharacterHead'),pt=new T.Box3().setFromObject(a).getCenter(new T.Vector3()),ndc=pt.clone().project(camera);
+  assert(Math.abs(ndc.x)<.90&&Math.abs(ndc.y)<.90,'online opponent head in frame '+localChar+' '+aspect);
+  const hit=new T.Raycaster(camera.position,pt.clone().sub(camera.position).normalize()).intersectObjects(room.children,true).find(h=>{for(let q=h.object;q;q=q.parent)if(!q.visible)return false;return true});
+  assert(hit&&(()=>{for(let q=hit.object;q;q=q.parent)if(q===opponent)return true;return false})(),'online face unobstructed '+localChar+' '+aspect+' '+hit?.object?.name);
+  setMonitorPark(0);
+ }
+ const stateBefore=JSON.stringify(s);syncScene(s);assert(JSON.stringify(s)===stateBefore,'presentation never changes gameplay state');finite(decor);
+}
+mode='play';s=initial(4);replenish(s);syncScene(s);assert(room.userData.theme===4&&slavikRig&&tolikRig&&!room.getObjectByName('OnlineNeutralDecor'),'campaign room restored');
+console.log('PASS: identical online neutral room, 5 weapon profiles, 5 references, all screen sizes, no NPC interference and unchanged state.');
+
 // The third-person spectator camera uses both actual characters and does not
 // alter the original seated rig or reveal any unconfirmed cannonball.
 for(const [localChar,enemyChar] of [[0,1],[1,2],[2,3],[3,4],[4,4]]){
  mode='spectate';s=initialOnline(localChar,enemyChar);replenish(s);s.stage=enemyChar;s.localChar=localChar; // canonical player-view character fields
  syncScene(s);scene.updateMatrixWorld(true);
+ assert(room.userData.theme==='online-neutral'&&room.getObjectByName('OnlineNeutralDecor'),'spectator shares neutral room');
  assert(watchRig&&watchRig.p.root!==watchRig.e.root&&watchRig.p.root.userData.character===CHAR[localChar].id&&watchRig.e.root.userData.character===CHAR[enemyChar].id,'two correct independent spectator actors');
  assert(!playerChair.visible&&watchRig.p.chair!==watchRig.e.chair,'two chairs, no extra first-person chair');
  assert(!slavikEligible(s)&&!startSlavikHelp(),'no Slavik gameplay in online mode, including mirror Gleb');

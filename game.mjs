@@ -1,7 +1,7 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.23";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.26";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.23";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
@@ -23,6 +23,10 @@ const ROOMDATA=[
  {accent:0x815bda,wall:0x332445,light:0x9861ff,sign:'АРЕНА • 04',weapon:'cannon',label:'ПУШКА',sub:'АРЕНА',floor:0x383044},
  {accent:0xce4b39,wall:0x4e201d,light:0xff694c,sign:'ОТДЕЛЕНИЕ 141 • 05',weapon:'shotgun',label:'ДРОБОВИК',sub:'ОТДЕЛЕНИЕ 141',floor:0x332a28}
 ];
+// The server still selects the shared weapon/ammo profile. Online decor is never
+// derived from that profile, the local character, or the opponent.
+const ONLINE_ROOM=Object.freeze({accent:0xb38554,wall:0x41484a,light:0xbfb5a3,sign:'ОТДЕЛЕНИЕ 141 · ДУЭЛЬ',sub:'СЕКТОР ДУЭЛЕЙ',floor:0x343b3c,neutral:true});
+function roomPresentation(state){const profile=ROOMDATA[state.roomStage??state.stage];return state.online?{...ONLINE_ROOM,weapon:profile.weapon,label:profile.label}:profile}
 const texCache={},matCache={},geocache={};
 function srand(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
 function noiseTexture(kind,color){const key=kind+'-'+color;if(texCache[key])return texCache[key];let cn=document.createElement('canvas');cn.width=cn.height=256;let ctx=cn.getContext('2d'),r=srand(1738+color),c=new T.Color(color);const rgb=[c.r,c.g,c.b].map(x=>Math.max(0,Math.min(255,Math.round((x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055)*255))));ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fillRect(0,0,256,256);
@@ -87,9 +91,15 @@ function duplicateTemplate(template){let n=template.clone(true);n.traverse(o=>{i
 function tableSurface(stage){
  let key='table-surface-'+stage;if(matCache[key])return matCache[key];
  let cn=document.createElement('canvas');cn.width=1536;cn.height=1152;let ctx=cn.getContext('2d'),rng=srand(913+stage);
- let base=noiseTexture('wood',stage===0?0x79604a:stage===4?0x67493c:0x49302e).image;
+ let base=noiseTexture(stage===5?'metal':'wood',stage===5?0x484548:stage===0?0x79604a:stage===4?0x67493c:0x49302e).image;
  for(let x=0;x<cn.width;x+=384)for(let y=0;y<cn.height;y+=384)ctx.drawImage(base,x,y,384,384);
  for(let i=0;i<1800;i++){let x=rng()*cn.width,y=rng()*cn.height;ctx.fillStyle=rng()<.5?'rgba(26,13,9,.16)':'rgba(220,180,144,.11)';ctx.fillRect(x,y,1+rng()*3,3+rng()*45)}
+ if(stage===5){
+  // Identical worn industrial plate, with no coloured team advantage or item hints.
+  ctx.strokeStyle='rgba(180,172,151,.23)';ctx.lineWidth=3;
+  for(let y of [cn.height*.13,cn.height*.5,cn.height*.87]){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cn.width,y);ctx.stroke()}
+  for(let j=0;j<90;j++){const x=rng()*cn.width,y=rng()*cn.height;ctx.strokeStyle='rgba(201,195,181,.10)';ctx.lineWidth=1+rng()*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+20+rng()*65,y+(rng()-.5)*8);ctx.stroke()}
+ }
  if(stage===1||stage===4){
   ctx.strokeStyle=stage===4?'rgba(211,171,139,.55)':'rgba(201,154,132,.57)';ctx.lineWidth=stage===4?2:3;for(let x=0;x<=6;x++){let xx=cn.width*x/6;ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,cn.height);ctx.stroke();}for(let y=0;y<=4;y++){let yy=cn.height*y/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(cn.width,yy);ctx.stroke();}
  }
@@ -107,8 +117,8 @@ function tableSurface(stage){
  let tx=new T.CanvasTexture(cn);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;
  return matCache[key]=new T.MeshStandardMaterial({map:tx,roughness:.95,metalness:0});
 }
-function makeTable(p,accent,stage){let g=group(p,0,0,0);let wood=mat(0x46352c,.92,.05,'wood'),trim=mat(0x573b2b,.8,.24,'metal');bevel(g,4.65,.18,3.46,.035,wood,0,.99,0);
- box(g,4.53,.045,3.34,mat(0x55453d,.93,0,'wood'),0,1.096,0);if(stage===0||stage===1||stage===4){let top=mesh(g,new T.PlaneGeometry(4.529,3.339),tableSurface(stage),0,1.1195,0,-Math.PI/2);top.castShadow=false;top.name='RoomTableSurface'}let frame=mat(0x252326,.65,.45,'metal');for(let x of [-2.32,2.32]){bevel(g,.105,.15,3.52,.02,trim,x,1.14,0);for(let z of [-1.62,-.65,.65,1.62])screw(g,x,1.23,z)}
+function makeTable(p,accent,stage){let g=group(p,0,0,0);let wood=stage===5?mat(0x343638,.83,.36,'metal'):mat(0x46352c,.92,.05,'wood'),trim=stage===5?mat(0x494447,.76,.55,'metal'):mat(0x573b2b,.8,.24,'metal');bevel(g,4.65,.18,3.46,.035,wood,0,.99,0);
+ box(g,4.53,.045,3.34,mat(0x55453d,.93,0,'wood'),0,1.096,0);if(stage===0||stage===1||stage===4||stage===5){let top=mesh(g,new T.PlaneGeometry(4.529,3.339),tableSurface(stage),0,1.1195,0,-Math.PI/2);top.castShadow=false;top.name='RoomTableSurface'}let frame=mat(0x252326,.65,.45,'metal');for(let x of [-2.32,2.32]){bevel(g,.105,.15,3.52,.02,trim,x,1.14,0);for(let z of [-1.62,-.65,.65,1.62])screw(g,x,1.23,z)}
  for(let z of [-1.73,1.73]){bevel(g,4.75,.15,.1,.02,trim,0,1.14,z);for(let x of [-2.15,-.7,.7,2.15])screw(g,x,1.23,z)}
  for(let x of [-2.05,2.05])for(let z of [-1.40,1.4]){box(g,.15,1,.15,frame,x,.5,z);box(g,.24,.055,.23,frame,x,.025,z)}
  // recessed inlays distinguish each player's strip
@@ -132,7 +142,7 @@ function crate(p,x,y,z,w=.43,h=.33,d=.45){let g=group(p,x,y,z);box(g,w,h,d,WOOD(
 function cabinet(p,x,z,w=2.25){let g=group(p,x,0,z);bevel(g,w,.92,.65,.03,mat(0x4c4845,.75,.2,'metal'),0,.50,0);box(g,w+.08,.075,.7,WOOD(),0,1.0,0);for(let a of [-1,1])for(let j=0;j<2;j++){let xx=a*w*.245,yy=.29+j*.43;bevel(g,w*.47,.38,.04,.018,METAL(),xx,yy,.348);box(g,.24,.035,.06,BRASS(),xx,yy+.08,.385)}return g}
 function pc(p,x,y,z,col=0xb72d1b){let g=group(p,x,y,z);bevel(g,.34,.64,.59,.025,BLACK(),0,.32,0);for(let yy of [.17,.46]){ring(g,.112,.018,glow(col,1.15),0,yy,.307);cyl(g,.09,.09,.015,BLACK(),0,yy,.31,Math.PI/2);for(let j=0;j<5;j++){let a=j*6.283/5;box(g,.075,.022,.017,METAL(),Math.cos(a)*.045,yy+Math.sin(a)*.045,.326,0,0,a)}}return g}
 function screenProp(p,x,y,z,w=.8,h=.58,txt='SYS 141'){let g=group(p,x,y,z);bevel(g,w,h,.18,.035,BLACK());box(g,w*.84,h*.80,.022,glow(0x182b48,.35),0,0,.103);sign(g,txt,w*.78,h*.67,0,0,.119,{bg:'#101d24',fg:'#7aacae',border:'#132731',size:48,emit:.5});box(g,.12,.17,.1,METAL(),0,-h/2-.085,0);box(g,w*.6,.035,.28,BLACK(),0,-h/2-.17,0);return g}
-function roomLights(d){let green=d.weapon==='rifle';let ambient=new T.HemisphereLight(green?0x8dbd83:0xa6a0ad,green?0x12251a:0x211010,.47);room.add(ambient);let key=new T.SpotLight(green?0xd4f4bb:0xffcdac,24,12,Math.PI/5,.70,1.7);key.position.set(0,3.9,1.85);key.target.position.set(0,1.35,-1);room.add(key,key.target);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0003;key.shadow.normalBias=.023;let rim=new T.PointLight(d.light,16,7,1.7);rim.position.set(0,2.7,-2.8);room.add(rim);let fill=new T.PointLight(0x9ca5c5,2.1,7,1.7);fill.position.set(0,2.0,2.0);room.add(fill);let itemLight=new T.PointLight(green?0xb7e6a3:0xffe6c8,4.2,4.5,1.8);itemLight.position.set(0,2.65,.55);room.add(itemLight);let ceiling=group(room,0,3.62,-.6);cyl(ceiling,.27,.39,.2,METAL(),0,0,0,0,0,0,18);cyl(ceiling,.25,.25,.027,glow(green?0x88fa72:0xffd0a6,1),0,-.116,0);cable(room,[[0,3.74,-.6],[0,4.25,-.6]],0x262523,.028)}
+function roomLights(d){let green=!d.neutral&&d.weapon==='rifle';let ambient=new T.HemisphereLight(green?0x8dbd83:d.neutral?0xa9b8c0:0xa6a0ad,green?0x12251a:d.neutral?0x222729:0x211010,.47);room.add(ambient);let key=new T.SpotLight(green?0xd4f4bb:0xffcdac,24,12,Math.PI/5,.70,1.7);key.position.set(0,3.9,1.85);key.target.position.set(0,1.35,-1);room.add(key,key.target);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0003;key.shadow.normalBias=.023;let rim=new T.PointLight(d.light,16,7,1.7);rim.position.set(0,2.7,-2.8);room.add(rim);let fill=new T.PointLight(0x9ca5c5,2.1,7,1.7);fill.position.set(0,2.0,2.0);room.add(fill);let itemLight=new T.PointLight(green?0xb7e6a3:0xffe6c8,4.2,4.5,1.8);itemLight.position.set(0,2.65,.55);room.add(itemLight);let ceiling=group(room,0,3.62,-.6);cyl(ceiling,.27,.39,.2,METAL(),0,0,0,0,0,0,18);cyl(ceiling,.25,.25,.027,glow(green?0x88fa72:0xffd0a6,1),0,-.116,0);cable(room,[[0,3.74,-.6],[0,4.25,-.6]],0x262523,.028)}
 // A seamless high-resolution plaster finish, with uniform physical texel density.
 function roomWallMaterial(color,distressed=false){
  const key='room-plaster-'+color+'-'+distressed;if(matCache[key])return matCache[key];
@@ -162,7 +172,7 @@ function wallBox(p,w,h,d,m,x,y,z){
 }
 function roomPanels(p,i,wall,beam){
  // Vertical wall bays use the same material on both sides, with physical wooden framing.
- let trim=mat(i===1?0x413332:0x503b2e,.92,.06,'wood');
+ let trim=i===5?mat(0x333739,.87,.40,'metal'):mat(i===1?0x413332:0x503b2e,.92,.06,'wood');
  for(let sx of [-1,1]){
   let x=sx*4.352;
   for(let j=0;j<3;j++){let z=-3.05+j*2.99;wallBox(p,.045,3.91,2.92,wall,x,2.04,z)}
@@ -742,8 +752,54 @@ function startSlavikHelp(){
  return true;
 }
 
-function buildRoom(i,enemyIndex=i){clearSlavik();slavikRig=null;tableRig=null;glebFishRig=null;tolikRig=null;clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);let d=ROOMDATA[i];scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
- let wall=roomWallMaterial(d.wall,i===1),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
+function onlineDuelDecor(p){
+ const decor=group(p);decor.name='OnlineNeutralDecor';
+ const steel=mat(0x43484a,.80,.41,'metal'),edge=mat(0x67696a,.69,.55,'metal'),dark=mat(0x272d2e,.95,.12,'metal'),paper=mat(0xaaa18e,.96);
+ const cabinet=group(decor,-2.93,0,-4.05);cabinet.name='OnlineEvidenceArchive';
+ bevel(cabinet,1.95,.36,.73,.027,steel,0,.20,0);
+ bevel(cabinet,1.93,2.48,.10,.018,dark,0,1.61,-.32);
+ for(const x of [-.94,0,.94])box(cabinet,.070,2.47,.73,edge,x,1.60,0);
+ for(const y of [.40,1.09,1.78,2.47]){bevel(cabinet,1.95,.057,.73,.012,steel,0,y,0);box(cabinet,1.80,.018,.036,edge,0,y+.016,.37)}
+ for(const x of [-.70,.70]){box(cabinet,.16,.13,.47,dark,x,.066,0);for(const y of [.44,2.45])screw(cabinet,x,y,.39,Math.PI/2)}
+ sign(cabinet,'АРХИВ • 141',1.80,.26,0,2.65,.36,{bg:'#1a2021',fg:'#c0bba9',border:'#62645b',size:54,w:768,h:138,crisp:true});
+ // Five small exhibits from the existing game's own item designs. These are
+ // scenery only: never registered for interaction or part of either inventory.
+ const exhibits=[['67','burger'],['ГАЗЯВА','vape'],['139','slots'],['АРЕНА','king'],['141','helmet']];
+ exhibits.forEach(([label,id],n)=>{
+  const x=n%2===0?-.47:.47,y=.43+Math.floor(n/2)*.69;
+  const slot=group(cabinet,x,y,0);slot.name='OnlineExhibit-'+label;
+  const o=makeProp(id),size=new T.Box3().setFromObject(o).getSize(new T.Vector3());
+  o.scale.multiplyScalar(Math.min(.43/Math.max(size.x,size.z),.38/size.y));
+  o.rotation.y=.22; o.updateMatrixWorld(true);
+  const b=new T.Box3().setFromObject(o),c=b.getCenter(new T.Vector3());o.position.set(-c.x,.045-b.min.y,-c.z);slot.add(o);
+  bevel(slot,.58,.035,.49,.008,dark,0,.019,0);
+  sign(slot,label,.62,.115,0,.52,.344,{bg:'#272c2a',fg:'#cebea0',border:'#625c50',size:42,w:512,h:104,crisp:true});
+ });
+ const file=group(cabinet,.47,1.81,0);file.name='OnlineProtocolFile';
+ for(let j=0;j<4;j++){bevel(file,.29,.035,.39,.006,j===3?paper:dark,.035*j-.055,.035+j*.023,-.01,0,-.045*j)}
+ sign(file,'ДЕЛО 141',.34,.14,0,.20,.205,{bg:'#34352d',fg:'#dcc9a4',size:36,crisp:true});
+ // Side observation blind: tightly shut, no NPC, no jumpscare prop and no
+ // obstruction in the left aisle used by the spectator camera.
+ const wall=group(decor,4.23,2.03,.43);wall.rotation.y=-Math.PI/2;wall.name='OnlineObservationPanel';
+ bevel(wall,2.28,1.01,.14,.026,steel);
+ bevel(wall,2.12,.82,.055,.018,dark,0,0,.10);
+ for(let j=0;j<8;j++){box(wall,1.98,.058,.075,edge,0,-.31+j*.09,.15,.23,0,0)}
+ for(const x of [-1.04,1.04])for(const y of [-.4,.4])screw(wall,x,y,.16,Math.PI/2);
+ sign(wall,'НАБЛЮДЕНИЕ',1.84,.22,0,.68,.10,{w:1024,h:154,fg:'#c5bca8',bg:'#1b2022',border:'#64594d',size:84,crisp:true});
+ for(const x of [-.82,.82]){box(wall,.18,.11,.08,dark,x,.44,.12);cyl(wall,.032,.032,.023,glow(0xb64937,.8),x,.44,.18,Math.PI/2)}
+ const warning=group(decor,-4.22,2.43,-3.18);warning.rotation.y=Math.PI/2;
+ sign(warning,'ВХОД ЗАКРЫТ',1.05,.27,0,0,0,{fg:'#a9a197',bg:'#252b2b',border:'#615c53',size:57,crisp:true});
+ const doorSign=sign(decor,'СЕКТОР 141',1.24,.24,3.07,2.88,-4.40,{fg:'#d2bca4',bg:'#262825',border:'#6b5b4b',size:55,crisp:true});doorSign.name='OnlineExitSign';
+ // Recessed red emergency indicators keep the dark setting without tinting
+ // the playing surface or confusing live and blank ammunition colors.
+ for(const x of [-3.94,3.94]){
+  box(decor,.18,.24,.13,dark,x,3.65,-4.36);
+  box(decor,.105,.14,.07,glow(0xae3b2d,.72),x,3.65,-4.26);
+ }
+ batchMovingGroups(decor);return decor;
+}
+function buildRoom(i,enemyIndex=i,neutral=false){clearSlavik();slavikRig=null;tableRig=null;glebFishRig=null;tolikRig=null;clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);const weaponStage=i;let d=neutral?{...ONLINE_ROOM,weapon:ROOMDATA[i].weapon,label:ROOMDATA[i].label}:ROOMDATA[i];if(neutral)i=5;room.name=neutral?'OnlineDuelRoom':'CampaignRoom-'+i;room.userData.theme=neutral?'online-neutral':i;scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
+ let wall=roomWallMaterial(d.wall,i===1||i===5),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
  box(room,9,.12,13,floor,0,-.07,.6);wallBox(room,6.9,4.2,.18,wall,-1.05,2.05,-4.75);wallBox(room,.69,4.2,.18,wall,4.15,2.05,-4.75);wallBox(room,1.42,1.45,.18,wall,3.07,3.47,-4.75);for(let x of [-4.47,4.47])wallBox(room,.18,4.2,9.3,wall,x,2.05,-.2);box(room,9,.15,9.3,beam,0,4.2,-.2);
  for(let x of [-4.25,-2.4,2.4,4.25]){if(i!==1||Math.abs(x)>4)box(room,.17,4.1,.18,beam,x,2,-4.52);box(room,.20,.18,8.7,beam,x,3.99,-.1)}
  for(let z of [-4,-2,0,2])box(room,8.9,.13,.14,beam,0,4.03,z);
@@ -779,16 +835,16 @@ function buildRoom(i,enemyIndex=i){clearSlavik();slavikRig=null;tableRig=null;gl
  // The side walls are complete scenery, visible when the player turns their head.
  let sideSteel=mat(0x2d2726,.8,.42,'metal');
  for(let sx of [-1,1]){
-  let x=sx*4.32;if(i!==1){for(let y of [.48,2.89])link(room,[x,y,-3.9],[x,y,3.72],.055,.055,sideSteel,14);
+  let x=sx*4.32;if(i!==1&&i!==5){for(let y of [.48,2.89])link(room,[x,y,-3.9],[x,y,3.72],.055,.055,sideSteel,14);
   for(let z of [-3.6,-1.7,.3,2.6]){let pipe=ring(room,.067,.017,RUST(),x,2.89,z,0,0,0,12);box(room,.12,.17,.13,sideSteel,x,2.82,z)}
   let cab=group(room,sx*4.17,0,.8);cab.rotation.y=-sx*Math.PI/2;bevel(cab,.8,1.28,.25,.035,sideSteel,0,1.14,0);bevel(cab,.64,.48,.035,.02,BLACK(),0,1.39,.14);for(let n=0;n<5;n++)box(cab,.55,.033,.035,RUST(),0,1.20+n*.083,.167);for(let n=0;n<3;n++)cyl(cab,.035,.035,.03,glow(n===1?d.accent:0x49332b,n===1?.7:.15),-.18+n*.18,.88,.18,Math.PI/2);sign(cab,sx===1?'СЕКТОР 0'+(i+1):'НЕ ВХОДИТЬ',.59,.18,0,.66,.16,{size:35});}
   let lamp=group(room,sx*4.22,3.28,3.55);lamp.rotation.y=-sx*Math.PI/2;fixture(lamp,0,0,0,d.light,i===4?0xffd3aa:d.light);
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
- roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);register(slavikRig.root,{type:'slavik'});tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
+ roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===5)onlineDuelDecor(room);if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);register(slavikRig.root,{type:'slavik'});tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
  monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=weaponKind==='cannon'?Math.PI-.28:-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
- stage3d=i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
+ stage3d=neutral?'online:'+weaponStage+':'+enemyIndex:i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
 }
 function makePlayerChair(p){
  const g=playerChair=group(p,0,0,3.15);g.name='PlayerStationaryChair';
@@ -801,7 +857,7 @@ function makePlayerChair(p){
 }
 function monitor(p,accent,stage){
  // Lower the rear-wall monitor in Rostik's room so the suspended sign cannot hide its upper row.
- const rostik=stage===1,gleb=stage===4,rx=2.16,ry=2.94,sideY=gleb?2.45:2.14,sideZ=gleb?-2.04:-1.72,g=monitorRig=group(p,rostik?rx:gleb?2.85:2.96,rostik?ry:sideY,rostik?-4.25:sideZ);
+ const rostik=stage===1,gleb=stage===4||stage===5,rx=2.16,ry=2.94,sideY=gleb?2.45:2.14,sideZ=gleb?-2.04:-1.72,g=monitorRig=group(p,rostik?rx:gleb?2.85:2.96,rostik?ry:sideY,rostik?-4.25:sideZ);
  g.rotation.y=rostik?-.04:gleb?-.66:-.75;g.scale.setScalar(rostik?2.04:gleb?1.70:1.68);g.userData.wallMount='right';monitorSignature='';
  let m=mat(0x40322d,.77,.48,'metal');bevel(g,.99,.71,.30,.045,m);bevel(g,.88,.57,.035,.022,BLACK(),0,.01,.163);
  monitorCanvas=document.createElement('canvas');monitorCanvas.width=768;monitorCanvas.height=470;monitorTexture=new T.CanvasTexture(monitorCanvas);monitorTexture.colorSpace=T.SRGBColorSpace;
@@ -1338,7 +1394,7 @@ function leylaTag(){
  let buckle=group(g,0,.037,.119);for(let x of [-.025,.025])box(buckle,.009,.048,.014,gold,x,0,0);for(let y of [-.022,.022])box(buckle,.055,.009,.014,gold,0,y,0);box(buckle,.009,.030,.018,gold,0,0,0);
  ring(g,.021,.006,gold,0,.018,.137,Math.PI/2);let tag=cyl(g,.044,.044,.015,gold,0,.012,.188,0,0,0,16);ell(g,0,.022,.188,.025,.004,.025,mat(0xa84633),12,6);return g
 }
-function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,key=mode==='spectate'?rs+':'+state.stage+':watch:'+state.localChar:rs===state.stage?rs:rs+':'+state.stage;if(stage3d!==key){clearSpectatorScene();interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage);if(mode==='spectate')buildSpectatorScene(state);stage3d=key}updateMonitor(state);if(mode==='spectate')syncSpectatorEquipment(state);else{updateEquipment(state);syncLeylaPets(state)}
+function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??state.stage,baseKey=state.online?'online:'+rs+':'+state.stage:rs===state.stage?rs:rs+':'+state.stage,key=mode==='spectate'?baseKey+':watch:'+state.localChar:baseKey;if(stage3d!==key){clearSpectatorScene();interact=[];itemModels=[];targetModels=[];buildRoom(rs,state.stage,!!state.online);if(mode==='spectate')buildSpectatorScene(state);stage3d=key}updateMonitor(state);if(mode==='spectate')syncSpectatorEquipment(state);else{updateEquipment(state);syncLeylaPets(state)}
  const signature=JSON.stringify(['p','e'].map(k=>[state.actor[k].inv,state.actor[k].slots]));if(rootItems.userData.signature===signature)return;rootItems.userData.signature=signature;clearItems();hoverObject=null;chosenObject=null;
  const positions=[[-.95,.57],[.95,.57],[-.95,1.19],[.95,1.19],[-1.57,.88],[1.57,.88]],enemyPositions=[[-1.33,.55],[1.33,.55],[-1.33,1.19],[1.33,1.19],[-1.99,.87],[1.99,.87]];
  for(let side of ['p','e']){let items=state.actor[side].inv;items.forEach((id,index)=>{let o=id==='leyla'?leylaTag():makeProp(id),slot=state.actor[side].slots[index],xy=(side==='p'?positions:enemyPositions)[slot]||(side==='p'?positions:enemyPositions)[index];let x=xy[0],z=xy[1]*(side==='p'?1:-1);o.rotation.y=(side==='p'?.15:Math.PI-.15)+Math.sin(slot*2.7)*.15;rootItems.add(o);o.updateMatrixWorld(true);let bb=new T.Box3().setFromObject(o),size=bb.getSize(new T.Vector3()),scale=Math.min(1.60,.475/Math.max(size.x,size.z),.59/size.y);o.scale.multiplyScalar(scale);o.updateMatrixWorld(true);bb.setFromObject(o);let c=bb.getCenter(new T.Vector3());o.position.set(x-c.x,1.141-bb.min.y,z-c.z);o.userData.base=o.position.clone();o.userData.baseScale=o.scale.x;
@@ -2644,7 +2700,7 @@ function localAction(a,kind,arg,expected){
  }catch(e){console.error('Ammo transaction stopped',e);dropHeld(true);armed=false;busy=true;render();setModal('<h2>Проверка патронов</h2><p>Действие отменено до выстрела. Начните комнату заново.</p><div class="row"><button id="restart-ammo" class="btn primary">ПОВТОРИТЬ КОМНАТУ</button></div>','ammo-error');$('restart-ammo').onclick=()=>start(s.stage,demo);return null;}
 }
 function active(){return mode==='play'&&!busy&&!voiceGate.busy&&s&&!s.winner&&s.queue.length>0&&s.turn==='p'&&(!s.online||!!online?.matched)}
-function render(){if(!s)return;const chatEnabled=mode==='play'&&s.online&&!!online?.matched;$('chat-toggle').hidden=!chatEnabled;if(!chatEnabled)$('online-chat').hidden=true;game.classList.toggle('show-shortcuts',settings.shortcuts);game.classList.toggle('armed',armed);game.classList.toggle('busy',busy||voiceGate.busy);let p=s.actor.p,e=s.actor.e,c=CHAR[s.stage],ready=active(),rd=ROOMDATA[s.roomStage??s.stage];
+function render(){if(!s)return;const chatEnabled=mode==='play'&&s.online&&!!online?.matched;$('chat-toggle').hidden=!chatEnabled;if(!chatEnabled)$('online-chat').hidden=true;game.classList.toggle('show-shortcuts',settings.shortcuts);game.classList.toggle('armed',armed);game.classList.toggle('busy',busy||voiceGate.busy);let p=s.actor.p,e=s.actor.e,c=CHAR[s.stage],ready=active(),rd=roomPresentation(s);
  discardStaleAmmoFx();if(renderer)syncScene(s);
  $('game-title').textContent=rd.sub;$('room-label').textContent=s.online?'ОНЛАЙН · '+rd.sub.toUpperCase():String(s.stage+1).padStart(2,'0')+' / 05';$('progress').innerHTML=s.online?'':CHAR.map((x,j)=>'<i title="'+x.title+'" class="'+(j<s.stage?'done':j===s.stage?'current':'')+'"></i>').join('');
  $('health').textContent='Игрок '+p.hp+' из '+p.max+'; '+c.name+' '+e.hp+' из '+e.max;
@@ -2669,7 +2725,7 @@ function hideModal(){if(mode==='online-select')stopLobbyPresence();stopMenuChat(
 function portalMarkup(body,page){
  const selected=page.startsWith('online')?'online':page;
  const nav=(id,key,icon,label)=>'<button data-portal="'+key+'" class="stream-nav '+(selected===key?'portal-selected':'')+'" id="'+id+'"><span>'+icon+'</span>'+label+'</button>';
- return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.25</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+ return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.26</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
 }
 function bindPortalNav(back='menu'){
  const nav=page=>{if(mode==='online-wait'&&online)leaveOnline();if(page==='online')onlineMenu();else if(page==='settings')settingsPage(back);else if(page==='rules')rules(back);else showMenu(back==='play'||menuPaused)};
@@ -2677,7 +2733,7 @@ function bindPortalNav(back='menu'){
  panel.querySelectorAll('[data-portal-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.portalStage,true));
 }
 function menuMarkup(paused=false){return `<div class="stream-shell">
-<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.25</span></header>
+<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.26</span></header>
 <div class="stream-body">
 <aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
 ${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
@@ -2689,12 +2745,13 @@ ${checkpoint&&!paused?'<button id="continue" class="stream-nav stream-resume">�
 <aside class="stream-chat"><header><strong>Чат эфира</strong><span>Сюжетный</span></header><div id="stream-feed" class="stream-feed" role="log" aria-live="off"></div><footer><i></i> Зрители подключаются…</footer></aside>
 </div></div>`}
 const STREAM_CHAT_NAMES=['Darsi0_','sympt0mode','Fen_nixs','nekit_nekit01','arrrrrrrrimchik','Forgot2name','yankevich_cv','millerfound','oteua','Kawalicy','ila1in','GGJJI','jojablack','iki','brasovv','joopaa4ka','Amanakuemchik','dunduk112','getsspirit','depressedmode'];
-const STREAM_CHAT_TEXT=['👋','141','Глеб, запускай!','Что за игра?','Погнали','Я готов','Есть кто прошёл?','👋','Всем привет','Ну давай','Проверяем','Жду катсцену','Страшно уже','👋','Смотрим'];
+const STREAM_CHAT_TEXT=['👋','141','Глеб, запускай!','Что за игра?','Погнали','Я готов','Есть кто прошёл?','👋','Всем привет','Ну давай','Проверяем','Жду катсцену','Страшно уже','👋','Смотрим','Когда элден ринг?','139','лулумбоча придет?','газява','Лера Морфи','давай кукинг','додеп в кс ждем','бк в доте будет?'];
+function shuffledStreamText(rng=Math.random){const a=[...STREAM_CHAT_TEXT];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function shuffledStreamNames(rng=Math.random){const a=[...STREAM_CHAT_NAMES];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startMenuChat(){
- const feed=$('stream-feed');if(!feed)return;let names=shuffledStreamNames();
- const add=()=>{if(mode!=='menu'||!feed.isConnected){stopMenuChat();return}if(!names.length)names=shuffledStreamNames();
- const line=document.createElement('div'),nick=document.createElement('b'),msg=document.createElement('span'),name=names.shift();nick.textContent=name+':';nick.style.color=['#bb9aff','#78cba5','#f0b575','#92b5e9','#e494bd'][STREAM_CHAT_NAMES.indexOf(name)%5];msg.textContent=STREAM_CHAT_TEXT[Math.floor(Math.random()*STREAM_CHAT_TEXT.length)];line.append(nick,msg);feed.append(line);while(feed.children.length>24)feed.firstElementChild.remove();feed.scrollTop=feed.scrollHeight};
+ const feed=$('stream-feed');if(!feed)return;let names=shuffledStreamNames(),messages=shuffledStreamText();
+ const add=()=>{if(mode!=='menu'||!feed.isConnected){stopMenuChat();return}if(!names.length)names=shuffledStreamNames();if(!messages.length)messages=shuffledStreamText();
+ const line=document.createElement('div'),nick=document.createElement('b'),msg=document.createElement('span'),name=names.shift();nick.textContent=name+':';nick.style.color=['#bb9aff','#78cba5','#f0b575','#92b5e9','#e494bd'][STREAM_CHAT_NAMES.indexOf(name)%5];msg.textContent=messages.shift();line.append(nick,msg);feed.append(line);while(feed.children.length>24)feed.firstElementChild.remove();feed.scrollTop=feed.scrollHeight};
  for(let i=0;i<13;i++)add();menuChatTimer=setInterval(add,760)
 }
 function bindStreamFollow(){const btn=$('stream-follow'),preview=$('stream-preview');const update=()=>{btn.textContent=menuFollowed?'✓ Отписаться':'♡ Подписаться';btn.setAttribute('aria-pressed',String(menuFollowed))};update();btn.onclick=()=>{menuFollowed=!menuFollowed;update();if(!menuFollowed){preview.classList.remove('unfollow-scare');void preview.offsetWidth;preview.classList.add('unfollow-scare');setTimeout(()=>preview.classList.remove('unfollow-scare'),1680);sound('story-static');}else preview.classList.remove('unfollow-scare')}}
@@ -2708,7 +2765,7 @@ function rulesMarkup(){
  '<li>Здоровье, броня и блок отображаются на телевизоре. Осматривайтесь мышью или перетягиванием экрана.</li>'+
  '<li>Начало дуэли: по четыре предмета. При перезарядке каждой стороне независимо выдаётся один или два (50/50), максимум пять предметов на столе. При выдаче — не больше двух предметов прямого лечения одновременно.</li>'+
  '<li>Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li>'+
- '<li>У каждого противника свой набор. Последний предмет защищён от уничтожения. В онлайне оба игрока имеют по 5 HP и получают предметы выбранного персонажа.</li></ul>'+
+ '<li>У каждого противника свой набор. Последний предмет защищён от уничтожения. В онлайне оба игрока имеют по 5 HP и получают предметы выбранного персонажа. Все онлайн-дуэли проходят в общем секторе; тип оружия и набор предметов сохраняются.</li></ul>'+
  '<div class="rules-tabs" role="tablist">'+['игрока','Вити','Ростика','Альфредо','Нарека','Глеба'].map((name,i)=>'<button type="button" role="tab" aria-selected="'+(i===0)+'" data-rule-tab="'+i+'" class="btn '+(i===0?'primary':'')+'">Предметы '+name+'</button>').join('')+'</div><section class="rules-pane" data-rule-pane="0"><h3 class="section rules-label">ПРЕДМЕТЫ ИГРОКА</h3>'+itemList(COMMON)+'</section>'+heroItems+
  '<div class="row"><button id="back" class="btn primary">НАЗАД</button></div>';
 }
@@ -2956,7 +3013,7 @@ function paintLobby(data){
   name.textContent=safeOnlineName(p.name);status.textContent=p.status==='playing'?'В игре':p.status==='waiting'?'Ожидает':'В сети';status.className='presence-status '+p.status;room.textContent=p.room?'Комната #'+p.room.slice(0,8):'—';row.append(name,status,room);players.append(row)
  }
  rooms.replaceChildren();if(!data.rooms.length)rooms.textContent='Сейчас нет открытых дуэлей.';
- for(const r of data.rooms){if(!/^[a-f0-9]{16}$/.test(r.id)||!CHAR[r.stage]||!Array.isArray(r.players)||r.players.length!==2)continue;const row=document.createElement('div');row.className='lobby-room';const info=document.createElement('div'),title=document.createElement('b'),sub=document.createElement('small'),btn=document.createElement('button');title.textContent=CHAR[r.stage].room+' · #'+r.label;sub.textContent=r.players.map(p=>safeOnlineName(p.name)+' ('+(CHAR[p.char]?.name||'Игрок')+')').join(' — ');btn.className='btn primary';btn.textContent='▶ Смотреть';btn.onclick=()=>watchRoom(r.id);info.append(title,sub);row.append(info,btn);rooms.append(row)}
+ for(const r of data.rooms){if(!/^[a-f0-9]{16}$/.test(r.id)||!CHAR[r.stage]||!Array.isArray(r.players)||r.players.length!==2)continue;const row=document.createElement('div');row.className='lobby-room';const info=document.createElement('div'),title=document.createElement('b'),sub=document.createElement('small'),btn=document.createElement('button');title.textContent=ONLINE_ROOM.sub+' · #'+r.label;sub.textContent=r.players.map(p=>safeOnlineName(p.name)+' ('+(CHAR[p.char]?.name||'Игрок')+')').join(' — ');btn.className='btn primary';btn.textContent='▶ Смотреть';btn.onclick=()=>watchRoom(r.id);info.append(title,sub);row.append(info,btn);rooms.append(row)}
  lobbyData=data;
 }
 let lobbyData=null,spectator=null;

@@ -24,9 +24,15 @@ const markup=markupFor();
 for(const paused of [false,true]){const html=markup(paused);assert.equal((html.match(/id="online-btn"/g)||[]).length,1);assert(html.indexOf('id="online-btn"')<html.indexOf('class="roster"'))}
 for(const id of ['start','normal','hard','stream-follow','settings-menu','rules','stream-feed'])assert(markup().includes('id="'+id+'"'));
 assert(markup().includes('Смотреть трансляцию'));
-const shuffle=new Function(markupSrc+';return {shuffledStreamNames,STREAM_CHAT_NAMES}')();
+const shuffle=new Function(markupSrc+';return {shuffledStreamNames,STREAM_CHAT_NAMES,shuffledStreamText,STREAM_CHAT_TEXT}')();
 for(let i=0;i<100;i++){const a=shuffle.shuffledStreamNames();assert.equal(new Set(a).size,shuffle.STREAM_CHAT_NAMES.length);assert.deepEqual([...a].sort(),[...shuffle.STREAM_CHAT_NAMES].sort())}
 assert.notDeepEqual(shuffle.shuffledStreamNames(()=>0),shuffle.shuffledStreamNames(()=>.999));
+const viewerPhrases=['Когда элден ринг?','139','лулумбоча придет?','газява','Лера Морфи','давай кукинг','додеп в кс ждем','бк в доте будет?'];
+for(const msg of viewerPhrases)assert(shuffle.STREAM_CHAT_TEXT.includes(msg),'menu includes '+msg);
+for(let i=0;i<100;i++){const a=shuffle.shuffledStreamText();assert.deepEqual(a.sort(),[...shuffle.STREAM_CHAT_TEXT].sort())}
+assert.notDeepEqual(shuffle.shuffledStreamText(()=>0),shuffle.shuffledStreamText(()=>.999));
+console.log('PASS: all eight requested messages appear in every shuffled chat cycle.');
+
 assert(!/onlineUnlocked|secretDigits|141-online-unlocked/.test(code));
 for(const paused of [false,true])assert(!/stream-test|stream-code|ТЕСТ · НОВЫЙ ПРОЛОГ/.test(markup(paused)));
 assert(!/streamTestUnlocked|streamVersionTaps|processStreamMenuKey|STREAM_TEST_CODE|2361/.test(code));

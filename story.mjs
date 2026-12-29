@@ -193,9 +193,15 @@ export const STREAM_TIMING=Object.freeze({
 export const STREAM_PROLOGUE_DURATION=STREAM_TIMING.end;
 export const STREAM_CHAT=Object.freeze([
  {at:1200,name:'tanki_141',text:'Здарова, Глеб!'},
+ {at:3000,name:'Darsi0_',text:'Когда элден ринг?'},
  {at:5400,name:'nightowl',text:'Опять новая игра?'},
+ {at:8200,name:'sympt0mode',text:'139'},
+ {at:11100,name:'Fen_nixs',text:'лулумбоча придет?'},
  {at:13000,name:'vaflya',text:'А с телефона работает?'},
+ {at:14400,name:'nekit_nekit01',text:'газява'},
  {at:15700,name:'pixel_fox',text:'Давай показывай правила'},
+ {at:18300,name:'Forgot2name',text:'Лера Морфи'},
+ {at:20100,name:'GGJJI',text:'давай кукинг'},
  {at:22600,name:'tankist_141',text:'СТАРТ'},
  {at:23200,name:'nightowl',text:'старт'},
  {at:24700,name:'shum',text:'А если проиграю?'},
@@ -204,8 +210,10 @@ export const STREAM_CHAT=Object.freeze([
  {at:27700,name:'tanki_141',text:'СТАРТ'},
  {at:28800,name:'shum',text:'старт'},
  {at:30300,name:'nightowl',text:'Кого выберет?'},
+ {at:31300,name:'brasovv',text:'додеп в кс ждем'},
  {at:32000,name:'vaflya',text:'Ждуооо'},
  {at:34800,name:'pixel_fox',text:'О, кого-то нашло!'},
+ {at:36300,name:'iki',text:'бк в доте будет?'},
  {at:37000,name:'tanki_141',text:'Удачи!'},
  {at:52900,name:'nightowl',text:'Ну что, начинаем?'},
  {at:55200,name:'shum',text:'Погнали!'}
