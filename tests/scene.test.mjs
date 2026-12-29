@@ -61,7 +61,8 @@ for(let stage=0;stage<5;stage++){
   finishCharge();assert(mag.position.y===0&&weapon.visible,'reload resets');
  }
  if(stage===3){
-  for(const hard of [false,true]){s.hard=hard;chargeDisplay(2,2);const f=loadAnim.mortar;assert(f&&f.balls.length===4,'mortar uses four projectiles');assert(f.balls.every((b,i)=>b.userData.ammoVisualKind==='cannon'&&b.userData.shellType===(hard?null:i<2?1:0)),'mortar load shows composition only, neutral hardcore');
+  for(const hard of [false,true]){s.hard=hard;chargeDisplay(2,3);const f=loadAnim.mortar;assert(f&&f.balls.length===5,'mortar uses five projectiles');assert(f.balls.every((b,i)=>b.userData.ammoVisualKind==='cannon'&&b.userData.shellType===(hard?null:i<2?1:0)),'mortar load shows composition only, neutral hardcore');
+   if(!hard)assert(f.balls.every((b,i)=>b.children[0].material.color.getHex()===(i<2?0xde362f:0x6ab8ed)),'two red and three blue visible mesh colors');
    for(let j=0;j<64;j++){tickMortarReload(loadAnim.start+j/64*loadAnim.duration);assert(f.balls.filter(b=>b.visible).length<=1,'one cannonball enters mortar at once');finite(f.root)}
    finishCharge();assert(weapon.visible&&!f.root.parent,'mortar animation cleanup')
   }s.hard=false;
@@ -483,14 +484,14 @@ function closeHint(){}function log(v){slavikLog=v}
 function delayAfterVoice(fn){pendingSlavik=fn}function delay(fn){afterSlavik=fn}
 function route(){}function enemyTurn(){}
 s=initial(4);replenish(s);s.turn='e';s.actor.e.hp=3;s.actor.p.know[0]=s.queue[0];syncScene(s);
-const beforeSlavik=ammoSummary(s);assert(startSlavikHelp()&&busy&&shout==='Славик, помоги!','Slavik voice and action lock');
+const beforeSlavik=ammoSummary(s);assert(interact.includes(slavikRig.root)&&slavikRig.root.userData.interaction.type==='slavik','hover survives initial inventory sync');assert(interactionLabel(slavikRig.root.userData.interaction).includes('по просьбе Глеба Славик приходит на помощь и меняет предметы и патроны в дробовике'),'robot tooltip');const oldMonitor=monitorSignature;assert(startSlavikHelp()&&busy&&shout==='Славик, помоги!','Slavik voice and action lock');
 assert(slavikEvent.start===null&&!s.slavikUsed,'no early mutation');pendingSlavik();slavikEvent.start=0;
 tickSlavik(2599,seat(),forward());assert(!s.slavikUsed&&ammoSummary(s).revision===beforeSlavik.revision,'no mutation before hit');
 tickSlavik(2610,seat(),forward());assert(s.slavikUsed&&s.actor.p.know.every(v=>v===null)&&ammoSummary(s).revision===beforeSlavik.revision+1,'impact updates authoritative state');
-assert(tableRig.position.length()>0&&tableRig.position.equals(rootItems.position),'table and remaining items move together');assert(slavikLog.includes('проверки сброшены')&&soundCalls.filter(v=>v==='slavik-hit').length===1,'impact cue and knowledge notification');
+assert(interact.includes(slavikRig.root),'hover survives inventory replacements');assert(JSON.parse(monitorSignature)[8]===true&&monitorSignature!==oldMonitor,'monitor refreshes at the hit');assert(ammoStatusText(s,null,slavikEvent.hit)==='ОСТАЛОСЬ: '+beforeSlavik.hot+' БОЕВ. · '+beforeSlavik.blank+' ХОЛ. · ПЕРЕМЕШАНЫ','HUD reflects the real unchanged composition and shuffle');assert(tableRig.position.length()>0&&tableRig.position.equals(rootItems.position),'table and remaining items move together');assert(slavikLog.includes('проверки сброшены')&&soundCalls.filter(v=>v==='slavik-hit').length===1,'impact cue and knowledge notification');
 tickSlavik(2700,seat(),forward());assert(ammoSummary(s).revision===beforeSlavik.revision+1&&soundCalls.filter(v=>v==='slavik-hit').length===1,'impact never repeats');
 tickSlavik(5400,seat(),forward());assert(!slavikEvent&&afterSlavik===enemyTurn&&rob.root.position.equals(SLAVIK_HOME)&&tableRig.position.length()===0&&rootItems.position.length()===0,'restored scene and resumed enemy turn');
-assert(!startSlavikHelp(),'no second help');
+assert(!startSlavikHelp(),'no second help');assert(JSON.parse(monitorSignature)[8]===false,'monitor shuffle notification clears');
 // Exact reported two-shell scenario after a real shuffle and a new camera inspection.
 for(const last of [0,1]){
  s=initial(4);s.queue=[1-last,last];s.actor.p.know=[null,null];s.actor.e.know=[null,null];s.actor.p.inv=['mirror'];s.actor.p.slots=[0];s.turn='p';syncScene(s);

@@ -120,3 +120,8 @@ for(const health of [4,5]){
  assert(ui.active());
 }
 console.log('PASS: actual client item handler permits lens then med after animation; full health preserves med.');
+
+// The reload overlay has its own high-specificity selector. Every color must override it, including hardcore.
+const css=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+for(const kind of ['mortar','rifle'])for(const state of ['blank','unknown'])assert(css.includes('.game.rifle-reload .cinema-shells .shell.ammo-'+kind+'.'+state+'{'),'reload-specific color override '+kind+' '+state);
+console.log('PASS: reload CSS preserves live, blank and unknown colors.');
