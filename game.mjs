@@ -1,8 +1,8 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.22";
-import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.22";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.23";
+import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.23";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell,certainShellAt,inspectionProof,proofCurrent,sameAmmo} from './rules.mjs?v=7.5.20';
@@ -786,7 +786,7 @@ function buildRoom(i,enemyIndex=i){clearSlavik();slavikRig=null;tableRig=null;gl
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
  roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
- monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=-.12;room.add(weapon);register(weapon,{type:'weapon'});
+ monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=weaponKind==='cannon'?Math.PI-.28:-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
 }
@@ -1183,7 +1183,7 @@ function objectFx(side,r){if(!r||!effectGroup)return 0;if(r.id==='mirror'&&side=
    // Only the confirmed rules result sets shell color. Keep the weapon at its table position.
    f.chamber=true;weapon.updateWorldMatrix(true,true);
    const bounds=new T.Box3().setFromObject(weapon);
-   const anchor=weapon.localToWorld(new T.Vector3(weaponKind==='sniper'?.12:0,weaponKind==='cannon'?.38:.24,.12));g.position.copy(anchor);g.rotation.y=weapon.rotation.y;
+   const anchor=weapon.localToWorld(weaponKind==='cannon'?new T.Vector3(...weapon.userData.muzzle):new T.Vector3(weaponKind==='sniper'?.12:0,.24,.12));g.position.copy(anchor);g.rotation.y=weaponKind==='cannon'?0:weapon.rotation.y;
    f.shell=fxShell(g,r.reveals?.[0]??null);f.shell.scale.setScalar(.85);f.shell.position.y=-.045;
    f.tool=prop('lens',.25,.04,.05);f.tool.rotation.set(-.35,0,0);f.tool.scale.setScalar(.82);
    f.label=textPlate('СЛЕДУЮЩИЙ: '+shellName(r.reveals?.[0]),0,.33,.09);
@@ -1345,7 +1345,7 @@ function syncScene(state){if(!state||!renderer)return;let rs=state.roomStage??st
 function chargeDisplay(hot,blank){if(!effectGroup)return;loadAnim={start:performance.now(),duration:1700};if(weaponKind==='cannon'){weapon.visible=true;const root=group(effectGroup);const total=hot+blank;loadAnim.mortar={root,balls:Array.from({length:total},(_,j)=>fxShell(root,s.hard?null:j<hot?1:0,'cannon'))};loadAnim.mortar.balls.forEach(b=>b.visible=false);game.classList.add('rifle-reload');tickMortarReload(loadAnim.start);return}if(weaponKind==='rifle'){weapon.visible=true;loadAnim.rifle={model:weapon,mag:weapon.getObjectByName('RifleMagazine')};game.classList.add('rifle-reload');return}let tray=group(effectGroup,0,1.16,.0);tray.userData.temp=true;bevel(tray,1.45,.09,.43,.015,BLACK(),0,.035,0);let total=hot+blank;for(let j=0;j<total;j++){let v=s.hard?null:j<hot?1:0,gg=fxShell(tray,v);gg.position.set((j-(total-1)/2)*.15,.095+.05*Math.sin(j),0);gg.userData.capsule=true;}loadAnim.tray=tray;weapon.visible=false}
 function tickRifleReload(now){const f=loadAnim?.rifle;if(!f)return;const t=T.MathUtils.clamp((now-loadAnim.start)/loadAnim.duration,0,1),arc=settings.motion?Math.sin(Math.PI*t):0,press=T.MathUtils.smoothstep(t,.23,.47)*(1-T.MathUtils.smoothstep(t,.52,.79));f.model.rotation.set(0,-.12-.72*arc,-.12*arc);if(f.mag)f.mag.position.y=-.063*press;f.model.position.y=0;f.model.updateMatrixWorld(true);f.model.position.y=1.145-new T.Box3().setFromObject(f.model).min.y;}
 function tickMortarReload(now){const f=loadAnim?.mortar;if(!f)return;const t=T.MathUtils.clamp((now-loadAnim.start)/loadAnim.duration,0,1),m=weapon.localToWorld(new T.Vector3(...weapon.userData.muzzle)),axis=new T.Vector3(...weapon.userData.ammoAxis).applyQuaternion(weapon.getWorldQuaternion(new T.Quaternion()));for(let i=0;i<f.balls.length;i++){const u=t*f.balls.length-i,b=f.balls[i];b.visible=u>=0&&u<.96;b.position.copy(effectGroup.worldToLocal(m.clone().addScaledVector(axis,.48-.58*T.MathUtils.smoothstep(u,0,.94))))}}
-function finishCharge(){if(loadAnim?.mortar)effectGroup.remove(loadAnim.mortar.root);if(loadAnim?.rifle||loadAnim?.mortar)game.classList.remove('rifle-reload');if(loadAnim?.tray)effectGroup.remove(loadAnim.tray);if(loadAnim?.rifle?.mag)loadAnim.rifle.mag.position.y=0;loadAnim=null;if(weapon){weapon.visible=true;weapon.rotation.set(0,-.12,0);weapon.position.set(0,weaponHomeY,0)}}
+function finishCharge(){if(loadAnim?.mortar)effectGroup.remove(loadAnim.mortar.root);if(loadAnim?.rifle||loadAnim?.mortar)game.classList.remove('rifle-reload');if(loadAnim?.tray)effectGroup.remove(loadAnim.tray);if(loadAnim?.rifle?.mag)loadAnim.rifle.mag.position.y=0;loadAnim=null;if(weapon){weapon.visible=true;weapon.rotation.set(0,weaponKind==='cannon'?Math.PI-.28:-.12,0);weapon.position.set(0,weaponHomeY,0)}}
 function animateItem(side,id,index=-1){
  if(side==='p'){useHeld(id);return}
  if(id==='leyla'){leylaPet=leylaPets.filter(p=>p.visible).at(-1)||leylaPet;if(leylaPet)leylaPet.rotation.z=-.12;return}
@@ -1764,7 +1764,7 @@ function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.
  if(opponent){opponent.position.x=0;opponent.position.z=-1.87;opponent.rotation.z=0;opponent.position.y=1.10+Math.sin(animTime*1.35)*.012*motion;opponent.rotation.y=Math.sin(animTime*.6)*.021*motion;headPivot.rotation.x=Math.sin(animTime*1.23)*.028*motion;headPivot.rotation.z=Math.sin(animTime*.69)*.025*motion;restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);
  if(sceneMode==='enemy'){headPivot.rotation.x=-.10;opponent.rotation.x=.025}else opponent.rotation.x=0;
  updateEnemyItem(now);
- if(weapon&&!loadAnim){weapon.visible=!(held?.type==='weapon')&&!(shotAnim?.side==='p');weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,-.12,0);}
+ if(weapon&&!loadAnim){weapon.visible=!(held?.type==='weapon')&&!(shotAnim?.side==='p');weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,weaponKind==='cannon'?Math.PI-.28:-.12,0);}
 
  if(loadAnim?.rifle)tickRifleReload(now);if(loadAnim?.mortar)tickMortarReload(now);
  if(shotAnim){let hit=updateShotFx(now);if(hit){cpos.x+=Math.sin(now*.067)*hit*.045*motion;cpos.y+=hit*.026*motion;if(shotAnim?.target==='e')headPivot.rotation.x+=hit*.14*motion}}
@@ -2497,7 +2497,7 @@ function hideModal(){if(mode==='online-select')stopLobbyPresence();stopMenuChat(
 function portalMarkup(body,page){
  const selected=page.startsWith('online')?'online':page;
  const nav=(id,key,icon,label)=>'<button data-portal="'+key+'" class="stream-nav '+(selected===key?'portal-selected':'')+'" id="'+id+'"><span>'+icon+'</span>'+label+'</button>';
- return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.22</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+ return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.23</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
 }
 function bindPortalNav(back='menu'){
  const nav=page=>{if(mode==='online-wait'&&online)leaveOnline();if(page==='online')onlineMenu();else if(page==='settings')settingsPage(back);else if(page==='rules')rules(back);else showMenu(back==='play'||menuPaused)};
@@ -2505,7 +2505,7 @@ function bindPortalNav(back='menu'){
  panel.querySelectorAll('[data-portal-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.portalStage,true));
 }
 function menuMarkup(paused=false){return `<div class="stream-shell">
-<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.22</span></header>
+<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.23</span></header>
 <div class="stream-body">
 <aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
 ${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
@@ -2537,7 +2537,7 @@ function rulesMarkup(){
  '<li>Начало дуэли: по четыре предмета. При перезарядке каждой стороне независимо выдаётся один или два (50/50), максимум пять предметов на столе. При выдаче — не больше двух предметов прямого лечения одновременно.</li>'+
  '<li>Один предмет за ход. Лупа — исключение: сначала можно применить лупу, затем ещё один предмет. Холостой по себе не обновляет лимит предметов. Изучите предмет нажатием, примените кнопкой или F.</li>'+
  '<li>У каждого противника свой набор. Последний предмет защищён от уничтожения. В онлайне оба игрока имеют по 5 HP и получают предметы выбранного персонажа.</li></ul>'+
- '<div class="rules-tabs" role="tablist">'+['Игрок',...CHAR.map(c=>c.name)].map((name,i)=>'<button type="button" role="tab" aria-selected="'+(i===0)+'" data-rule-tab="'+i+'" class="btn '+(i===0?'primary':'')+'">Предметы '+name+'</button>').join('')+'</div><section class="rules-pane" data-rule-pane="0"><h3 class="section rules-label">ПРЕДМЕТЫ ИГРОКА</h3>'+itemList(COMMON)+'</section>'+heroItems+
+ '<div class="rules-tabs" role="tablist">'+['игрока','Вити','Ростика','Альфредо','Нарека','Глеба'].map((name,i)=>'<button type="button" role="tab" aria-selected="'+(i===0)+'" data-rule-tab="'+i+'" class="btn '+(i===0?'primary':'')+'">Предметы '+name+'</button>').join('')+'</div><section class="rules-pane" data-rule-pane="0"><h3 class="section rules-label">ПРЕДМЕТЫ ИГРОКА</h3>'+itemList(COMMON)+'</section>'+heroItems+
  '<div class="row"><button id="back" class="btn primary">НАЗАД</button></div>';
 }
 function rules(back='play'){

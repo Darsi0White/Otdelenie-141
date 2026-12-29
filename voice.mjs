@@ -152,7 +152,7 @@ export function createVoicePlayer(makeAudio=url=>new Audio(url),onSpeaking=()=>{
  }
  for(const [key,file] of Object.entries(FILES)){
   try{
-   const a=makeAudio('./assets/'+file+'?v=7.5.22');a.preload='auto';clips[key]=a;
+   const a=makeAudio('./assets/'+file+'?v=7.5.23');a.preload='auto';clips[key]=a;
    const finish=()=>{if(active===a){++serial;if(timer!==null){clearTimeout(timer);timer=null}active=null;setSpeaking(false)}};
    a.addEventListener('ended',finish);
    a.addEventListener('error',finish);
@@ -228,7 +228,7 @@ export function createPhoneSpeaker(api=globalThis.speechSynthesis,onSpeaking=()=
  if(makeAudio){
   const files=['phone-remote.mp3','phone-unavailable.mp3','rostik-phone.mp3','rostik-phone-2.mp3'];
   for(let n=1;n<=8;n++)for(const type of [0,1])files.push('phone-'+n+'-'+type+'.mp3');
-  for(const file of files)try{const a=makeAudio('./assets/'+file+(file.startsWith('rostik-phone')?'?v=7.5.22':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
+  for(const file of files)try{const a=makeAudio('./assets/'+file+(file.startsWith('rostik-phone')?'?v=7.5.23':'?v=7.4.18'));a.preload='auto';clips.set(file,a)}catch{}
  }
  function playAnswer(text,file){
    const audio=clips.get(file);
