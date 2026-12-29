@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,56);
+assert.equal(clips.length,64);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -265,3 +265,5 @@ for(let p=0;p<5;p++)for(let e=0;e<5;e++)for(const winner of ['p','e']){
  }
 }
 console.log('PASS: both online seat entry and outcome cues for all 25 character pairs.');
+
+for(const id of ["fireball","sparky","iceSpirit","elite"]){for(const side of ["p","e"]){const state={stage:3,online:true,localChar:3};for(const [rng,i] of [[()=>.49,1],[()=>.5,2]]){const key="narek-"+id.toLowerCase()+"-"+i;assert.equal(narekVoiceCue(state,"item",side,id,rng),key);assert(fs.statSync(new URL("../assets/"+key+".mp3",import.meta.url)).size>1000)}}}

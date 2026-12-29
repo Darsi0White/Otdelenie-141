@@ -25,7 +25,7 @@ const FILES=Object.freeze({
  'gleb-helmet-2':'gleb-helmet-2.mp3',
  'gleb-med-2':'gleb-med-2.mp3','gleb-slavik':'gleb-slavik.mp3',
 
- 'narek-entry':'narek-entry.mp3','narek-uga':'narek-uga.mp3',
+ 'narek-fireball-1':'narek-fireball-1.mp3','narek-fireball-2':'narek-fireball-2.mp3','narek-sparky-1':'narek-sparky-1.mp3','narek-sparky-2':'narek-sparky-2.mp3','narek-icespirit-1':'narek-icespirit-1.mp3','narek-icespirit-2':'narek-icespirit-2.mp3','narek-elite-1':'narek-elite-1.mp3','narek-elite-2':'narek-elite-2.mp3','narek-entry':'narek-entry.mp3','narek-uga':'narek-uga.mp3',
  'narek-win':'narek-win.mp3','narek-loss':'narek-loss.mp3',
  'narek-win-2':'narek-win-2.mp3','narek-loss-2':'narek-loss-2.mp3','narek-king':'narek-king.mp3','story-command':'story-command.mp3',
  'story-player-wake':'story-player-wake.mp3','story-player-hear':'story-player-hear.mp3'
@@ -105,7 +105,7 @@ export function narekVoiceCue(state,event,side,id,rng=Math.random){
  const opponent=state.stage===3,local=!!state.online&&state.localChar===3;
  if(event==='entry')return opponent?'narek-entry':null;
  const actorIsNarek=(side==='e'&&opponent)||(side==='p'&&local);
- if(event==='item')return actorIsNarek?({uga:'narek-uga',king:'narek-king'}[id]||null):null;
+ if(event==='item'){if(!actorIsNarek)return null;if(['fireball','sparky','iceSpirit','elite'].includes(id))return 'narek-'+id.toLowerCase()+'-'+(rng()<.5?'1':'2');return {uga:'narek-uga',king:'narek-king'}[id]||null;}
  if(event==='outcome'&&['p','e'].includes(state.winner)){
   if(opponent)return (state.winner==='e'?'narek-win':'narek-loss')+(rng()<.5?'':'-2');
   if(local)return (state.winner==='p'?'narek-win':'narek-loss')+(rng()<.5?'':'-2');

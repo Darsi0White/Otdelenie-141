@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes,createHash,randomInt} from 'node:crypto';
-import {initialOnline,replenish,usable,item,shot,other,CHAR,ammoSummary,checkedAction,BUILD_VERSION,AMMO_PROTOCOL} from './rules.mjs';
+import {initialOnline,replenish,usable,item,shot,other,CHAR,ammoSummary,checkedAction,sparkyStrike,BUILD_VERSION,AMMO_PROTOCOL} from './rules.mjs';
 import {identify,playerName} from './online-identity.mjs';
 const rulesSha256=createHash('sha256').update(readFileSync(new URL('./rules.mjs',import.meta.url))).digest('hex');
 const token=()=>randomBytes(24).toString('hex');
@@ -38,7 +38,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
  }
  // Explicit allowlist for the public post-action snapshot, including no private inspection data.
  function publicWatchState(v){
-  const actor={};for(const k of ['p','e']){const a=v.actor[k];actor[k]={hp:a.hp,max:a.max,shield:a.shield,armorId:a.armorId,boost:a.boost,boostId:a.boostId,block:a.block,usedLens:a.usedLens,usedItem:a.usedItem,slavikUsed:!!a.slavikUsed,inv:a.inv.slice(),slots:a.slots.slice(),know:v.queue.map(()=>null)}}
+  const actor={};for(const k of ['p','e']){const a=v.actor[k];actor[k]={hp:a.hp,max:a.max,shield:a.shield,armorId:a.armorId,boost:a.boost,boostId:a.boostId,block:a.block,usedLens:a.usedLens,usedItem:a.usedItem,slavikUsed:!!a.slavikUsed,sparkCharge:a.sparkCharge??null,frozenSlot:a.frozenSlot??null,inv:a.inv.slice(),slots:a.slots.slice(),know:v.queue.map(()=>null)}}
   return {stage:v.stage,roomStage:v.roomStage,localChar:v.localChar,online:true,hard:v.hard,cycle:v.cycle,queue:v.queue.map(()=>null),ammo:{...v.ammo},initialCounts:v.initialCounts.slice(),turn:v.turn,winner:v.winner,actor};
  }
  function spectatorView(m,after){
@@ -46,8 +46,8 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   // Initial connection needs only the current snapshot, not historical action data.
   const events=m.events.p.filter(e=>e.revision>after).map(e=>{
    const base={revision:e.revision,kind:e.kind,actor:e.actor,publicAfter:publicWatchState(e.state)};
-   if(e.kind==='slavik')return {...base,result:e.result};
-   if(e.kind==='item')return {...base,item:e.result.id,itemIndex:e.index};
+   if(e.kind==='slavik'||e.kind==='spark')return {...base,result:e.result};
+   if(e.kind==='item')return {...base,item:e.result.id,itemIndex:e.index,...(['fireball','sparky','duplicate','iceSpirit','elite','uga','king'].includes(e.result.id)?{cardChanged:e.result.changed}: {})};
    if(e.kind==='shot')return {...base,target:e.result.target,v:e.result.v,loss:e.result.loss,boostId:e.result.boostId,winner:e.result.winner};
    return base;
   });
@@ -58,7 +58,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   for(const seat of ['p','e']){
    let r=structuredClone(result);
    if(kind==='item'&&actor!==seat&&r.reveals?.length){r.reveals=[];r.positions=[];r.changed=[];r.msg='Соперник проверил патрон.'}
-   if(kind==='shot'){r.actor=own(r.actor,seat);r.target=own(r.target,seat);r.winner=own(r.winner,seat)}
+   if(kind==='shot'||kind==='spark'){r.actor=own(r.actor,seat);r.target=own(r.target,seat);r.winner=own(r.winner,seat)}
    m.events[seat].push({revision,kind,actor:own(actor,seat),index,result:r,state:playerView(m.s,seat)});
   }
  }
@@ -178,6 +178,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
    if(data.kind==='slavik')tx=checkedAction(m.s,seat,'slavik',null,rng);
    if(!tx)return send(422,{error:'invalid-action'});
    m.s=tx.state;const r=tx.result;p.lastAction=data.actionId;record(m,data.kind,seat,r,data.kind==='item'?data.index:undefined);
+   const spark=sparkyStrike(m.s);if(spark){m.s=spark.state;record(m,'spark',spark.result.actor,spark.result)}
    if(!m.s.winner&&!m.s.queue.length)record(m,'load',null,replenish(m.s,rng));
    return send(200,snapshot(p,data.revision));
   }catch(err){console.error('request error',err.message);return send(500,{error:'server'})}

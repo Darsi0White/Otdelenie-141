@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initial,initialOnline,other,ONLINE_HP,replenish,usable,item,shot,aiItem,aiTarget,COMMON,CHAR,ITEMS,addItem,odds,cap,HEAL_CAP,ammoSummary,ammoSnapshot,validShot,validItem,checkedAction} from '../rules.mjs';
+import {initial,initialOnline,other,ONLINE_HP,replenish,usable,item,shot,aiItem,aiTarget,COMMON,CHAR,ITEMS,addItem,odds,cap,HEAL_CAP,ammoSummary,ammoSnapshot,validShot,validItem,checkedAction,sparkyStrike} from '../rules.mjs';
 let tests=0;function check(fn){fn();tests++}
 function rng(seed){return()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)}
 function fixture(a='p',inv=[],queue=[1,0,1],stage=3){let s=initial(stage);s.turn=a;s.queue=queue.slice();s.belief=[queue.slice()];for(let k of ['p','e'])s.actor[k].know=queue.map(()=>null);inv.forEach(id=>addItem(s.actor[a],id,rng(13)));return s}
@@ -44,10 +44,11 @@ for(let stage=0;stage<5;stage++)for(let n=0;n<1500;n++){
  if(stage===1){vape+=s.actor.e.inv.filter(x=>x==='vape').length;rostikDraws+=4}
  let j=0;
  while(!s.winner&&j++<1000){
+  const spark=sparkyStrike(s);if(spark){Object.assign(s,spark.state);actions++;if(s.winner)break}
   let a=s.turn,i=aiItem(s,a,rand),itemsUsed=0;while(i>=0&&itemsUsed<2){assert(usable(s,a,i));let r=item(s,a,i,rand);assert(r.id==='lens'?s.actor[a].usedLens:s.actor[a].usedItem);itemsUsed++;actions++;i=aiItem(s,a,rand)}assert.equal(i,-1);
   if(s.queue.length){let r=shot(s,a,aiTarget(s,a,rand),);assert(r);actions++}
   if(!s.queue.length&&!s.winner){let before={p:s.actor.p.inv.length,e:s.actor.e.inv.length};replenish(s,rand);loads++;for(let k of ['p','e']){let delta=s.actor[k].inv.length-before[k];assert(delta>=0&&delta<=2);if(before[k]<=3)distribution[delta]++}}
-  assert(s.actor.p.inv.every(id=>COMMON.includes(id)));assert(s.actor.e.inv.every(id=>CHAR[stage].pool.includes(id)||(stage===2&&['plate','mirror','token'].includes(id))));
+  assert(s.actor.p.inv.every(id=>COMMON.includes(id)));assert(s.actor.e.inv.every(id=>CHAR[stage].pool.includes(id)||(stage===3&&ITEMS[id])||(stage===2&&['plate','mirror','token'].includes(id))));
   for(let k of ['p','e']){let x=s.actor[k];assert(x.inv.length<=cap);assert(x.inv.filter(id=>ITEMS[id].kind==='heal').length<=HEAL_CAP);assert(x.inv.filter(id=>id==='rocket').length<=1);assert(x.slots.length===x.inv.length&&new Set(x.slots).size===x.slots.length);assert(x.hp>=0&&x.hp<=x.max);assert(x.shield===0||x.shield===1);assert(x.know.length===s.queue.length);for(let z=0;z<x.know.length;z++)assert(x.know[z]===null||x.know[z]===s.queue[z]);assert(s.belief.some(q=>q.join('')===s.queue.join('')))}
  }
  if(s.winner){allFinish++;wins[stage][s.winner==='p'?0:1]++}else wins[stage][2]++;

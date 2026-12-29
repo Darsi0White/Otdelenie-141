@@ -82,7 +82,7 @@ const ruleMarkupSrc=code.slice(code.indexOf('function rulesMarkup('),code.indexO
 const displayItems=structuredClone(ITEMS);
 const reference=new Function('CHAR','COMMON','ITEMS',ruleAliasSrc+'\n'+ruleMarkupSrc+'\nreturn rulesMarkup()')(ruleChars,COMMON,displayItems);
 const allIds=[...COMMON,...ruleChars.flatMap(c=>c.pool)];
-assert.equal(new Set(allIds).size,23);
+assert.equal(new Set(allIds).size,28);
 for(const id of allIds){
  const entry='<li><b>'+displayItems[id].name+'</b> — '+displayItems[id].desc+'</li>';
  assert.equal(reference.split(entry).length-1,1,'missing or duplicated '+id);
@@ -95,11 +95,11 @@ for(const c of ruleChars){
 assert(reference.includes('Айфон')&&!reference.includes('<b>Вейп</b>'));
 assert(reference.includes('45%')&&reference.includes('35%')&&reference.includes('20%')&&reference.includes('80%'));
 assert(reference.includes('id="rules-back-top"')&&reference.includes('id="back"'));
-console.log('PASS: rules list all 23 current items with correct names, effects and opponent pools; two back buttons.');
+console.log('PASS: rules list all 28 current items with correct names, effects and opponent pools; two back buttons.');
 
 const allowanceSrc=code.slice(code.indexOf('function lensAllowance('),code.indexOf('let musicCtx'));
 const lensState={actor:{p:{inv:['med','power'],hp:4,max:5,usedLens:true,usedItem:false},e:{inv:[]}},turn:'p',winner:null};
-const lensUi=new Function('s','ITEMS',allowanceSrc+'\nreturn {lensAllowance,itemUnavailable}')(lensState,ITEMS);
+const lensUi=new Function('s','ITEMS','isFrozen',allowanceSrc+'\nreturn {lensAllowance,itemUnavailable}')(lensState,ITEMS,()=>false);
 assert.equal(lensUi.lensAllowance(lensState,true),'ПОСЛЕ ЛУПЫ · ЕЩЁ 1 ПРЕДМЕТ');
 assert.equal(lensUi.lensAllowance(lensState,false),'ПОСЛЕ АНИМАЦИИ · ЕЩЁ 1 ПРЕДМЕТ');
 lensState.actor.p.hp=5;assert.equal(lensUi.itemUnavailable(0),'Здоровье уже полное. Аптечка не расходуется.');

@@ -324,3 +324,8 @@
 
 ### 7.5.30
 Online Gleb: independent robot per seat; optional once-per-match ability on own turn at 1–3 HP. Server commits one audited shuffle and same-size item replacement using both selected characters' pools. Clients and spectators replay the same event at the table strike, with both players' private inspection knowledge cleared. Online Alfredo: two independent shoulder dogs per seat; local camera shoulder pets and spectator dog flight. Chat spelling updates. Protocol 5.
+
+### 7.5.31
+- Ровная сетка портретов и повышенное адаптивное разрешение WebGL.
+- Карты Нарека и пять новых эффектов: усилитель, заряд, копирование, заморозка и лечение.
+- Авторитетное событие разряда синхронизируется у двух игроков и у зрителей; озвучки по 50/50.

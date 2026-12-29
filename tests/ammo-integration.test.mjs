@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initial,replenish,checkedAction,ammoSnapshot,validItem,validShot,auditAmmo,ITEMS,usable,ammoSummary,other,aiItem,aiTarget} from '../rules.mjs';
+import {initial,replenish,checkedAction,ammoSnapshot,validItem,validShot,auditAmmo,ITEMS,usable,ammoSummary,other,aiItem,aiTarget,sparkyStrike} from '../rules.mjs';
 function rng(seed){return()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)}
 function fixture(q){let s=initial(0);s.queue=q.slice();s.initialCounts=[q.filter(v=>v===1).length,q.filter(v=>v===0).length];s.ammoAudit={loaded:q.slice(),events:[]};s.belief=[q.slice()];s.cycle=1;s.ammoRevision=1;for(let a of ['p','e']){s.actor[a].hp=s.actor[a].max=20;s.actor[a].know=q.map(()=>null)}return s}
 let rounds=0,shots=0,items=0;
@@ -18,6 +18,7 @@ for(let bits=0;bits<64;bits++){
 for(let stage=0;stage<5;stage++)for(let seed=1;seed<=250;seed++){
  let random=rng(seed),s=initial(stage,seed%2===0);replenish(s,random);
  for(let turn=0;turn<30&&!s.winner;turn++){
+  const spark=sparkyStrike(s);if(spark){s=spark.state;if(s.winner)break}
   if(!s.queue.length)replenish(s,random);
   let a=s.turn,i=aiItem(s,a,random);
   if(i>=0){let t=checkedAction(s,a,'item',i,random);assert(t);s=t.state;items++}
