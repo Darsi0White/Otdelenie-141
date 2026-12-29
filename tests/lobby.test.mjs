@@ -20,6 +20,11 @@ try{
  const item=view.state.actor.p.inv.findIndex((id,i)=>['lens','mirror','vape'].includes(id)&&usable(view.state,'p',i));
  if(item>=0){const r=await request('/api/action',{kind:'item',index:item,revision:view.revision,ammoRevision:view.state.ammo.revision,knownChamber:null,actionId:'check'},owner.token);assert.equal(r.http,200);watch=await request('/api/watch?room='+room+'&after=0');assert(watch.state.actor.p.know.every(v=>v===null)&&watch.state.actor.e.know.every(v=>v===null));assert(watch.events.every(e=>!('result' in e)&&!('state' in e)&&!('reveals' in e)));view=r}
  const r=await request('/api/action',{kind:'shot',target:'e',revision:view.revision,ammoRevision:view.state.ammo.revision,knownChamber:view.state.actor.p.know[0]??null,actionId:'shot'},owner.token);assert.equal(r.http,200);watch=await request('/api/watch?room='+room+'&after=1');assert(watch.events.some(e=>e.kind==='shot'&&[0,1].includes(e.v)));
+ for(const e of watch.events){const v=e.publicAfter;assert(validAmmoView(v));assert(v.queue.every(x=>x===null));for(const side of ['p','e']){assert(v.actor[side].know.every(x=>x===null));assert(!('belief' in v.actor[side]));}assert(!('result' in e)&&!('reveals' in e));}
+ const gg1=await request('/api/join',{char:4,profileKey:'6'.repeat(64),presenceId:'6'.repeat(32)}),gg2=await request('/api/join',{char:4,profileKey:'7'.repeat(64),presenceId:'7'.repeat(32)});assert.equal(gg2.http,200);
+ const gg=await request('/api/state',undefined,gg1.token);assert.equal(gg.state.localChar,4);assert.equal(gg.state.stage,4);assert.equal(gg.state.actor.p.hp,5);assert.equal(gg.state.actor.e.hp,5);assert(!('slavikUsed' in gg.state));
+ const ggRoom=(await request('/api/lobby')).rooms.find(r=>r.label===gg2.room);assert(ggRoom);const gw=await request('/api/watch?room='+ggRoom.id);assert(gw.players.every(p=>p.char===4));assert(gw.events.every(e=>['load','item','shot'].includes(e.kind)));
+ 
  time+=46_000;const stale=await request('/api/lobby');assert.equal(stale.players.length,0);assert.equal(stale.rooms.length,0);
  console.log('PASS: real presence, public live rooms, observer read-only projection, private rooms excluded, hidden knowledge and credentials never returned, expired presence removed.');
 }finally{await new Promise(r=>server.close(r))}

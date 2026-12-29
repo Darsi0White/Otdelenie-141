@@ -36,12 +36,17 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   }
   return {onlineCount:onlineCount(),players:[...players.values()].sort((a,b)=>a.name.localeCompare(b.name)),rooms};
  }
+ // Explicit allowlist for the public post-action snapshot, including no private inspection data.
+ function publicWatchState(v){
+  const actor={};for(const k of ['p','e']){const a=v.actor[k];actor[k]={hp:a.hp,max:a.max,shield:a.shield,armorId:a.armorId,boost:a.boost,boostId:a.boostId,block:a.block,usedLens:a.usedLens,usedItem:a.usedItem,inv:a.inv.slice(),slots:a.slots.slice(),know:v.queue.map(()=>null)}}
+  return {stage:v.stage,roomStage:v.roomStage,localChar:v.localChar,online:true,hard:v.hard,cycle:v.cycle,queue:v.queue.map(()=>null),ammo:{...v.ammo},initialCounts:v.initialCounts.slice(),turn:v.turn,winner:v.winner,actor};
+ }
  function spectatorView(m,after){
-  const state=playerView(m.s,'p');state.actor.p.know=state.queue.map(()=>null);
+  const state=publicWatchState(playerView(m.s,'p'));
+  // Initial connection needs only the current snapshot, not historical action data.
   const events=m.events.p.filter(e=>e.revision>after).map(e=>{
-   const base={revision:e.revision,kind:e.kind,actor:e.actor};
-   // Never include reveal results, chat, credentials, or either player's private knowledge.
-   if(e.kind==='item')return {...base,item:e.result.id};
+   const base={revision:e.revision,kind:e.kind,actor:e.actor,publicAfter:publicWatchState(e.state)};
+   if(e.kind==='item')return {...base,item:e.result.id,itemIndex:e.index};
    if(e.kind==='shot')return {...base,target:e.result.target,v:e.result.v,loss:e.result.loss,boostId:e.result.boostId,winner:e.result.winner};
    return base;
   });
@@ -107,7 +112,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   if(origin&&!origins.has(origin))return send(403,{error:'origin'});
   if(req.method==='OPTIONS'){res.writeHead(204,headers);return res.end()}
   const u=new URL(req.url,'http://localhost');
-  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256,onlineVersion:2,names:'numeric-auto',lobbyVersion:1});
+  if(u.pathname==='/healthz')return send(200,{ok:true,version:BUILD_VERSION,protocol:AMMO_PROTOCOL,rulesSha256,onlineVersion:2,names:'numeric-auto',lobbyVersion:2});
   try{
    cleanup();let data={};
    if(req.method==='POST'){let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(413,{error:'body'})}try{data=JSON.parse(body||'{}')}catch{return send(400,{error:'json'})}}

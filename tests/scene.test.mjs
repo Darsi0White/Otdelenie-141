@@ -290,7 +290,7 @@ for(let stage=0;stage<5;stage++){
   let pos=held.rig.position,dir=new T.Vector3(0,0,-1).applyQuaternion(held.rig.quaternion),dest=target==='p'?new T.Vector3():camera.worldToLocal(headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.20,.09)));
   assert(dir.dot(dest.sub(pos).normalize())>.999,'player aim');
   if(target==='p'){const w=held.arms.map(a=>[a.side,viewRig.worldToLocal(a.h.getWorldPosition(new T.Vector3()))]);assert(w.every(([side,p])=>p.x*side>0),'self aim crossed wrists');assert(w.find(x=>x[0]===-1)[1].y<-.5,'support hand must release');}assert(new T.Vector3(0,1,0).applyQuaternion(held.rig.quaternion).y>.7,'player gun rolls over');finite(held.rig);finite(held.armGroup);for(let a of held.arms){assert(a.a.scale.y===1&&a.upper.scale.y===1,'stretched arm');assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.94,'wrist out of reach')};poses++;
-  for(let live of [0,1]){animateShot('p',target,live);let a=shotAnim;assert(!!a.flash===!!live,'flash on live only');assert(live||a.smoke.length===0,'blank must not emit smoke');for(let ms of [0,80,330,900]){updateShotFx(a.start+ms);finite(effectGroup);shots++}updateShotFx(a.start+951);assert(!shotAnim&&!a.casing.parent,'shot cleanup')}dropHeld(true);armed=false;prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
+  for(let live of [0,1]){animateShot('p',target,live);let a=shotAnim;assert(!!a.flash===!!live,'flash on live only');assert(live||a.smoke.length===0,'blank must not emit smoke');for(let ms of [0,80,330,900]){updateShotFx(a.start+ms);finite(effectGroup);shots++}updateShotFx(a.start+951);assert(!shotAnim&&!a.casing?.parent&&!a.projectile?.parent,'shot cleanup')}dropHeld(true);armed=false;prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
   let d=new T.Vector3(0,0,-1).applyQuaternion(weapon.quaternion),expected=(target==='p'?camera.position.clone():headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.22,.02))).sub(weapon.position).normalize();
   assert(d.dot(expected)>.999,'enemy aim');if(stage===4&&target==='e'){assert(leftArm.a.quaternion.angleTo(leftArm.rest.a)<.001,'Gleb support arm released on self aim');assert(rightArm.h.userData.grip>.8,'Gleb grips weapon');}assert(new T.Vector3(0,1,0).applyQuaternion(weapon.quaternion).y>.7,'enemy gun rolls over');finite(weapon);finite(leftArm.a);finite(rightArm.a);poses++;
   restoreArm(leftArm,enemyAim.l);restoreArm(rightArm,enemyAim.r);enemyAim=null;weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,-.12,0);
@@ -503,6 +503,47 @@ for(const last of [0,1]){
 }
 
 console.log('PASS Slavik integration: voice, atomic hit, shake, reset, no repeat.');
+
+
+// The third-person spectator camera uses both actual characters and does not
+// alter the original seated rig or reveal any unconfirmed cannonball.
+for(const [localChar,enemyChar] of [[0,1],[1,2],[2,3],[3,4],[4,4]]){
+ mode='spectate';s=initialOnline(localChar,enemyChar);replenish(s);s.stage=enemyChar;s.localChar=localChar; // canonical player-view character fields
+ syncScene(s);scene.updateMatrixWorld(true);
+ assert(watchRig&&watchRig.p.root!==watchRig.e.root&&watchRig.p.root.userData.character===CHAR[localChar].id&&watchRig.e.root.userData.character===CHAR[enemyChar].id,'two correct independent spectator actors');
+ assert(!playerChair.visible&&watchRig.p.chair!==watchRig.e.chair,'two chairs, no extra first-person chair');
+ assert(!slavikEligible(s)&&!startSlavikHelp(),'no Slavik gameplay in online mode, including mirror Gleb');
+ for(const aspect of [1.777,1,.52]){
+  camera.aspect=aspect;tickSpectatorScene(0);scene.updateMatrixWorld(true);
+  for(const side of ['p','e']){
+   const a=watchRig[side],b=new T.Box3().setFromObject(a.head),pt=b.getCenter(new T.Vector3()),projected=pt.clone().project(camera);
+   assert(Math.abs(projected.x)<.90&&Math.abs(projected.y)<.80,'both spectator heads in view '+localChar+' '+aspect+' '+side+' '+projected.toArray());
+   const hits=new T.Raycaster(camera.position,pt.clone().sub(camera.position).normalize()).intersectObjects(room.children,true);
+   const hit=hits.find(h=>{for(let q=h.object;q;q=q.parent)if(!q.visible)return false;return true});
+   assert(hit&&(()=>{for(let q=hit.object;q;q=q.parent)if(q===a.root)return true;return false})(),'spectator head occluded '+localChar+' '+side+' '+hit?.object?.name+' '+hit?.point?.toArray());
+  }
+ }
+ for(const side of ['p','e']){
+  for(const live of [0,1]){
+   const f=startWatchAction({kind:'shot',actor:side,target:other(side),v:live},100);assert(f&&f.model===weapon,'third-person pickup');
+   const home=weapon.position.clone();
+   for(const ms of [0,200,420,650,730]){tickSpectatorScene(100+ms);finite(watchRig[side].root);finite(weapon)}
+   assert(weapon.position.distanceTo(home)>.30,'weapon moves into hand before shot');f.fired=true;
+   const dest=watchRig[other(side)].head.getWorldPosition(new T.Vector3());
+   animateShot(side,other(side),live,false,{model:f.model,targetPoint:dest});const fx=shotAnim;
+   if(localChar===3){assert(fx.mortar&&fx.projectile.userData.shellType===live&&fx.projectile.children[0].material.color.getHex()===(live?0xde362f:0x6ab8ed),'confirmed mortar projectile color');assert(!fx.casing,'no fake mortar casing');const start=fx.projectile.position.clone();updateShotFx(fx.start+220);assert(fx.projectile.visible&&fx.projectile.position.distanceTo(start)>.05,'mortar ball visibly flies');updateShotFx(fx.start+MORTAR_FLIGHT_MS+1);assert(!fx.projectile.visible,'mortar flight ends')}
+   finishWatchAction();assert(!watchAction&&!shotAnim&&weapon.visible,'spectator action cleanup');
+  }
+  const id=s.actor[side].inv[0],f=startWatchAction({kind:'item',actor:side,item:id,itemIndex:0},100);
+  assert(f&&f.source,'item animation uses the correct physical inventory object');
+  for(const dt of [0,300,650,1000]){tickSpectatorScene(100+dt);finite(watchRig[side].root);if(f.prop)finite(f.prop)}
+  if(f.prop)assert(f.prop.visible&&!f.source.visible,'item lifted and not duplicated');
+  finishWatchAction();
+ }
+ clearSpectatorScene();stage3d=-1;
+}
+mode='play';s=initial(4);replenish(s);syncScene(s);
+console.log('PASS spectator: both characters, mobile/desktop camera visibility, alternating pickups, item use and real projectile color, no online Slavik.');
 
 const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;
 const host=makeStreamHost();
