@@ -18,7 +18,8 @@ const els=new Map();
 const get=id=>{if(!els.has(id))els.set(id,{clientWidth:1366,clientHeight:768,style:{},dataset:{},classList:{toggle(){}}});return els.get(id)};
 globalThis.document={createElement(){return createCanvas(256,256)},getElementById:get};
 globalThis.window={devicePixelRatio:1};
-THREE.TextureLoader.prototype.load=function(url){let tex=new THREE.Texture();tex.userData.file=url;return tex};
+const pendingPortraits=new Map();
+THREE.TextureLoader.prototype.load=function(url,onLoad){let tex=new THREE.Texture();tex.userData.file=url;if(onLoad)pendingPortraits.set(url,[tex,onLoad]);return tex};
 const fullCode=fs.readFileSync(new URL('../game.mjs',import.meta.url),'utf8');
 const hostSrc=fullCode.slice(fullCode.indexOf('function makeStreamHost('),fullCode.indexOf('let streamOverlaySignature='));
 const code=fullCode.split('const game=$(\'game\')')[0].replace(/^import .*$/gm,'');
@@ -73,6 +74,8 @@ for(let stage=0;stage<5;stage++){
  assert(head&&head.parent===headPivot&&head.visible&&!head.frustumCulled,'persistent head geometry '+stage);
  assert(head.geometry.boundingBox&&head.geometry.boundingSphere&&head.geometry.boundingSphere.radius>0,'explicit head bounds '+stage);
  assert(head.geometry.attributes.position.array.every(Number.isFinite),'finite head geometry '+stage);
+ const frontMap=head.material[0].map;assert(head.material[0].alphaTest===0&&!head.material[0].transparent&&frontMap.userData.opaquePortrait,'all heads opaque before decode');
+ const data=frontMap.image.getContext('2d').getImageData(0,0,825,1100).data;assert(data.filter((v,i)=>i%4===3).every(v=>v===255),'fully opaque fallback '+stage);
  if(stage===1){
   assert(head.material[0].alphaTest===0&&head.material[0].map===portraitTexture('rostik'),'Rostik head stays opaque even while texture loads');
   assert(head.material[0].map.userData.file===ROSTIK_PORTRAIT,'Rostik uses embedded opaque portrait');
@@ -627,6 +630,38 @@ for(const view of ['play','spectate'])for(const [localChar,enemyChar] of [[2,0],
 mode='play';s=initial(4);replenish(s);syncScene(s);
 console.log('PASS: independent mirrored robots; two Leyla dogs and collars for all three online Alfredo pairings, first-person and spectator flight.');
 
+
+ // Every character stays opaque before and after the async decode, across room rebuilds.
+ for(const d of actorLook){
+  const tx=portraitTexture(d.id),img=document.createElement('canvas');img.width=825;img.height=1100;
+  const c=img.getContext('2d');c.fillStyle='#ff8040';c.fillRect(400,200,40,40);
+  const loaded=pendingPortraits.get(tx.userData.file);assert(loaded,'registered texture request '+d.id);
+  loaded[0].image=img;loaded[1](loaded[0]);
+  assert(tx===portraitTexture(d.id)&&tx.userData.decoded,'stable texture identity '+d.id);
+  const ctx=tx.image.getContext('2d');assert(ctx.getImageData(410,210,1,1).data[0]===255,'new portrait image drawn');
+  assert(ctx.getImageData(0,0,1,1).data[3]===255,'transparent source never makes holes');
+ }
+ for(const view of ['play','spectate'])for(const [localChar,enemyChar] of [[3,0],[0,3],[3,3]])for(const aspect of [.52,1.77]){
+  mode=view;s=initialOnline(localChar,enemyChar);replenish(s);s.stage=enemyChar;s.localChar=localChar;syncScene(s);
+  camera.aspect=aspect;if(view==='spectate')tickSpectatorScene(0);else{camera.fov=aspect<.85?82:59;camera.updateProjectionMatrix();settleEntryCamera()}scene.updateMatrixWorld(true);
+  for(const side of ['p','e'])if(seatCharacter(s,side)===3){
+   deckEffect(side,'elite');const f=deckFx.at(-1),stateBefore=JSON.stringify(s);
+   tickDeckFx(f.start+100);assert(f.hearts.every(h=>!h.visible),'hearts wait for contact');
+   tickDeckFx(f.start+f.duration*.57);frameEliteCamera(f.start+f.duration*.57);assert(f.hearts.every(h=>h.visible),'six hearts rise during kiss');
+   for(let i=0;i<2;i++){
+    const m=f.models[i],kiss=m.getObjectByName('EliteKissPoint'),torso=m.getObjectByName('EliteBareTorso');
+    assert(torso?.geometry.attributes.position.count>1400&&m.getObjectByName('EliteHelmet'),'detailed bare torso and helmet');
+    assert(Math.abs(kiss.getWorldPosition(new T.Vector3()).distanceTo(eliteCheek(side,i===0?-1:1).point))<.035,'mouth meets cheek '+view+' '+side);
+    const head=m.getObjectByName('EliteHead').getWorldPosition(new T.Vector3()).project(camera),heart=f.hearts[i*3].position.clone().project(camera);
+    assert(Math.abs(head.x)<.94&&Math.abs(head.y)<.85&&Math.abs(heart.x)<.94&&Math.abs(heart.y)<.94,'elite faces and hearts in frame '+view+' '+side+' '+aspect+' '+head.toArray()+' '+heart.toArray());
+    assert(m.position.y===0&&m.visible,'guardian grounded');finite(m);
+   }
+   tickDeckFx(f.start+f.duration+1);frameEliteCamera(f.start+f.duration+1);if(view==='spectate')tickSpectatorScene(0);else settleEntryCamera();assert(!f.root.parent&&JSON.stringify(s)===stateBefore,'elite presentation cleans up without changing state');
+  }
+ }
+ mode='play';s=initial(4);replenish(s);syncScene(s);
+ console.log('PASS: opaque delayed portrait loads and paired elite guardians in campaign/online camera views.');
+
 const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;
 const host=makeStreamHost();
 assert(host.root.userData.character==='gleb','intro host is Gleb');
@@ -637,5 +672,5 @@ let liveDisposed=false,hostDisposed=false;oldTorso.traverse(o=>{if(o.isMesh)o.ge
 hostGeo.addEventListener('dispose',()=>hostDisposed=true);host.dispose();assert(hostDisposed&&!liveDisposed,'story actor disposes its own geometry only');
 console.log({models,poses,items:count,shotFrames:shots,reactionChecks:6,freedomPathChecks:603});
 `;
-const fn=new Function('THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS','ROSTIK_PORTRAIT',...Object.keys(rules),code+'\n'+hostSrc+'\n'+test);
-fn(THREE,BEER_DATA,freedomPose,characterVoiceCue,ROSTIK_PHONE_INTRO_MS,ROSTIK_PORTRAIT,...Object.values(rules));
+const fn=new Function('pendingPortraits','THREE','BEER_DATA','freedomPose','characterVoiceCue','ROSTIK_PHONE_INTRO_MS','ROSTIK_PORTRAIT',...Object.keys(rules),code+'\n'+hostSrc+'\n'+test);
+fn(pendingPortraits,THREE,BEER_DATA,freedomPose,characterVoiceCue,ROSTIK_PHONE_INTRO_MS,ROSTIK_PORTRAIT,...Object.values(rules));
