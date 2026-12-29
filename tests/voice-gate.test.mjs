@@ -57,19 +57,19 @@ const makeOnline=new Function('voiceGate',timing+onlineCode+`
  const ctx={matched:true,finished:false,processing:false,pending:false,applied:0,received:2,round:1,events:[
   {kind:'item',revision:1,actor:'p',index:0,result:{id:'med',msg:'ok'},state:{turn:'p',winner:null}},
   {kind:'item',revision:2,actor:'e',index:0,result:{id:'med',msg:'ok'},state:{turn:'p',winner:null}}
- ]};let online=ctx,starts=0,sent=0;
+ ]};let online=ctx,starts=0,sent=0,settingsOpen=false;const liveSettingsOpen=()=>settingsOpen;
  const discardStaleAmmoFx=()=>{},ammoItemNotice=(_s,_side,r)=>r.msg,wait=()=>Promise.resolve(),render=()=>{},holdItem=()=>{},closeHint=()=>{},animateItem=()=>{starts++},sound=()=>{},log=()=>{},validInspection=()=>true,ammoSnapshot=()=>({}),objectFx=()=>100,dropHeld=()=>{},speakPhone=()=>{},CHAR=[{name:'Gleb'}],ITEMS={med:{name:'Med'}};
  const playCharacterVoice=()=>voiceGate.set('character',true),clearShotNotice=()=>{},ammoSummary=()=>({revision:1}),currentChamber=()=>null;
  const net=async()=>{sent++;return{status:'matched'}},receiveOnline=()=>{},cleanAnim=()=>{},showOnlineWaiting=()=>{};
  s.stage=0;ctx.events.forEach(e=>e.state.stage=0);
- return{drain:()=>drainOnline(ctx),send:()=>sendOnlineAction('item',{index:0}),ctx,starts:()=>starts,sent:()=>sent,busy:()=>busy}
+ return{drain:()=>drainOnline(ctx),send:()=>sendOnlineAction('item',{index:0}),ctx,starts:()=>starts,sent:()=>sent,busy:()=>busy,setSettings:v=>settingsOpen=v}
 `);
 const online=makeOnline(voiceGate);
 const draining=online.drain();await flush();assert(voiceGate.busy&&online.ctx.processing&&online.busy());assert.equal(online.starts(),1);assert.equal(online.ctx.applied,0);
 await online.send();assert.equal(online.sent(),0,'no action request during a recording');
 voiceGate.set('character',false);await flush();assert.equal(online.starts(),2);assert.equal(online.ctx.applied,1);assert(online.ctx.processing&&voiceGate.busy);
 await online.send();assert.equal(online.sent(),0);
-voiceGate.set('character',false);await draining;assert(!online.ctx.processing&&!online.busy());assert.equal(online.ctx.applied,2);await online.send();assert.equal(online.sent(),1);
+voiceGate.set('character',false);await draining;assert(!online.ctx.processing&&!online.busy());assert.equal(online.ctx.applied,2);await online.send();assert.equal(online.sent(),1);online.setSettings(true);await online.send();assert.equal(online.sent(),1,'settings do not send gameplay actions');
 assert(source.includes('!busy&&!voiceGate.busy'));
 assert(source.includes('delayAfterVoice(loadRound,ms)'));
 assert(source.includes("runTransition('playerFall',()=>delayAfterVoice(finishResults))"));

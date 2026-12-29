@@ -1,7 +1,7 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.27";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.28";
 import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.23";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
@@ -707,7 +707,7 @@ function poseSlavik(rig,pos,yaw,gait,strike,lean){
  }
 }
 function resetSlavikPose(){
- if(slavikRig)poseSlavik(slavikRig,SLAVIK_HOME,.27,0,0,0);
+ if(slavikRig)poseSlavik(slavikRig,slavikRig.home||SLAVIK_HOME,slavikRig.homeYaw??.27,0,0,0);
  for(const g of [tableRig,rootItems])if(g)g.position.set(0,0,0);
 }
 function clearSlavik(){slavikEvent=null;resetSlavikPose()}
@@ -752,34 +752,50 @@ function startSlavikHelp(){
  return true;
 }
 
-function onlineDuelDecor(p){
+function onlineDuelDecor(p,spectating=false){
  const decor=group(p);decor.name='OnlineNeutralDecor';
  const steel=mat(0x43484a,.80,.41,'metal'),edge=mat(0x67696a,.69,.55,'metal'),dark=mat(0x272d2e,.95,.12,'metal'),paper=mat(0xaaa18e,.96);
- const cabinet=group(decor,-2.93,0,-4.05);cabinet.name='OnlineEvidenceArchive';
- bevel(cabinet,1.95,.36,.73,.027,steel,0,.20,0);
- bevel(cabinet,1.93,2.48,.10,.018,dark,0,1.61,-.32);
- for(const x of [-.94,0,.94])box(cabinet,.070,2.47,.73,edge,x,1.60,0);
- for(const y of [.40,1.09,1.78,2.47]){bevel(cabinet,1.95,.057,.73,.012,steel,0,y,0);box(cabinet,1.80,.018,.036,edge,0,y+.016,.37)}
- for(const x of [-.70,.70]){box(cabinet,.16,.13,.47,dark,x,.066,0);for(const y of [.44,2.45])screw(cabinet,x,y,.39,Math.PI/2)}
- sign(cabinet,'АРХИВ • 141',1.80,.26,0,2.65,.36,{bg:'#1a2021',fg:'#c0bba9',border:'#62645b',size:54,w:768,h:138,crisp:true});
- // Five small exhibits from the existing game's own item designs. These are
- // scenery only: never registered for interaction or part of either inventory.
+ // A single rigid archive frame with non-coplanar surfaces and separate cubbies.
+ // Do not batch the cached display props a second time; their materials/UVs
+ // are shared with the playable inventory and must survive scene rebuilds.
+ const cabinet=group(decor,-3.04,0,-4.075);cabinet.name='OnlineEvidenceArchive';
+ const frame=group(cabinet);frame.name='OnlineShelfFrame';
+ bevel(frame,1.90,.32,.72,.024,steel,0,.177,0);
+ box(frame,1.79,2.13,.052,dark,0,1.475,-.324);
+ for(const x of [-.905,.905])bevel(frame,.074,2.14,.694,.012,edge,x,1.424,0);
+ const boards=[.40,1.09,1.78,2.47];
+ for(let j=0;j<boards.length;j++){
+  const y=boards[j],board=bevel(frame,1.726,.064,.686,.009,steel,0,y,0);
+  board.name='OnlineShelfBoard-'+j;
+  // Front lip sits ahead of the board instead of sharing its front plane.
+  box(frame,1.72,.035,.027,edge,0,y,.354);
+  if(j<boards.length-1)bevel(frame,.052,.615,.648,.008,dark,0,y+.345,-.006);
+ }
+ for(const x of [-.70,.70]){box(frame,.16,.13,.47,dark,x,.063,0);for(const y of [.44,2.43])screw(frame,x,y,.370,Math.PI/2)}
+ sign(cabinet,'АРХИВ • 141',1.80,.24,0,2.65,.365,{bg:'#1a2021',fg:'#c0bba9',border:'#62645b',size:54,w:768,h:138,crisp:true});
+ mergeGeometryUnder(frame,true);
+ // Every display object is bounded inside its own cubby; labels are mounted
+ // just under the upper board, never passing through a prop or a shelf.
  const exhibits=[['67','burger'],['ГАЗЯВА','vape'],['139','slots'],['АРЕНА','king'],['141','helmet']];
  exhibits.forEach(([label,id],n)=>{
-  const x=n%2===0?-.47:.47,y=.43+Math.floor(n/2)*.69;
+  const x=n%2===0?-.455:.455,y=boards[Math.floor(n/2)]+.035;
   const slot=group(cabinet,x,y,0);slot.name='OnlineExhibit-'+label;
-  const o=makeProp(id),size=new T.Box3().setFromObject(o).getSize(new T.Vector3());
-  o.scale.multiplyScalar(Math.min(.43/Math.max(size.x,size.z),.38/size.y));
-  o.rotation.y=.22; o.updateMatrixWorld(true);
-  const b=new T.Box3().setFromObject(o),c=b.getCenter(new T.Vector3());o.position.set(-c.x,.045-b.min.y,-c.z);slot.add(o);
-  bevel(slot,.58,.035,.49,.008,dark,0,.019,0);
-  sign(slot,label,.62,.115,0,.52,.344,{bg:'#272c2a',fg:'#cebea0',border:'#625c50',size:42,w:512,h:104,crisp:true});
+  const pedestal=bevel(slot,.57,.036,.47,.008,dark,0,.019,-.015);
+  pedestal.name='ExhibitBase';
+  const o=makeProp(id);o.name='ExhibitObject';o.rotation.y=.22;o.updateMatrixWorld(true);
+  let b=new T.Box3().setFromObject(o),size=b.getSize(new T.Vector3());
+  o.scale.multiplyScalar(Math.min(.46/Math.max(size.x,size.z),.39/size.y));
+  o.updateMatrixWorld(true);b.setFromObject(o);const c=b.getCenter(new T.Vector3());
+  o.position.set(-c.x,.039-b.min.y,-.014-c.z);slot.add(o);
+  sign(slot,label,.62,.106,0,.507,.349,{bg:'#272c2a',fg:'#cebea0',border:'#625c50',size:42,w:512,h:104,crisp:true});
  });
- const file=group(cabinet,.47,1.81,0);file.name='OnlineProtocolFile';
- for(let j=0;j<4;j++){bevel(file,.29,.035,.39,.006,j===3?paper:dark,.035*j-.055,.035+j*.023,-.01,0,-.045*j)}
- sign(file,'ДЕЛО 141',.34,.14,0,.20,.205,{bg:'#34352d',fg:'#dcc9a4',size:36,crisp:true});
+ const file=group(cabinet,.455,boards[2]+.035,0);file.name='OnlineProtocolFile';
+ bevel(file,.57,.036,.47,.008,dark,0,.019,-.015);
+ for(let j=0;j<4;j++){bevel(file,.29,.035,.39,.006,j===3?paper:dark,.035*j-.055,.056+j*.038,-.01,0,-.045*j)}
+ sign(file,'ДЕЛО 141',.62,.106,0,.507,.349,{bg:'#34352d',fg:'#dcc9a4',size:36,crisp:true});
  // Side observation blind: tightly shut, no NPC, no jumpscare prop and no
  // obstruction in the left aisle used by the spectator camera.
+ if(!spectating){
  const wall=group(decor,4.23,2.03,.43);wall.rotation.y=-Math.PI/2;wall.name='OnlineObservationPanel';
  bevel(wall,2.28,1.01,.14,.026,steel);
  bevel(wall,2.12,.82,.055,.018,dark,0,0,.10);
@@ -787,8 +803,8 @@ function onlineDuelDecor(p){
  for(const x of [-1.04,1.04])for(const y of [-.4,.4])screw(wall,x,y,.16,Math.PI/2);
  sign(wall,'НАБЛЮДЕНИЕ',1.84,.22,0,.68,.10,{w:1024,h:154,fg:'#c5bca8',bg:'#1b2022',border:'#64594d',size:84,crisp:true});
  for(const x of [-.82,.82]){box(wall,.18,.11,.08,dark,x,.44,.12);cyl(wall,.032,.032,.023,glow(0xb64937,.8),x,.44,.18,Math.PI/2)}
- const warning=group(decor,-4.22,2.43,-3.18);warning.rotation.y=Math.PI/2;
- sign(warning,'ВХОД ЗАКРЫТ',1.05,.27,0,0,0,{fg:'#a9a197',bg:'#252b2b',border:'#615c53',size:57,crisp:true});
+ mergeGeometryUnder(wall,true);
+ }
  const doorSign=sign(decor,'СЕКТОР 141',1.24,.24,3.07,2.88,-4.40,{fg:'#d2bca4',bg:'#262825',border:'#6b5b4b',size:55,crisp:true});doorSign.name='OnlineExitSign';
  // Recessed red emergency indicators keep the dark setting without tinting
  // the playing surface or confusing live and blank ammunition colors.
@@ -796,7 +812,7 @@ function onlineDuelDecor(p){
   box(decor,.18,.24,.13,dark,x,3.65,-4.36);
   box(decor,.105,.14,.07,glow(0xae3b2d,.72),x,3.65,-4.26);
  }
- batchMovingGroups(decor);return decor;
+ return decor;
 }
 function buildRoom(i,enemyIndex=i,neutral=false,spectatorDetail=false){clearSlavik();slavikRig=null;tableRig=null;glebFishRig=null;tolikRig=null;clearHorror();leylaPet=null;leylaPets=[];clearBossReaction();for(let g of Object.values(equipped))g.parent?.remove(g);equipped={};if(room){scene.remove(room);room.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel){if(!Object.values(geocache).includes(o.geometry))o.geometry.dispose();let arr=Array.isArray(o.material)?o.material:[o.material];for(let m of arr){if(!Object.values(matCache).includes(m))m.dispose()}}});}room=group(scene);const weaponStage=i;let d=neutral?{...ONLINE_ROOM,weapon:ROOMDATA[i].weapon,label:ROOMDATA[i].label}:ROOMDATA[i];if(neutral)i=5;room.name=neutral?'OnlineDuelRoom':'CampaignRoom-'+i;room.userData.theme=neutral?'online-neutral':i;scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(new T.Color(0x0b0809),.041);
  let wall=roomWallMaterial(d.wall,i===1||i===5),floor=mat(d.floor,.95,.07,'metal'),beam=mat(0x2a292b,.9,.22,'metal');
@@ -841,8 +857,8 @@ function buildRoom(i,enemyIndex=i,neutral=false,spectatorDetail=false){clearSlav
   let lamp=group(room,sx*4.22,3.28,3.55);lamp.rotation.y=-sx*Math.PI/2;fixture(lamp,0,0,0,d.light,i===4?0xffd3aa:d.light);
   // Keep the entire walk-in / walk-out route free of loose crates.
  }
- roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===5)onlineDuelDecor(room);if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);register(slavikRig.root,{type:'slavik'});tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
- monitor(room,d.accent,i);makePlayerChair(room);opponent=makeOpponent(enemyIndex,spectatorDetail);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=weaponKind==='cannon'?Math.PI-.28:-.12;room.add(weapon);register(weapon,{type:'weapon'});
+ roomLights(d);mergeGeometryUnder(room,true);tableRig=makeTable(room,d.accent,i);tableRig.name="RoomTableRig";mergeGeometryUnder(tableRig,true);if(i===5){onlineDuelDecor(room,spectatorDetail);slavikRig=makeSlavik(room);slavikRig.home=new T.Vector3(-1.51,0,-3.38);slavikRig.homeYaw=-.48;slavikRig.root.userData.decorativeOnly=true;resetSlavikPose();register(slavikRig.root,{type:'slavik'})}if(i===1)rostikDecor(room);if(i===2)alfredoShelf(room);if(i===4){glebDecor(room);slavikRig=makeSlavik(room);register(slavikRig.root,{type:'slavik'});tolikRig=makeTolik(room)}if(i===0||i===3){let decor=group(room);decor.name=i===0?'BuffetInterior':'NarekInterior';if(i===0)buffetDecor(decor);else arenaDecor(decor);batchMovingGroups(decor)}room.add(ex.g,en.g);exitDoor=ex.leaf;entryDoor=en.leaf;rootItems=group(room);effectGroup=group(room);targets=group(room);
+ monitor(room,d.accent,i,neutral&&spectatorDetail);makePlayerChair(room);opponent=makeOpponent(enemyIndex,spectatorDetail);room.add(opponent);weaponKind=d.weapon;weapon=makeWeapon(weaponKind);weaponHomeY=1.142-new T.Box3().setFromObject(weapon).min.y;weapon.position.set(0,weaponHomeY,0);weapon.rotation.y=weaponKind==='cannon'?Math.PI-.28:-.12;room.add(weapon);register(weapon,{type:'weapon'});
  targetModels=[];register(opponent,{type:'opponent'});
  stage3d=neutral?'online:'+weaponStage+':'+enemyIndex:i===enemyIndex?i:i+':'+enemyIndex;applyGraphics();
 }
@@ -855,15 +871,26 @@ function makePlayerChair(p){
  for(let x of [-.30,.30])link(g,[x,.73,.30],[x,1.60,.32],.034,.034,metal,10);
  batchMovingGroups(g);
 }
-function monitor(p,accent,stage){
+function monitor(p,accent,stage,watchWall=false){
  // Lower the rear-wall monitor in Rostik's room so the suspended sign cannot hide its upper row.
  const rostik=stage===1,gleb=stage===4||stage===5,rx=2.16,ry=2.94,sideY=gleb?2.45:2.14,sideZ=gleb?-2.04:-1.72,g=monitorRig=group(p,rostik?rx:gleb?2.85:2.96,rostik?ry:sideY,rostik?-4.25:sideZ);
  g.rotation.y=rostik?-.04:gleb?-.66:-.75;g.scale.setScalar(rostik?2.04:gleb?1.70:1.68);g.userData.wallMount='right';monitorSignature='';
+ g.name='HealthMonitor';
+ if(watchWall){g.position.set(3.96,2.72,0);g.rotation.y=-Math.PI/2;g.scale.setScalar(2.20);g.userData.wallMount='spectator-opposite';}
  let m=mat(0x40322d,.77,.48,'metal');bevel(g,.99,.71,.30,.045,m);bevel(g,.88,.57,.035,.022,BLACK(),0,.01,.163);
  monitorCanvas=document.createElement('canvas');monitorCanvas.width=768;monitorCanvas.height=470;monitorTexture=new T.CanvasTexture(monitorCanvas);monitorTexture.colorSpace=T.SRGBColorSpace;
  let screen=new T.MeshBasicMaterial({map:monitorTexture});mesh(g,new T.PlaneGeometry(.81,.51),screen,0,.01,.209);
  for(let xx of [-.44,.44])for(let yy of [-.29,.29])screw(g,xx,yy,.177,Math.PI/2);
  box(g,.48,.42,.09,METAL(),0,0,-.19);for(let x of [-.19,.19])box(g,.055,.52,.11,RUST(),x,0,-.17);
+ if(watchWall){
+  // Spectators stand in the left aisle: fixed TV directly across the table,
+  // flush to the opposite wall, no player-view retracting arm or side blind.
+  const mount=group(p);mount.name='SpectatorWallTVMount';
+  box(mount,.12,.76,.98,METAL(),4.25,2.72,0);
+  cable(p,[[4.30,2.16,-.19],[4.30,.45,-.19],[4.30,.45,-1.34]],0x191718,.022);
+  monitorMount={fixed:true,home:g.position.clone(),homeYaw:g.rotation.y,homeScale:g.scale.x,progress:0};
+  g.updateWorldMatrix(true,true);return;
+ }
  const mount=group(p);mount.name='RetractingTVMount';
  const anchor=rostik?new T.Vector3(rx,ry,-4.58):new T.Vector3(4.23,sideY,sideZ);
  if(rostik)box(mount,1.35,.17,.10,METAL(),rx-.36,ry,-4.60);
@@ -876,7 +903,7 @@ function monitor(p,accent,stage){
  setMonitorPark(0);
 }
 function setMonitorPark(t){
- if(!monitorRig||!monitorMount)return;
+ if(!monitorRig||!monitorMount||monitorMount.fixed)return;
  const m=monitorMount,g=monitorRig,u=T.MathUtils.clamp(t,0,1);m.progress=u;
  // Portrait screens have less horizontal space: fold the TV farther back, not over the opponent.
  const narrow=m.gleb?1-T.MathUtils.smoothstep(camera.aspect,.52,.76):0;
@@ -1246,10 +1273,11 @@ function fxShell(parent,v,kind=weaponKind){
  let p=group(parent);p.userData.shellType=v;p.userData.ammoVisualKind=kind;
  const body=v===1?0xde362f:v===0?0x6ab8ed:0x51483e,paint=v==null?smoothMat(body,.65,.3):(matCache['shell-'+v]??=new T.MeshBasicMaterial({color:body}));
  if(kind==='cannon'){ell(p,0,0,0,.088,.088,.088,paint,16,12);return p}
+ if(kind==='sniper'){loft(p,[[-.215,0,.003,.003],[-.182,0,.014,.014],[-.118,0,.023,.023],[-.065,0,.023,.023]],paint,14);loft(p,[[-.067,0,.026,.026],[-.034,0,.027,.027],[.010,0,.042,.042],[.158,0,.043,.043],[.179,0,.039,.039]],BRASS(),14);cyl(p,.027,.027,.028,paint,0,0,-.055,Math.PI/2,0,0,14);cyl(p,.045,.045,.022,BRASS(),0,0,.181,Math.PI/2,0,0,14);return p}
  if(kind==='rifle'){loft(p,[[-.135,0,.006,.006],[-.103,0,.021,.021],[-.056,0,.023,.023]],paint,12);cyl(p,.028,.028,.15,BRASS(),0,0,.022,Math.PI/2,0,0,12);cyl(p,.031,.031,.020,paint,0,0,-.045,Math.PI/2,0,0,12);cyl(p,.032,.032,.018,BRASS(),0,0,.106,Math.PI/2,0,0,12);return p}
  cyl(p,.045,.045,.22,paint,0,0,0,Math.PI/2,0,0,20);cyl(p,.047,.047,.044,BRASS(),0,0,.11,Math.PI/2,0,0,20);return p
 }
-function ammoIcon(v,i,kind=weaponKind){return '<i class="shell '+(v==null?'unknown':v?'':'blank')+' '+(kind==='cannon'?'ammo-mortar':kind==='rifle'?'ammo-rifle':'')+'" style="--i:'+i+'"></i>'}
+function ammoIcon(v,i,kind=weaponKind){return '<i class="shell '+(v==null?'unknown':v?'':'blank')+' '+(kind==='cannon'?'ammo-mortar':kind==='rifle'?'ammo-rifle':kind==='sniper'?'ammo-sniper':'')+'" style="--i:'+i+'"></i>'}
 function fxSmokeTexture(){if(texCache.fxSmoke)return texCache.fxSmoke;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(200,192,185,.72)');g.addColorStop(.38,'rgba(181,175,169,.36)');g.addColorStop(1,'rgba(155,146,141,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return texCache.fxSmoke=new T.CanvasTexture(c)}
 function releaseObjectFx(f){if(f.phoneHeld&&held===f.phoneHeld)dropHeld(true);if(f.phoneActor&&actorAnim===f.phoneActor)finishPhoneActor(f.phoneActor);if(f.gestureRig){f.gestureRig.parent?.remove(f.gestureRig);for(const a of f.gestureArms||[])a.h.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}if(f.sixSeven&&f.side==='e'&&leftArm&&rightArm){restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest)}if(f.cameraHeld&&held===f.cameraHeld)dropHeld(true);if(f.video&&!f.cameraHeld)disposeVideoLCD(f.video);if(f.pet){f.pet.rotation.z=0;}f.g.parent?.remove(f.g);for(let m of f.owned||[]){if(m.map!==texCache.fxSmoke)m.map?.dispose();m.emissiveMap?.dispose();m.dispose?.()}}
 function discardStaleAmmoFx(){secondaryFx=secondaryFx.filter(f=>{if(f.ammoStamp&&(!s||s.cycle!==f.ammoStamp.cycle||!sameAmmo(ammoSummary(s),f.ammoStamp.ammo))||f.proof&&!proofCurrent(s,f.proof)){releaseObjectFx(f);return false}return true})}
@@ -1770,7 +1798,7 @@ function tickTransition(now,cpos,dir){
 // The clock counts only playable, unarmed time, so nothing interrupts a shot or voice line.
 let horror=null,horrorTiming=null;
 function resetHorrorTiming(){horrorTiming={idle:0,specialAt:16+Math.random()*110,doorAt:22+Math.random()*140,specialDone:false,doorDone:false,nextTry:0}}
-function horrorReady(){return settings.motion&&mode==='play'&&s&&!s.online&&!s.winner&&!busy&&!voiceGate.busy&&s.turn==='p'&&s.queue.length&&!armed&&!held&&!actorAnim&&!shotAnim&&!loadAnim&&!enemyAim&&!bossReaction&&!secondaryFx.length&&!transitionAnim&&!prologue&&!drag&&$('hint').hidden}
+function horrorReady(){return settings.motion&&mode==='play'&&s&&!s.online&&!s.winner&&!busy&&!voiceGate.busy&&!liveSettingsOpen()&&s.turn==='p'&&s.queue.length&&!armed&&!held&&!actorAnim&&!shotAnim&&!loadAnim&&!enemyAim&&!bossReaction&&!secondaryFx.length&&!transitionAnim&&!prologue&&!drag&&$('hint').hidden}
 function disposeHorrorMesh(root){if(!root)return;root.removeFromParent();root.traverse(o=>{if(o.isMesh&&!o.userData.sharedModel&&!Object.values(geocache).includes(o.geometry))o.geometry.dispose()})}
 function makeGlebStanding(){
  const g=group(opponent),cloth=mat(0x28272a,.96,0,'wall'),shoe=mat(0x181719,.9,0,'metal');
@@ -1936,26 +1964,45 @@ function startWatchAction(ev,now=performance.now()){
  if(f.shot){
   f.model=ev.boostId==='rocket'?makeLauncher():weapon;
   f.launcher=f.model!==weapon;if(f.launcher){effectGroup.add(f.model);f.model.scale.setScalar(.78);f.model.visible=false}
-  f.fireAt=740;f.impactAt=f.fireAt+(ev.boostId==='rocket'&&ev.v===1?ROCKET_FLIGHT_MS:weaponKind==='cannon'?MORTAR_FLIGHT_MS:145);f.returnAt=Math.max(f.fireAt+430,f.impactAt+100);f.duration=f.returnAt+580;
+  f.fireAt=740;f.impactAt=f.fireAt+(ev.boostId==='rocket'&&ev.v===1?ROCKET_FLIGHT_MS:weaponKind==='cannon'?MORTAR_FLIGHT_MS:145);f.returnAt=Math.max(f.fireAt+430,f.impactAt+100);f.returnEnd=f.returnAt+580;f.duration=f.returnEnd;
+  const char=ev.actor==='p'?s.localChar:s.stage,normalized={...ev,actor:'e',target:ev.actor===ev.target?'e':'p'};
+  if(!ev.winner&&reactionAllowed(char,normalized)){f.reaction=char;f.duration+=REACTION_MS[char];
+   if(char===3){f.paper=group(effectGroup);const paper=mat(0xcaaf90,.96,0,'wall');ell(f.paper,0,0,0,.105,.08,.102,paper,8,6);for(let i=0;i<5;i++)ell(f.paper,Math.sin(i*2.7)*.055,.03*Math.cos(i),Math.cos(i*2.7)*.052,.07,.045,.06,paper,6,5);f.paper.visible=false}
+  }
  }else if(f.item&&ITEMS[ev.item]){
   const i=Number.isInteger(ev.itemIndex)?ev.itemIndex:s.actor[ev.actor].inv.indexOf(ev.item);
   f.source=itemModels.find(o=>o.userData.interaction.side===ev.actor&&o.userData.interaction.index===i&&o.userData.interaction.id===ev.item);
   f.origin=f.source?new T.Box3().setFromObject(f.source).getCenter(new T.Vector3()):new T.Vector3(-.72,1.36,a.seat*.56);
   f.button=ev.item==='rocket'&&!!f.source;f.dog=ev.item==='leyla';
   if(!f.button&&!f.dog){f.prop=makeProp(ev.item);effectGroup.add(f.prop);const b=new T.Box3().setFromObject(f.prop),sz=b.getSize(new T.Vector3());f.center=b.getCenter(new T.Vector3()).divideScalar(f.prop.scale.x);f.scale=f.source?.userData.baseScale||(.29/Math.max(sz.x,sz.y,sz.z));f.prop.visible=false;}
-  f.duration=ev.item==='vape'?1700:1450;f.commitAt=ev.item==='vape'?1390:1120;
+  f.duration=ev.item==='vape'?2100:ev.item==='chipmunk'?2300:1450;f.commitAt=ev.item==='vape'?1390:ev.item==='chipmunk'?1820:1120;
  }else return null;
  watchAction=f;return f;
 }
 function finishWatchAction(){
- if(!watchAction)return;const f=watchAction;f.prop?.parent?.remove(f.prop);if(f.launcher)f.model.parent?.remove(f.model);if(f.source){f.source.visible=true;const c=f.source.getObjectByName('rocketButtonCap');if(c)c.position.y=.159;}
+ if(!watchAction)return;const f=watchAction;f.prop?.parent?.remove(f.prop);f.paper?.parent?.remove(f.paper);if(f.launcher)f.model.parent?.remove(f.model);if(f.source){f.source.visible=true;const c=f.source.getObjectByName('rocketButtonCap');if(c)c.position.y=.159;}
  if(shotAnim){releaseShotFx(shotAnim);shotAnim=null}watchAction=null;for(const w of f.waiters.splice(0))w.resolve(false);$('watch-event').hidden=true;
  if(weapon){weapon.visible=true;weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,weaponKind==='cannon'?Math.PI-.28:-.12,0)}
+}
+function tickWatchEmotion(f,ms){
+ if(f.reaction==null||ms<f.returnEnd)return;
+ const t=T.MathUtils.clamp((ms-f.returnEnd)/REACTION_MS[f.reaction],0,1),a=f.a,sm=T.MathUtils.smoothstep,env=sm(t,0,.16)*(1-sm(t,.80,1)),wave=Math.sin(t*Math.PI*10);
+ const hands=(gap,y,z,grip=0)=>{solveClapArm(a.left,a.left.rest,-1,new T.Vector3(-gap,y,z),env,null,grip);solveClapArm(a.right,a.right.rest,1,new T.Vector3(gap,y,z),env,null,grip)};
+ if(f.reaction===0){a.root.rotation.x+=.12*env;a.head.rotation.x-=.22*env;hands(.40,.28,.59)}
+ else if(f.reaction===1){a.root.rotation.z+=.045*wave*env;a.head.rotation.x-=.28*env+.12*wave*env;hands(.40,.30+.05*wave,.51)}
+ else if(f.reaction===2){a.head.rotation.x+=.10*env-.11*wave*env;a.head.rotation.z+=.07*wave*env;hands(.37,.25,.58)}
+ else if(f.reaction===3){
+  const wind=sm(t,.03,.30)*(1-sm(t,.34,.48)),toss=sm(t,.30,.48)*(1-sm(t,.64,.92));
+  solveClapArm(a.right,a.right.rest,1,new T.Vector3(.36+.07*wind,.34+.21*wind,.43+.28*toss),env,null,.60*wind);
+  a.head.rotation.z-=.12*env;a.root.updateMatrixWorld(true);
+  if(f.paper){const hand=a.right.h.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.07,0));f.paper.visible=t>.12&&t<.94;if(t<.46){f.paper.position.copy(hand);f.paperLaunch=hand.clone()}else {const u=sm(t,.46,.94);f.paper.position.copy(f.paperLaunch||hand).lerp(new T.Vector3(.65,1.22,-a.seat*.65),u);f.paper.position.y+=Math.sin(Math.PI*u)*.43;f.paper.rotation.set(u*10,u*8,u*12)}}
+  const label=$('watch-event');label.textContent='НАРЕК · ДА БЛ…!';label.hidden=false;
+ }else {const gap=.06+.27*(.5+.5*Math.cos(t*Math.PI*7));hands(gap,.42,.64);a.head.rotation.x-=.09*env;a.head.rotation.z+=.045*wave*env;}
 }
 function tickWatchAction(now){
  const f=watchAction;if(!f)return;const {a,ev}=f,ms=Math.max(0,now-f.start),sm=T.MathUtils.smoothstep;
  if(f.shot){
-  const reach=sm(ms,0,420)*(1-sm(ms,f.returnAt,f.duration)),lift=sm(ms,150,650)*(1-sm(ms,f.returnAt,f.duration)),self=ev.actor===ev.target,side=ev.actor==='p'?-1:1;
+  const reach=sm(ms,0,420)*(1-sm(ms,f.returnAt,f.returnEnd)),lift=sm(ms,150,650)*(1-sm(ms,f.returnAt,f.returnEnd)),self=ev.actor===ev.target,side=ev.actor==='p'?-1:1;
   const home=new T.Vector3(0,weaponHomeY,0),grip=a.body.localToWorld(new T.Vector3(self?.24:.08,.40,.73));
   const pos=home.clone().lerp(grip,lift),target=watchRig[ev.target].head.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.13,0)),dir=target.clone().sub(grip).normalize();
   const base=new T.Quaternion().setFromEuler(new T.Euler(0,weaponKind==='cannon'?Math.PI-.28:-.12,0));
@@ -1966,7 +2013,7 @@ function tickWatchAction(now){
   // Choose the closest proper socket on each side in the actor's own coordinate system.
   const pts=sockets.map((p,i)=>({p,i,x:a.body.worldToLocal(f.model.localToWorld(new T.Vector3(...p))).x})).sort((x,y)=>x.x-y.x);
   watchAimHand(a,a.left,-1,f.model,pts[0].p,reach);watchAimHand(a,a.right,1,f.model,pts.at(-1).p,reach);
-  if(f.fired&&ev.v===1&&ms>=f.impactAt&&ms-f.impactAt<320)watchRig[ev.target].head.rotation.x-=.14*Math.exp(-(ms-f.impactAt)/200);
+  if(f.fired&&ev.v===1&&ms>=f.impactAt&&ms-f.impactAt<320)watchRig[ev.target].head.rotation.x-=.14*Math.exp(-(ms-f.impactAt)/200);tickWatchEmotion(f,ms);
  }else{
   const reach=sm(ms,0,300)*(1-sm(ms,1100,1450)),lift=sm(ms,270,650),ease=sm(ms,1050,1450),kind=ITEMS[ev.item].kind,food=kind==='heal'||ev.item==='hookah'||ev.item==='beer';
   const face=a.head.getWorldPosition(new T.Vector3()),dest=a.body.localToWorld(new T.Vector3(.16,.42,.67));
@@ -1987,6 +2034,10 @@ function tickWatchAction(now){
   solveClapArm(arm,arm.rest,side,a.body.worldToLocal(point.clone().add(new T.Vector3(0,-.08,0))),reach);
   if(['bag','slots','gpu','helmet','doll','plate'].includes(ev.item)){const other=useLeft?a.right:a.left;solveClapArm(other,other.rest,-side,a.body.worldToLocal(point.clone().add(new T.Vector3(.16,-.08,0))),reach)}
   a.head.rotation.x-=.07*lift*(1-ease);
+  if(ev.item==='chipmunk'&&ms>950){
+   const amount=sm(ms,950,1270)*(1-sm(ms,1860,2300)),roll=sm(ms,1120,1370)*(1-sm(ms,1830,2160)),wave=Math.sin((ms-1200)*.013)*amount;
+   poseSixSevenArm(a.left,-1,amount,roll,wave);poseSixSevenArm(a.right,1,amount,roll,wave);
+  }
  }
 }
 // Drive replay by rendered frames, not a wall-clock timeout: a background
@@ -2293,7 +2344,7 @@ function drawVideoLCD(video,ms,confirmed){
  if(has){
   c.textAlign='center';c.fillStyle='#d2dbca';c.font='bold 27px monospace';c.fillText('ПОСЛЕДНИЙ  №'+video.proof.positions[0],w/2,76);
   // Large colored shell on the LCD, derived only from the server-validated reveal.
-  const col=video.displayed===1?'#e35348':'#70c3fa';c.fillStyle=col;if(weaponKind==='cannon'){c.beginPath();c.arc(256,137,47,0,Math.PI*2);c.fill();c.strokeStyle='#101719';c.lineWidth=4;c.stroke();c.fillStyle='#fffa';c.beginPath();c.arc(240,118,9,0,Math.PI*2);c.fill()}else if(weaponKind==='rifle'){c.fillStyle='#c9a56c';c.fillRect(141,113,160,50);c.fillStyle=col;c.beginPath();c.moveTo(298,114);c.lineTo(345,119);c.lineTo(378,138);c.lineTo(345,157);c.lineTo(298,162);c.closePath();c.fill();c.fillStyle=col;c.fillRect(280,113,20,50);c.fillStyle='#eee0a7';c.fillRect(143,110,14,56)}else{c.fillRect(146,98,220,72);
+  const col=video.displayed===1?'#e35348':'#70c3fa';c.fillStyle=col;if(weaponKind==='cannon'){c.beginPath();c.arc(256,137,47,0,Math.PI*2);c.fill();c.strokeStyle='#101719';c.lineWidth=4;c.stroke();c.fillStyle='#fffa';c.beginPath();c.arc(240,118,9,0,Math.PI*2);c.fill()}else if(weaponKind==='sniper'){c.fillStyle='#d2b077';c.beginPath();c.moveTo(98,110);c.lineTo(265,110);c.lineTo(304,122);c.lineTo(331,122);c.lineTo(331,151);c.lineTo(304,151);c.lineTo(265,164);c.lineTo(98,164);c.closePath();c.fill();c.fillStyle=col;c.beginPath();c.moveTo(321,122);c.lineTo(345,122);c.quadraticCurveTo(394,124,424,137);c.quadraticCurveTo(394,151,345,151);c.lineTo(321,151);c.closePath();c.fill();c.fillStyle='#e7d19a';c.fillRect(94,108,13,58);}else if(weaponKind==='rifle'){c.fillStyle='#c9a56c';c.fillRect(141,113,160,50);c.fillStyle=col;c.beginPath();c.moveTo(298,114);c.lineTo(345,119);c.lineTo(378,138);c.lineTo(345,157);c.lineTo(298,162);c.closePath();c.fill();c.fillStyle=col;c.fillRect(280,113,20,50);c.fillStyle='#eee0a7';c.fillRect(143,110,14,56)}else{c.fillRect(146,98,220,72);
   c.fillStyle=video.displayed===1?'#ac2c29':'#377bb6';c.fillRect(146,154,220,16);c.fillStyle='#c1a06b';c.fillRect(146,98,37,72);c.fillStyle='#efd4a1';c.fillRect(146,98,8,72);
   c.fillStyle='#d0d6cb';c.fillRect(348,98,18,72);c.strokeStyle='#171d1d';c.lineWidth=4;c.strokeRect(145,97,222,74);}
   c.font='bold 40px monospace';c.fillStyle=col;c.fillText(shellName(video.displayed),w/2,218,460);
@@ -2743,6 +2794,22 @@ const voiceGate=createVoiceGate();
 const voices=createVoicePlayer(undefined,speaking=>{musicDucked=speaking;characterSpeaking=speaking;voiceGate.set('character',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
 const phoneSpeaker=createPhoneSpeaker(undefined,speaking=>{phoneSpeaking=speaking;voiceGate.set('phone',speaking);musicDucked=characterSpeaking||phoneSpeaking;applyMusicLevel()});
 function speakPhone(side,r){if(r?.id!=='vape'||side==='p'&&!inspectionProof(s,r))return;phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText(side,r),!!phoneIntroOffset(side));voices.stop();}
+function seatCharacterCue(state,event,side,result,rng=Math.random){
+ if(!state||!['p','e'].includes(side))return null;
+ const char=side==='p'?state.localChar:state.stage;
+ if(!CHAR[char])return null;
+ const mirror=v=>v==null?v:side==='p'?other(v):v;
+ const view={stage:char,winner:mirror(state.winner),online:false};
+ const r=result?{...result,actor:mirror(result.actor),target:mirror(result.target),winner:mirror(result.winner)}:undefined;
+ return characterVoiceCue(view,event,'e',null,r,rng);
+}
+function playSeatCharacter(event,side,result){
+ const cue=seatCharacterCue(s,event,side,result);if(!cue)return false;
+ voices.setVolume(settings.master*settings.voices);phoneSpeaker.reset();if(event==='outcome')voices.reset();return voices.play(cue);
+}
+async function playSeatOutcomes(current,order=['e','p']){
+ for(const side of order){if(!current())return;playSeatCharacter('outcome',side);await waitGameplay()}
+}
 function playCharacterVoice(event,side,id,result){const cue=characterVoiceCue(s,event,side,id,result);if(cue&&cue!=='rostik-phone'){voices.setVolume(settings.master*settings.voices);voices.play(cue);phoneSpeaker.reset();if(voiceGate.busy&&mode==='play'&&!s.winner)$('turn').textContent='РЕПЛИКА…'}}
 function volumes(){prologue?.narration?.setVolume(settings.master*settings.voices);voices.setVolume(settings.master*settings.voices);phoneSpeaker.setVolume(settings.master*settings.voices);applyMusicLevel();for(let a of Object.values(sounds))a.volume=settings.master*settings.effects}
 async function startMusic(){if(audioStarting||musicSource||musicFallback){try{if(musicCtx?.state==='suspended')await musicCtx.resume();if(musicFallback?.paused)await musicFallback.play()}catch{}return}audioStarting=true;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('audio context unavailable');musicCtx=new AC();await musicCtx.resume();musicGain=musicCtx.createGain();musicGain.gain.value=musicLevel();musicGain.connect(musicCtx.destination);let bytes=await(await fetch(ASSETS.music)).arrayBuffer();let buffer=await musicCtx.decodeAudioData(bytes);musicSource=musicCtx.createBufferSource();musicSource.buffer=buffer;musicSource.loop=true;musicSource.connect(musicGain);musicSource.start()}catch(e){try{musicFallback=new Audio(ASSETS.music);musicFallback.loop=true;musicFallback.volume=musicLevel();await musicFallback.play()}catch{}}finally{audioStarting=false}}
@@ -2769,7 +2836,7 @@ function localAction(a,kind,arg,expected){
  }catch(e){console.error('Ammo transaction stopped',e);dropHeld(true);armed=false;busy=true;render();setModal('<h2>Проверка патронов</h2><p>Действие отменено до выстрела. Начните комнату заново.</p><div class="row"><button id="restart-ammo" class="btn primary">ПОВТОРИТЬ КОМНАТУ</button></div>','ammo-error');$('restart-ammo').onclick=()=>start(s.stage,demo);return null;}
 }
 function active(){return mode==='play'&&!busy&&!voiceGate.busy&&s&&!s.winner&&s.queue.length>0&&s.turn==='p'&&(!s.online||!!online?.matched)}
-function render(){if(!s)return;const chatEnabled=mode==='play'&&s.online&&!!online?.matched;$('chat-toggle').hidden=!chatEnabled;if(!chatEnabled)$('online-chat').hidden=true;game.classList.toggle('show-shortcuts',settings.shortcuts);game.classList.toggle('armed',armed);game.classList.toggle('busy',busy||voiceGate.busy);let p=s.actor.p,e=s.actor.e,c=CHAR[s.stage],ready=active(),rd=roomPresentation(s);
+function render(){if(!s)return;game.classList.toggle('online-live',mode==='play'&&!!online?.matched);const chatEnabled=mode==='play'&&s.online&&!!online?.matched;$('chat-toggle').hidden=!chatEnabled;if(!chatEnabled)$('online-chat').hidden=true;game.classList.toggle('show-shortcuts',settings.shortcuts);game.classList.toggle('armed',armed);game.classList.toggle('busy',busy||voiceGate.busy);let p=s.actor.p,e=s.actor.e,c=CHAR[s.stage],ready=active(),rd=roomPresentation(s);
  discardStaleAmmoFx();if(renderer)syncScene(s);
  $('game-title').textContent=rd.sub;$('room-label').textContent=s.online?'ОНЛАЙН · '+rd.sub.toUpperCase():String(s.stage+1).padStart(2,'0')+' / 05';$('progress').innerHTML=s.online?'':CHAR.map((x,j)=>'<i title="'+x.title+'" class="'+(j<s.stage?'done':j===s.stage?'current':'')+'"></i>').join('');
  $('health').textContent='Игрок '+p.hp+' из '+p.max+'; '+c.name+' '+e.hp+' из '+e.max;
@@ -2794,15 +2861,23 @@ function hideModal(){if(mode==='online-select')stopLobbyPresence();stopMenuChat(
 function portalMarkup(body,page){
  const selected=page.startsWith('online')?'online':page;
  const nav=(id,key,icon,label)=>'<button data-portal="'+key+'" class="stream-nav '+(selected===key?'portal-selected':'')+'" id="'+id+'"><span>'+icon+'</span>'+label+'</button>';
- return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.27</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+ return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.28</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+}
+const PORTAL_THEMES=[['amber','Тёмный / янтарь'],['violet','Фиолетовый'],['white','Белый'],['crimson','Бордовый'],['teal','Бирюзовый'],['steel','Стальной синий']];
+function bindThemeSwitch(){
+ const el=$('theme-switch');if(!el)return;
+ const root=document.documentElement;
+ const update=()=>{const name=PORTAL_THEMES.find(t=>t[0]===root.dataset.uiTheme)?.[1]||PORTAL_THEMES[0][1];el.title='Сменить цвет · '+name;el.setAttribute('aria-label',el.title)};
+ el.onclick=()=>{const i=Math.max(0,PORTAL_THEMES.findIndex(t=>t[0]===root.dataset.uiTheme));const name=PORTAL_THEMES[(i+1)%PORTAL_THEMES.length][0];root.dataset.uiTheme=name;try{localStorage.setItem('141-portal-theme',name)}catch{}update()};update();
 }
 function bindPortalNav(back='menu'){
- const nav=page=>{if(mode==='online-wait'&&online)leaveOnline();if(page==='online')onlineMenu();else if(page==='settings')settingsPage(back);else if(page==='rules')rules(back);else showMenu(back==='play'||menuPaused)};
+ bindThemeSwitch();
+ const nav=page=>{if(mode==='online-wait'&&online&&page!=='settings')leaveOnline();if(page==='online')onlineMenu();else if(page==='settings')settingsPage(back);else if(page==='rules')rules(back);else showMenu(back==='play'||menuPaused)};
  panel.querySelectorAll('[data-portal]').forEach(x=>x.onclick=()=>nav(x.dataset.portal));
  panel.querySelectorAll('[data-portal-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.portalStage,true));
 }
 function menuMarkup(paused=false){return `<div class="stream-shell">
-<header class="stream-header"><div class="stream-brand"><span class="stream-symbol">◈</span><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.27</span></header>
+<header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.28</span></header>
 <div class="stream-body">
 <aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
 ${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
@@ -2824,7 +2899,7 @@ function startMenuChat(){
  for(let i=0;i<13;i++)add();menuChatTimer=setInterval(add,760)
 }
 function bindStreamFollow(){const btn=$('stream-follow'),preview=$('stream-preview');const update=()=>{btn.textContent=menuFollowed?'✓ Отписаться':'♡ Подписаться';btn.setAttribute('aria-pressed',String(menuFollowed))};update();btn.onclick=()=>{menuFollowed=!menuFollowed;update();if(!menuFollowed){preview.classList.remove('unfollow-scare');void preview.offsetWidth;preview.classList.add('unfollow-scare');setTimeout(()=>preview.classList.remove('unfollow-scare'),1680);sound('story-static');}else preview.classList.remove('unfollow-scare')}}
-function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamFollow();startMenuChat()}
+function showMenu(pause=false){if(online){if(online.matched&&!online.finished&&!confirm('Покинуть онлайн-дуэль?'))return;leaveOnline();pause=false;}if(pause&&busy){log('Дождитесь окончания действия.');return}voices.reset();menuPaused=pause;if(!pause){clearStory();playerFallen=false;opponentFallen=false;setMonitorPark(0)}setModal(menuMarkup(pause),'menu');$('normal').onclick=()=>{hard=false;showMenu(pause)};$('hard').onclick=()=>{hard=true;showMenu(pause)};$('start').onclick=()=>start(0,false,true);if($('resume'))$('resume').onclick=()=>{hard=s.hard;hideModal();route()};if($('continue'))$('continue').onclick=()=>{hard=!!checkpoint.hard;start(checkpoint.stage,false)};$('settings-menu').onclick=()=>settingsPage('menu');$('rules').onclick=()=>rules('menu');panel.querySelectorAll('[data-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.stage,true));$('online-btn').onclick=onlineMenu;bindStreamFollow();bindThemeSwitch();startMenuChat()}
 function rulesMarkup(){
  const itemList=ids=>'<ul class="rules-items">'+ids.map(id=>'<li><b>'+ITEMS[id].name+'</b> — '+ITEMS[id].desc+'</li>').join('')+'</ul>';
  const heroItems=CHAR.map((c,i)=>'<section class="rules-hero rules-pane" data-rule-pane="'+(i+1)+'" hidden><h3>'+c.name+' · '+c.room+'</h3>'+itemList(c.pool)+(c.id==='gleb'?'<p><b>Славик:</b> один раз за одиночную дуэль, когда у Глеба 3 сердца или меньше, заменяет оставшиеся предметы с обеих сторон и перемешивает патроны. Их количество не меняется. Результаты всех прежних проверок патронов сбрасываются. Это занимает использование предмета Глебом за ход.</p>':'')+'</section>').join('');
@@ -2846,8 +2921,16 @@ function rules(back='play'){
  $('back').onclick=$('rules-back-top').onclick=goBack;
 }
  
-function settingsPage(back='play'){if(online?.matched){log('Настройки доступны после онлайн-дуэли.');return}if(mode==='play'&&busy){log('Дождитесь окончания действия.');return}returnPage=back;let sliders=[['master','Общая громкость','Все звуки'],['music','Музыка','Фоновый трек'],['effects','Эффекты','Выстрелы и предметы'],['voices','Реплики','Голос персонажей'],['brightness','Яркость','Экспозиция сцены']];setModal('<div class="eyebrow">ПАРАМЕТРЫ</div><h2>Настройки</h2><div class="portal-settings-grid"><section class="portal-card"><div class="section">ЗВУК И ИЗОБРАЖЕНИЕ</div>'+sliders.map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><div><input id="cfg-'+key+'" type="range" min="'+(key==='brightness'?.65:0)+'" max="'+(key==='brightness'?1.65:1)+'" step=".01" value="'+settings[key]+'"><div class="val" id="val-'+key+'">'+Math.round(settings[key]*100)+'%</div></div></div>').join('')+'</section><section class="portal-card"><div class="section">ГРАФИКА И УПРАВЛЕНИЕ</div><div class="field"><label for="cfg-quality">Качество 3D<small>Тени и разрешение рендера</small></label><select id="cfg-quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select></div>'+[['motion','Движение камеры','Тряска и вспышки'],['grain','Зерно','Ретро-эффект'],['tooltip','Подсказки','Название при наведении'],['shortcuts','Панель быстрого доступа','Дополнительные кнопки предметов']].map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><input id="cfg-'+key+'" type="checkbox" '+(settings[key]?'checked':'')+'></div>').join('')+'</section></div><div class="row"><button id="cfg-full" class="btn">ПОЛНЫЙ ЭКРАН</button><button id="cfg-reset" class="btn">СБРОСИТЬ</button><button id="back" class="btn primary">НАЗАД</button></div><div class="small">Настройки автоматически сохраняются в браузере.</div>','settings');
- sliders.forEach(([key])=>{$('cfg-'+key).oninput=e=>{settings[key]=+e.target.value;$('val-'+key).textContent=Math.round(settings[key]*100)+'%';saveSettings()}});$('cfg-quality').value=settings.quality;$('cfg-quality').onchange=e=>{settings.quality=e.target.value;saveSettings()};for(let key of ['motion','grain','tooltip','shortcuts'])$('cfg-'+key).onchange=e=>{settings[key]=e.target.checked;saveSettings()};$('cfg-full').onclick=()=>{try{if(!document.fullscreenElement)game.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{})}catch{}};$('cfg-reset').onclick=()=>{settings={...defaults};saveSettings();settingsPage(back)};$('back').onclick=()=>back==='menu'?showMenu(menuPaused):(hideModal(),route())}
+function liveSettingsOpen(){return !$('live-settings').hidden}
+function closeLiveSettings(){const el=$('live-settings');if(el.hidden)return;el.hidden=true;$('live-settings-panel').replaceChildren();render()}
+function settingsPage(back='play'){
+ const live=!!online?.matched||mode.startsWith('online')||mode==='spectate';
+ if(!live&&mode==='play'&&busy){log('Дождитесь окончания действия.');return}
+ if(!live)returnPage=back;let sliders=[['master','Общая громкость','Все звуки'],['music','Музыка','Фоновый трек'],['effects','Эффекты','Выстрелы и предметы'],['voices','Реплики','Голос персонажей'],['brightness','Яркость','Экспозиция сцены']];const html='<div class="eyebrow">ПАРАМЕТРЫ</div><h2>Настройки</h2><div class="portal-settings-grid"><section class="portal-card"><div class="section">ЗВУК И ИЗОБРАЖЕНИЕ</div>'+sliders.map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><div><input id="cfg-'+key+'" type="range" min="'+(key==='brightness'?.65:0)+'" max="'+(key==='brightness'?1.65:1)+'" step=".01" value="'+settings[key]+'"><div class="val" id="val-'+key+'">'+Math.round(settings[key]*100)+'%</div></div></div>').join('')+'</section><section class="portal-card"><div class="section">ГРАФИКА И УПРАВЛЕНИЕ</div><div class="field"><label for="cfg-quality">Качество 3D<small>Тени и разрешение рендера</small></label><select id="cfg-quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select></div>'+[['motion','Движение камеры','Тряска и вспышки'],['grain','Зерно','Ретро-эффект'],['tooltip','Подсказки','Название при наведении'],['shortcuts','Панель быстрого доступа','Дополнительные кнопки предметов']].map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><input id="cfg-'+key+'" type="checkbox" '+(settings[key]?'checked':'')+'></div>').join('')+'</section></div><div class="row"><button id="cfg-full" class="btn">ПОЛНЫЙ ЭКРАН</button><button id="cfg-reset" class="btn">СБРОСИТЬ</button><button id="back" class="btn primary">НАЗАД</button></div><div class="small">Настройки автоматически сохраняются в браузере.</div>';
+ if(live){if(mode==='spectate')toggleWatchAudio(false);$('live-settings-panel').innerHTML=html;$('live-settings').hidden=false;render()}else setModal(html,'settings');
+ const controls=live?$('live-settings-panel'):panel;const cfg=id=>controls.querySelector('#'+id);
+ sliders.forEach(([key])=>{cfg('cfg-'+key).oninput=e=>{settings[key]=+e.target.value;cfg('val-'+key).textContent=Math.round(settings[key]*100)+'%';saveSettings()}});cfg('cfg-quality').value=settings.quality;cfg('cfg-quality').onchange=e=>{settings.quality=e.target.value;saveSettings()};for(let key of ['motion','grain','tooltip','shortcuts'])cfg('cfg-'+key).onchange=e=>{settings[key]=e.target.checked;saveSettings()};cfg('cfg-full').onclick=()=>{try{if(!document.fullscreenElement)game.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{})}catch{}};cfg('cfg-reset').onclick=()=>{settings={...defaults};saveSettings();settingsPage(back)};cfg('back').onclick=()=>live?closeLiveSettings():back==='menu'?showMenu(menuPaused):(hideModal(),route());
+}
 function makeStreamHost(){
  const saved={room,torso,headPivot,leftArm,rightArm,opponentChair,leylaPet,leylaPets};
  const container=group(null);let root,chair,body,head,l,r;
@@ -2974,9 +3057,9 @@ function finishResults(){if(!s||!s.winner)return;busy=false;armed=false;closeHin
  setModal('<div class="eyebrow">ЗАМОК '+(s.stage+1)+' ОТКРЫТ</div><h2>'+c.name+' побеждён</h2><p>'+c.win+' В следующей комнате вы получите только стандартные игровые предметы.</p><div class="row"><button id="next" class="btn primary">СЛЕДУЮЩАЯ КОМНАТА → '+CHAR[s.stage+1].name+'</button></div>','win');$('next').onclick=()=>start(s.stage+1,false)}
 const ONLINE_API=location.hostname==='localhost'||location.hostname==='127.0.0.1'?'http://'+location.hostname+':8080':'https://otdelenie-141-online.onrender.com';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function net(path,ctx,body){
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),65_000);
- try{let res=await fetch(ONLINE_API+path,{method:body===undefined?'GET':'POST',headers:{...(ctx?.token?{Authorization:'Bearer '+ctx.token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify({...body,protocol:AMMO_PROTOCOL}),signal:ctrl.signal});let value=await res.json();return {...value,http:res.status}}
+async function net(path,ctx,body,options={}){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),options.timeout??65_000);
+ try{let res=await fetch(ONLINE_API+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers:{...(ctx?.token?{Authorization:'Bearer '+ctx.token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify({...body,protocol:AMMO_PROTOCOL}),signal:ctrl.signal});let value=await res.json();return {...value,http:res.status}}
  finally{clearTimeout(timer)}
 }
 const sessionKey='141-online-session';
@@ -2991,15 +3074,54 @@ function showOnlineCount(value){
  let el=$('online-count');if(!el)return;
  el.textContent=Number.isInteger(value)&&value>=0?'В онлайне сейчас: '+value:'В онлайне сейчас: —';
 }
-async function trackLobbyPresence(){
- const stamp=++lobbyPresenceEpoch;
- while(mode==='online-select'&&stamp===lobbyPresenceEpoch){
-  try{const r=await net('/api/presence',null,{id:presenceId(),profileKey:onlineProfile().key,lobby:true});if(mode==='online-select'&&stamp===lobbyPresenceEpoch){showOnlineCount(r.onlineCount);paintLobby(r)}}
-  catch{if(mode==='online-select'&&stamp===lobbyPresenceEpoch){showOnlineCount(null);paintLobby(null)}}
-  await wait(7000);
+function validLobbySnapshot(v){return v?.http===200&&Number.isInteger(v.onlineCount)&&v.onlineCount>=0&&Array.isArray(v.players)&&Array.isArray(v.rooms)}
+// GET is intentionally independent of POST/preflight. Even if presence fails
+// or a legacy server returns only the heartbeat count, the public list works.
+async function requestLobbySnapshot(identity,request=net){
+ const checked=async(path,body)=>{
+  const r=await request(path,null,body,{timeout:22_000});
+  if(!validLobbySnapshot(r))throw Error('invalid lobby response');
+  return r;
+ };
+ return Promise.any([checked('/api/lobby'),checked('/api/presence',{...identity,lobby:true})]);
+}
+let lobbyRefreshTimer=null,lobbyLoading=false,lobbyLastSuccess=0,lobbyFailures=0;
+function lobbyConnectionStatus(state){
+ const el=$('lobby-connection');if(!el)return;
+ el.dataset.state=state;
+ el.textContent=state==='ready'?'Данные обновляются автоматически':state==='stale'?(lobbyData?'Связь прервана. Показаны последние полученные данные; повторяем подключение…':'Сервер пока не ответил. Повторяем подключение…'):'Подключение к серверу… Если сервер спал, запуск может занять до минуты.';
+ const btn=$('lobby-retry');if(btn)btn.disabled=state==='loading';
+}
+async function refreshLobby(stamp){
+ if(mode!=='online-select'||stamp!==lobbyPresenceEpoch||lobbyLoading)return;
+ lobbyLoading=true;if(!lobbyData)lobbyConnectionStatus('loading');
+ const current=()=>mode==='online-select'&&stamp===lobbyPresenceEpoch;
+ try{
+  const snapshot=await requestLobbySnapshot({id:presenceId(),profileKey:onlineProfile().key});
+  if(!current())return;
+  paintLobby(snapshot);showOnlineCount(snapshot.onlineCount);lobbyLastSuccess=Date.now();lobbyFailures=0;lobbyConnectionStatus('ready');
+ }catch{
+  if(!current())return;
+  lobbyFailures++;
+  // Do not erase players and open matches on a transient connection failure.
+  // Never invent a count or present a failed response as an empty list.
+  if(!lobbyData){showOnlineCount(null);paintLobby(null);}
+  lobbyConnectionStatus('stale');
+ }finally{
+  if(current()){
+   lobbyLoading=false;
+   // A bounded retry recovers an idle/free server without a page reload.
+   lobbyRefreshTimer=setTimeout(()=>refreshLobby(stamp),lobbyFailures?Math.min(7000,1800*lobbyFailures):7000);
+  }
  }
 }
-function stopLobbyPresence(){++lobbyPresenceEpoch;if(onlinePresenceId)net('/api/presence',null,{id:onlinePresenceId,leave:true}).catch(()=>{})}
+function trackLobbyPresence(){
+ const stamp=++lobbyPresenceEpoch;
+ clearTimeout(lobbyRefreshTimer);lobbyLoading=false;lobbyLastSuccess=0;lobbyFailures=0;
+ const btn=$('lobby-retry');if(btn)btn.onclick=()=>{clearTimeout(lobbyRefreshTimer);refreshLobby(stamp)};
+ refreshLobby(stamp);
+}
+function stopLobbyPresence(){++lobbyPresenceEpoch;clearTimeout(lobbyRefreshTimer);lobbyRefreshTimer=null;lobbyLoading=false;if(onlinePresenceId)net('/api/presence',null,{id:onlinePresenceId,leave:true}).catch(()=>{})}
 function storeOnline(ctx){if(!ctx.token)return;try{sessionStorage.setItem(sessionKey,JSON.stringify({token:ctx.token,char:ctx.char,chatSeq:ctx.chatSeq||0,chatUnread:ctx.chatUnread||0,round:ctx.round||0,kind:ctx.kind||'public',code:ctx.code||null}))}catch{}}
 function clearOnlineSession(){try{sessionStorage.removeItem(sessionKey)}catch{}}
 function newOnlineContext(char,token=null){return {char,token,round:0,kind:'public',matched:false,received:0,applied:0,events:[],pending:false,processing:false,failures:0,chat:[],chatSeq:0,chatUnread:0}}
@@ -3034,7 +3156,7 @@ async function requestRematch(ctx,choice){
 }
 function onlineResult(ctx){
  if(online!==ctx)return;
- const won=s.winner==='p';ctx.processing=false;ctx.finished=true;ctx.matched=true;busy=true;storeOnline(ctx);
+ closeLiveSettings();const won=s.winner==='p';ctx.processing=false;ctx.finished=true;ctx.matched=true;busy=true;storeOnline(ctx);
  opponentFallen=won;playerFallen=!won;setModal('<div class="eyebrow">ОНЛАЙН · ДУЭЛЬ ЗАКОНЧЕНА</div><h2>'+(won?'Вы победили':'Вы проиграли')+'</h2><p id="rematch-note" aria-live="polite"></p><div class="row"><button id="rematch" class="btn primary">ПРЕДЛОЖИТЬ РЕВАНШ</button><button id="decline-rematch" class="btn">ОТКАЗАТЬСЯ</button></div><div class="row"><button id="back" class="btn">В МЕНЮ</button><button id="again" class="btn">НОВАЯ ДУЭЛЬ</button></div>','online-end');$('back').onclick=()=>{leaveOnline();showMenu(false)};$('again').onclick=onlineMenu;$('rematch').onclick=()=>requestRematch(ctx,'offer');$('decline-rematch').onclick=()=>requestRematch(ctx,'decline');paintRematch(ctx);
 }
 function showOnlineWaiting(ctx,reconnect=false){
@@ -3049,7 +3171,7 @@ function resumeOnline(){
  let ctx=online=newOnlineContext(saved.char,saved.token);ctx.round=Number.isSafeInteger(saved.round)?saved.round:0;ctx.kind=saved.kind||'public';ctx.code=saved.code||null;ctx.chatSeq=Number.isSafeInteger(saved.chatSeq)?saved.chatSeq:0;ctx.chatUnread=Number.isSafeInteger(saved.chatUnread)?saved.chatUnread:0;ctx.restoring=true;showOnlineWaiting(ctx,true);pollOnline(ctx);return true;
 }
 function leaveOnline(keepVoice=false){
- let ctx=online;clearOnlineSession();if(!ctx)return;online=null;toggleChat(false);$('chat-log').replaceChildren();$('chat-note').textContent='';epoch++;cleanAnim(keepVoice);hideCinema();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';busy=false;armed=false;
+ let ctx=online;closeLiveSettings();clearOnlineSession();if(!ctx)return;online=null;toggleChat(false);$('chat-log').replaceChildren();$('chat-note').textContent='';epoch++;cleanAnim(keepVoice);hideCinema();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';busy=false;armed=false;
  if(ctx.token)onlineLeavePending=net('/api/leave',ctx,{}).catch(()=>{});
 }
 let onlineProfileCache=null,onlineKind='public';
@@ -3074,7 +3196,7 @@ async function onlineProfileName(){
 function safeOnlineName(value){return typeof value==='string'&&/^Игрок \d{10}$/.test(value)?value:'Игрок'}
 function paintLobby(data){
  const players=$('lobby-players'),rooms=$('lobby-rooms');if(!players||!rooms)return;
- if(!Array.isArray(data?.players)||!Array.isArray(data?.rooms)){lobbyData=null;players.textContent='Список пока недоступен. Подключение к серверу…';rooms.textContent='Нет данных.';return}
+ if(!Array.isArray(data?.players)||!Array.isArray(data?.rooms)){if(lobbyData)return;players.textContent='Ожидаем ответ сервера…';rooms.textContent='Ожидаем список открытых дуэлей…';return}
  const filter=$('lobby-filter')?.value||'all';const visible=data.players.filter(p=>filter==='all'||p.status===filter);
  players.replaceChildren();if(!visible.length)players.textContent='Нет игроков с таким статусом.';
  for(const p of visible){
@@ -3103,10 +3225,18 @@ async function replaySpectatorEvent(ctx,ev){
   s=after;render();paintSpectator(ctx);const a=ammoSummary(s);log('Перезарядка · '+a.hot+' боевых · '+a.blank+' холостых');sound('load');chargeDisplay(a.hot,a.blank);await wait(1800);if(spectator!==ctx)return;finishCharge();
  }else if(ev.kind==='shot'&&isShell(ev.v)&&['p','e'].includes(ev.target)){
   log(name+' · берёт оружие');sound('click');const f=startWatchAction(ev);if(!f)throw Error('spectator missing actors');if(!await waitWatchMilestone(f,f.impactAt)||spectator!==ctx)return;
-  log(name+' · '+shellName(ev.v)+(ev.loss?' · −'+ev.loss+' HP':''));s=after;render();paintSpectator(ctx);if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();
+  log(name+' · '+shellName(ev.v)+(ev.loss?' · −'+ev.loss+' HP':''));s=after;render();paintSpectator(ctx);
+  if(!ev.winner)playCharacterVoice('damage',ev.actor,null,ev);
+  if(f.reaction!=null){if(!await waitWatchMilestone(f,f.returnEnd)||spectator!==ctx)return;await waitGameplay();if(spectator!==ctx)return;playSeatCharacter('emotion',ev.actor,ev)}
+  if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();await waitGameplay();if(spectator!==ctx)return;
+  if(ev.winner)await playSeatOutcomes(()=>spectator===ctx,[ev.actor,other(ev.actor)]);
  }else if(ev.kind==='item'&&ITEMS[ev.item]){
   log(name+' · '+ITEMS[ev.item].name);sound(ev.item==='vape'?'phone':'item');const f=startWatchAction(ev);if(!f)throw Error('spectator missing item actor');if(!await waitWatchMilestone(f,f.commitAt)||spectator!==ctx)return;
-  s=after;render();paintSpectator(ctx);if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();
+  s=after;render();paintSpectator(ctx);
+  if(ev.item==='vape'){phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.play(phoneCallText('e',{id:'vape'}),!!phoneIntroOffset(ev.actor));voices.stop()}
+  else playCharacterVoice('item',ev.actor,ev.item);
+  if(ev.item==='leyla')sound('bark');
+  if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();await waitGameplay();
  }else{s=after;render();paintSpectator(ctx)}
 }
 function toggleWatchAudio(force){
@@ -3122,7 +3252,7 @@ function bindWatchAudio(){
 }
 async function watchRoom(id){
  if(spectator||online||!/^([a-f0-9]{16})$/.test(id))return;
- const ctx=spectator={id,revision:0,first:true,presenceAt:0,players:null};stopLobbyPresence();epoch++;cleanAnim();busy=true;armed=false;hideCinema();overlay.hidden=true;mode='spectate';game.classList.add('spectating');$('spectator-info').hidden=false;$('watch-scores').hidden=false;$('spectator-status').textContent='Подключение к дуэли…';$('spectator-back').onclick=stopSpectating;bindWatchAudio();
+ const ctx=spectator={id,revision:0,first:true,presenceAt:0,players:null};startMusic();stopLobbyPresence();epoch++;cleanAnim();busy=true;armed=false;hideCinema();overlay.hidden=true;mode='spectate';game.classList.add('spectating');$('spectator-info').hidden=false;$('watch-scores').hidden=false;$('spectator-status').textContent='Подключение к дуэли…';$('spectator-back').onclick=stopSpectating;$('watch-settings').onclick=()=>settingsPage('menu');bindWatchAudio();
  while(spectator===ctx){
   try{
    if(Date.now()-ctx.presenceAt>=7000){ctx.presenceAt=Date.now();net('/api/presence',null,{id:presenceId(),profileKey:onlineProfile().key}).catch(()=>{})}
@@ -3144,10 +3274,10 @@ async function watchRoom(id){
   await wait(650);
  }
 }
-function stopSpectating(){if(!spectator)return;spectator=null;toggleWatchAudio(false);$('watch-event').hidden=true;finishWatchAction();finishCharge();clearSpectatorScene();stage3d=-1;stopLobbyPresence();game.classList.remove('spectating');$('spectator-info').hidden=true;$('watch-scores').hidden=true;log('');onlineMenu()}
+function stopSpectating(){if(!spectator)return;closeLiveSettings();voices.reset();phoneSpeaker.reset();spectator=null;toggleWatchAudio(false);$('watch-event').hidden=true;finishWatchAction();finishCharge();clearSpectatorScene();stage3d=-1;stopLobbyPresence();game.classList.remove('spectating');$('spectator-info').hidden=true;$('watch-scores').hidden=true;log('');onlineMenu()}
 function onlineMenu(){
  if(online)leaveOnline();menuPaused=false;epoch++;cleanAnim();busy=false;armed=false;hideCinema();lobbyData=null;
- setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><p class="online-profile">ВАШЕ ИМЯ: <strong id="online-name">Назначается автоматически</strong></p><div class="row online-modes"><button class="btn" data-kind="public">ОБЩАЯ ОЧЕРЕДЬ</button><button class="btn" data-kind="create">СОЗДАТЬ КОМНАТУ</button><button class="btn" data-kind="invite">ПО КОДУ</button></div><div id="join-code-box" class="online-profile" hidden><label for="join-code">КОД КОМНАТЫ</label><input id="join-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" autocomplete="off"></div><p id="online-mode-note"></p><p id="online-form-error" class="online-error" aria-live="polite"></p><div class="roster online-roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="lobby-grid"><section class="portal-card"><div class="lobby-heading"><h3>Игроки онлайн</h3><select id="lobby-filter" aria-label="Фильтр игроков"><option value="all">Все</option><option value="online">В сети</option><option value="playing">В игре</option><option value="waiting">Ожидают</option></select></div><div id="lobby-players" class="lobby-list">Подключение…</div></section><section class="portal-card"><h3>Открытые дуэли</h3><p class="small">Можно смотреть, не участвуя. Закрытые комнаты недоступны наблюдателям.</p><div id="lobby-rooms" class="lobby-list">Подключение…</div></section></div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
+ setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><div class="lobby-connection-row"><small id="lobby-connection" aria-live="polite" data-state="loading">Подключение к серверу…</small><button id="lobby-retry" class="btn" type="button">↻ Обновить</button></div><p class="online-profile">ВАШЕ ИМЯ: <strong id="online-name">Назначается автоматически</strong></p><div class="row online-modes"><button class="btn" data-kind="public">ОБЩАЯ ОЧЕРЕДЬ</button><button class="btn" data-kind="create">СОЗДАТЬ КОМНАТУ</button><button class="btn" data-kind="invite">ПО КОДУ</button></div><div id="join-code-box" class="online-profile" hidden><label for="join-code">КОД КОМНАТЫ</label><input id="join-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" autocomplete="off"></div><p id="online-mode-note"></p><p id="online-form-error" class="online-error" aria-live="polite"></p><div class="roster online-roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="lobby-grid"><section class="portal-card"><div class="lobby-heading"><h3>Игроки онлайн</h3><select id="lobby-filter" aria-label="Фильтр игроков"><option value="all">Все</option><option value="online">В сети</option><option value="playing">В игре</option><option value="waiting">Ожидают</option></select></div><div id="lobby-players" class="lobby-list">Подключение…</div></section><section class="portal-card"><h3>Открытые дуэли</h3><p class="small">Можно смотреть, не участвуя. Закрытые комнаты недоступны наблюдателям.</p><div id="lobby-rooms" class="lobby-list">Подключение…</div></section></div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
  onlineProfile();onlineProfileName().then(name=>{if(mode==='online-select'&&$('online-name'))$('online-name').textContent=name}).catch(()=>{});
  function selectKind(kind){onlineKind=kind;panel.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('selected',x.dataset.kind===kind));$('join-code-box').hidden=kind!=='invite';$('online-mode-note').textContent=kind==='public'?'Случайный соперник · 5 сердец.':kind==='create'?'Выберите героя и отправьте другу код приглашения.':'Введите шестизначный код друга, затем выберите своего героя.';$('online-form-error').textContent=''}
  selectKind(onlineKind);panel.querySelectorAll('[data-kind]').forEach(x=>x.onclick=()=>selectKind(x.dataset.kind));
@@ -3203,7 +3333,7 @@ async function drainOnline(ctx){
    if(ev.revision!==ctx.applied+1)throw Error('Online event sequence mismatch');
    if(ev.kind==='load'){
     let first=ev.revision===1;if(!validLoad(first?null:ammoSnapshot(s),ev.state,r))throw Error('Online load mismatch');lastShotVisual=null;s=ev.state;armed=false;dropHeld(true);render();
-    if(first){sound('door');await new Promise(resolve=>runTransition('entry',resolve));await waitGameplay();if(online!==ctx)return}
+    if(first){sound('door');await new Promise(resolve=>runTransition('entry',resolve));await waitGameplay();if(online!==ctx)return;playSeatCharacter('entry','p');await waitGameplay();if(online!==ctx)return}
     log('Показан состав, НЕ порядок патронов.');sound('load');chargeDisplay(r.hot,r.blank);
     let types=[...Array(r.hot).fill(1),...Array(r.blank).fill(0)];
     cinematic('ЗАГРУЗКА '+s.cycle,'<div class="cinema-shells">'+types.map((v,i)=>ammoIcon(v,i)).join('')+'</div>',r.hot+' боевых · '+r.blank+' холостых');
@@ -3221,7 +3351,7 @@ async function drainOnline(ctx){
     log(shotNotice(r,s));
     sound(r.v===1?'shot':'dry',r.boostId==='rocket');if(r.v){if(r.boostId==='rocket'||weaponKind==='cannon')delay(()=>fx(r.target==='p'&&r.loss?'damage':'live'),r.boostId==='rocket'?ROCKET_FLIGHT_MS:MORTAR_FLIGHT_MS);else fx(r.target==='p'&&r.loss?'damage':'live')}
     if(!r.winner)playCharacterVoice('damage',side,null,r);
-    if(r.winner){if((r.boostId==='rocket'||weaponKind==='cannon')&&r.v){await wait(r.boostId==='rocket'?ROCKET_FLIGHT_MS:MORTAR_FLIGHT_MS);if(online!==ctx)return;if(r.target==='e')clearEnemyAim()}playCharacterVoice('outcome');await new Promise(resolve=>runTransition(r.winner==='p'?'fall':'playerFall',resolve));await waitGameplay();if(online!==ctx)return}else await wait(950);if(online!==ctx)return;blockVisualHold=null;dropHeld(true);let ms=r.winner?0:beginBossReaction(s.stage,r);if(ms)playCharacterVoice('emotion','e',null,r);await waitGameplay(ms?ms+60:0);if(online!==ctx)return;clearBossReaction();
+    if(r.winner){if((r.boostId==='rocket'||weaponKind==='cannon')&&r.v){await wait(r.boostId==='rocket'?ROCKET_FLIGHT_MS:MORTAR_FLIGHT_MS);if(online!==ctx)return;if(r.target==='e')clearEnemyAim()}playSeatCharacter('outcome','e');await new Promise(resolve=>runTransition(r.winner==='p'?'fall':'playerFall',resolve));await waitGameplay();if(online!==ctx)return;playSeatCharacter('outcome','p');await waitGameplay();if(online!==ctx)return}else await wait(950);if(online!==ctx)return;blockVisualHold=null;dropHeld(true);let ms=r.winner?0:beginBossReaction(s.stage,r);if(ms)playCharacterVoice('emotion','e',null,r);else if(!r.winner&&side==='p')playSeatCharacter('emotion','p',r);await waitGameplay(ms?ms+60:0);if(online!==ctx)return;clearBossReaction();
    }
    ctx.applied=ev.revision;
    if(s.winner){onlineResult(ctx);return}
@@ -3230,7 +3360,7 @@ async function drainOnline(ctx){
  if(online===ctx){ctx.processing=false;busy=s.turn!=='p'||ctx.pending;if(!busy)clearShotNotice();render()}
 }
 async function sendOnlineAction(kind,fields){
- let ctx=online;if(!ctx?.matched||ctx.finished||ctx.processing||ctx.pending||voiceGate.busy||s.turn!=='p')return;
+ let ctx=online;if(!ctx?.matched||ctx.finished||ctx.processing||ctx.pending||voiceGate.busy||liveSettingsOpen()||s.turn!=='p')return;
  ctx.pending=true;busy=true;render();const action={kind,...fields,round:ctx.round,revision:ctx.applied,ammoRevision:ammoSummary(s).revision,knownChamber:currentChamber(s),actionId:crypto.randomUUID?.()||String(Date.now())+Math.random()};
  try{
   let res;
@@ -3246,5 +3376,19 @@ $('chat-toggle').onclick=()=>toggleChat($('online-chat').hidden);$('chat-close')
 // Do not leave on reload/pagehide: the seat and match remain reserved until server timeout or explicit exit.
 
 $('look-reset').onclick=resetLook;$('items').onclick=e=>{let b=e.target.closest('[data-item]');if(b)inspect(+b.dataset.item)};$('weapon').onclick=arm;$('self').onclick=()=>actShot('p','p');$('rival').onclick=()=>actShot('p','e');$('menu').onclick=()=>{if(mode==='spectate')stopSpectating();else if(mode==='play')showMenu(true);else if(mode==='settings'||mode==='rules')showMenu(!!s&&!s.winner)};$('help').onclick=()=>{if(mode==='play')rules('play');else if(mode==='menu')rules('menu')};$('settings-btn').onclick=()=>{if(mode==='play')settingsPage('play');else if(mode==='menu')settingsPage('menu')};
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode==='spectate'){if(!$('watch-audio').hidden)toggleWatchAudio(false);else stopSpectating();return}if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
-if(initScene()){s=initial(0,false);syncScene(s);render();if(!resumeOnline())showMenu(false);volumes()}
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&liveSettingsOpen()){e.preventDefault();closeLiveSettings();return}if(e.key==='Escape'&&mode==='spectate'){if(!$('watch-audio').hidden)toggleWatchAudio(false);else stopSpectating();return}if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
+async function bootGame(){
+ window.setBootProgress?.(30,'Игровые модули загружены…');
+ // Yield so the initial HTML is paintable even before heavy WebGL work.
+ await new Promise(resolve=>requestAnimationFrame(resolve));
+ if(!initScene()){$('boot').hidden=true;return}
+ window.setBootProgress?.(55,'Подготовка 3D-сцены…');
+ await new Promise(resolve=>requestAnimationFrame(resolve));
+ s=initial(0,false);syncScene(s);render();if(!resumeOnline())showMenu(false);volumes();
+ renderer.render(scene,camera);window.setBootProgress?.(80,'Загрузка портретов…');
+ const list=['vitya','rostik','helin','narek','gleb'];let loaded=0;
+ const jobs=list.map(key=>new Promise(resolve=>{const img=new Image();let done=false;const finish=()=>{if(done)return;done=true;loaded++;if(!$('boot').hidden)window.setBootProgress?.(80+Math.round(loaded/list.length*17),'Подготовка интерфейса…');resolve()};img.onload=finish;img.onerror=finish;img.src=ASSETS[key];if(img.complete)finish()}));
+ await Promise.race([Promise.allSettled(jobs),new Promise(resolve=>setTimeout(resolve,7500))]);
+ window.setBootProgress?.(100,'Готово');requestAnimationFrame(()=>{$('boot').hidden=true});
+}
+bootGame().catch(err=>{console.error(err);window.bootFailed?.()});
