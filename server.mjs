@@ -185,14 +185,4 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
  });
  const timer=setInterval(cleanup,30_000);timer.unref();server.on('close',()=>clearInterval(timer));return server;
 }
-export async function createCombinedServer(options={}){
- const stable=createServer(options),{createTestServer}=await import('./server-test-80.mjs'),test=createTestServer(options);
- const server=http.createServer((req,res)=>{
-  if(req.url.startsWith('/test-80/')){req.url=req.url.slice('/test-80'.length);test.emit('request',req,res)}
-  else stable.emit('request',req,res)
- });
- server.on('close',()=>{stable.emit('close');test.emit('close')});return server;
-}
-if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1]){
- const server=await createCombinedServer();server.listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('141 matchmaking ready (stable + isolated test 80)'));
-}
+if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1])createServer().listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('141 matchmaking ready'));
