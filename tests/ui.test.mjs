@@ -42,13 +42,15 @@ const settingsSrc=code.slice(code.indexOf('const defaults='),code.indexOf('let s
 const loadSettings=stored=>new Function('localStorage',settingsSrc+'\nreturn settings')({getItem:()=>stored});
 assert.equal(loadSettings(null).master,.5);assert.equal(loadSettings('{"master":0.24}').master,.24);assert.equal(loadSettings('{"master":0}').master,0);assert.equal(loadSettings('{"music":0.1}').master,.5);
 assert.equal(loadSettings(null).music,.30);assert.equal(loadSettings('{"music":0.55}').music,.55);assert.equal(loadSettings('{"music":0}').music,0);
-const watchAudioSrc=code.slice(code.indexOf('function toggleWatchAudio('),code.indexOf('async function watchRoom('));
-let volumeCalls=0, saved=null;const watchSettings=loadSettings(null);
-const watchAudio=new Function('$','settings','localStorage','volumes',watchAudioSrc+'\nreturn {bindWatchAudio,toggleWatchAudio}') (get,watchSettings,{setItem:(k,v)=>saved=JSON.parse(v)},()=>volumeCalls++);
-watchAudio.bindWatchAudio();assert(get('watch-audio').hidden);get('watch-audio-toggle').onclick();assert(!get('watch-audio').hidden);assert.equal(get('watch-volume-music').value,'0.3');
-get('watch-volume-music').value='0.17';get('watch-volume-music').oninput();assert.equal(watchSettings.music,.17);assert.equal(saved.music,.17);assert.equal(volumeCalls,1);assert.equal(get('watch-value-music').textContent,'17%');
-get('watch-audio-close').onclick();assert(get('watch-audio').hidden);assert.match(code,/waitWatchMilestone\(f,f\.impactAt\)/);
-console.log('PASS: music defaults to 30%, master 50%, previous values/mute preserved; spectator sound opens and persists without leaving match.');
+const watchHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+assert(!/watch-audio|watch-volume-|toggleWatchAudio|bindWatchAudio/.test(code+watchHtml));
+assert.match(watchHtml,/<button id="watch-settings"[^>]*>⚙ Настройки<\/button>/);
+assert.match(code,/\$\('watch-settings'\)\.onclick=\(\)=>settingsPage\('menu'\)/);
+assert.match(code,/mode==='spectate';/);
+assert.match(watchHtml,/#spectator-info\{[^}]*background:var\(--ui-bg\);border:1px solid var\(--ui-line\)[^}]*color:var\(--ui-text\)/);
+assert.match(watchHtml,/\.watch-score\{[^}]*background:var\(--ui-bg\)[^}]*color:var\(--ui-text\)/);
+assert.match(code,/waitWatchMilestone\(f,f\.impactAt\)/);
+console.log('PASS: spectator shares the selected portal theme and one full settings button; no extra audio panel.');
 
 
 // Nicknames cannot be typed or persisted; existing profile identity is unchanged.

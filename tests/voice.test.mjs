@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,53);
+assert.equal(clips.length,56);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -249,7 +249,7 @@ for(const [state,side] of [[na,'e'],[localNa,'p']]){
  }
 }
 for(const key of ['narek-win-2','narek-loss-2']){player.reset();assert(player.play(key));assert(!player.play('narek-king'))}
-player.reset();assert(player.play('story-command'));player.stop();
+for(const cue of ['story-command','story-player-wake','story-player-hear','gleb-slavik']){player.reset();assert(player.play(cue));assert.equal(speaking.at(-1),true);player.stop();assert.equal(speaking.at(-1),false)}
 for(const name of ['narek-win-2','narek-loss-2','narek-king','story-command'])assert(fs.statSync(new URL('../assets/'+name+'.mp3',import.meta.url)).size>1000);
 console.log('PASS: new Narek king and equal outcome alternatives, command speech clip, terminal gating.');
 

@@ -233,8 +233,8 @@ export const STREAM_LINES=Object.freeze([
  {start:30300,end:33340,voice:7,text:'Глеб: Сейчас система выберет кого-нибудь. Ждём…'},
  {start:34100,end:37420,voice:8,text:'Глеб: О, участник выбран! Подключаем.'},
  {start:52500,end:55770,voice:9,text:'Глеб: Так, игрок подключился. Поехали.'},
- {start:66900,end:69900,text:'Зритель: Где я? Что происходит? Кто вы такие?'},
- {start:70300,end:71900,text:'Зритель: Вы меня слышите?'},
+ {start:66500,end:70250,text:'Зритель: Где я? Что происходит? Кто вы такие?'},
+ {start:70400,end:72250,text:'Зритель: Вы меня слышите?'},
  {start:72300,end:75200,text:'Огнев, Райзен, тащите его сюда.'},
  {start:94900,end:97500,text:'Крупье: Проходи. Тебя уже ждут.'}
 ]);
@@ -246,7 +246,8 @@ export const STREAM_CUES=Object.freeze([
  {at:42600,id:'story-static'},{at:44850,id:'story-static'},{at:48150,id:'story-grab'},
  {at:50500,id:'click'},{at:57500,id:'story-wake'},
  ...Array.from({length:8},(_,i)=>({at:61600+i*660,id:'story-step'})),
- {at:72000,id:'story-comms'},{at:72300,id:'story-command'},{at:75300,id:'story-grab'},
+ {at:66500,id:'story-player-wake',recorded:true},{at:70400,id:'story-player-hear',recorded:true},
+ {at:72000,id:'story-comms'},{at:72300,id:'story-command',recorded:true},{at:75300,id:'story-grab'},
  ...Array.from({length:11},(_,i)=>({at:75850+i*650,id:'story-step'})),
  ...Array.from({length:11},(_,i)=>({at:83300+i*620,id:'story-step'})),
  {at:89600,id:'story-prep'},{at:92000,id:'door'},

@@ -479,12 +479,12 @@ resetSlavikPose();assert(rob.root.position.equals(SLAVIK_HOME),'Slavik returns h
 console.log('PASS Slavik pose: 536 frames, clear path and strike, robot reference features');
 // Actual event integration: voice gates the walk; only the table impact changes the match.
 let pendingSlavik=null,afterSlavik=null,slavikLog='',shout='';
-const phoneSpeaker={setVolume(){},say(v){shout=v},reset(){}};
+const phoneSpeaker={reset(){}};const voices={setVolume(){},play(v){shout=v}};
 function closeHint(){}function log(v){slavikLog=v}
 function delayAfterVoice(fn){pendingSlavik=fn}function delay(fn){afterSlavik=fn}
 function route(){}function enemyTurn(){}
 s=initial(4);replenish(s);s.turn='e';s.actor.e.hp=3;s.actor.p.know[0]=s.queue[0];syncScene(s);
-const beforeSlavik=ammoSummary(s);assert(interact.includes(slavikRig.root)&&slavikRig.root.userData.interaction.type==='slavik','hover survives initial inventory sync');assert(interactionLabel(slavikRig.root.userData.interaction).includes('по просьбе Глеба Славик приходит на помощь и меняет предметы и патроны в дробовике'),'robot tooltip');const oldMonitor=monitorSignature;assert(startSlavikHelp()&&busy&&shout==='Славик, помоги!','Slavik voice and action lock');
+const beforeSlavik=ammoSummary(s);assert(interact.includes(slavikRig.root)&&slavikRig.root.userData.interaction.type==='slavik','hover survives initial inventory sync');assert(interactionLabel(slavikRig.root.userData.interaction).includes('по просьбе Глеба Славик приходит на помощь и меняет предметы и патроны в дробовике'),'robot tooltip');const oldMonitor=monitorSignature;assert(startSlavikHelp()&&busy&&shout==='gleb-slavik','Slavik voice and action lock');
 assert(slavikEvent.start===null&&!s.slavikUsed,'no early mutation');pendingSlavik();slavikEvent.start=0;
 tickSlavik(2599,seat(),forward());assert(!s.slavikUsed&&ammoSummary(s).revision===beforeSlavik.revision,'no mutation before hit');
 tickSlavik(2610,seat(),forward());assert(s.slavikUsed&&s.actor.p.know.every(v=>v===null)&&ammoSummary(s).revision===beforeSlavik.revision+1,'impact updates authoritative state');

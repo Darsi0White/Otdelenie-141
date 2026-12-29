@@ -1,8 +1,8 @@
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.28";
-import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.23";
+import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,createStreamClock} from "./story.mjs?v=7.5.29";
+import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice.mjs?v=7.5.29";
 const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
 import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell,certainShellAt,inspectionProof,proofCurrent,sameAmmo} from './rules.mjs?v=7.5.20';
@@ -747,7 +747,7 @@ function tickSlavik(now,cpos,dir){
 function startSlavikHelp(){
  if(!slavikRig||slavikEvent||!slavikEligible(s))return false;
  busy=true;armed=false;lastShotVisual=null;closeHint();const f=slavikEvent={state:s,room,start:null,hit:false};
- log('ГЛЕБ: Славик, помоги!');phoneSpeaker.setVolume(settings.master*settings.voices);phoneSpeaker.say('Славик, помоги!');render();
+ log('ГЛЕБ: Славик, помоги!');phoneSpeaker.reset();voices.setVolume(settings.master*settings.voices);voices.play('gleb-slavik');render();
  delayAfterVoice(()=>{if(slavikEvent===f&&s===f.state&&slavikEligible(s)){f.start=performance.now()}else if(slavikEvent===f){clearSlavik();route()}},900);
  return true;
 }
@@ -2861,7 +2861,7 @@ function hideModal(){if(mode==='online-select')stopLobbyPresence();stopMenuChat(
 function portalMarkup(body,page){
  const selected=page.startsWith('online')?'online':page;
  const nav=(id,key,icon,label)=>'<button data-portal="'+key+'" class="stream-nav '+(selected===key?'portal-selected':'')+'" id="'+id+'"><span>'+icon+'</span>'+label+'</button>';
- return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.28</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+ return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.29</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
 }
 const PORTAL_THEMES=[['amber','Тёмный / янтарь'],['violet','Фиолетовый'],['white','Белый'],['crimson','Бордовый'],['teal','Бирюзовый'],['steel','Стальной синий']];
 function bindThemeSwitch(){
@@ -2877,7 +2877,7 @@ function bindPortalNav(back='menu'){
  panel.querySelectorAll('[data-portal-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.portalStage,true));
 }
 function menuMarkup(paused=false){return `<div class="stream-shell">
-<header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.28</span></header>
+<header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div><span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.29</span></header>
 <div class="stream-body">
 <aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
 ${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
@@ -2927,7 +2927,7 @@ function settingsPage(back='play'){
  const live=!!online?.matched||mode.startsWith('online')||mode==='spectate';
  if(!live&&mode==='play'&&busy){log('Дождитесь окончания действия.');return}
  if(!live)returnPage=back;let sliders=[['master','Общая громкость','Все звуки'],['music','Музыка','Фоновый трек'],['effects','Эффекты','Выстрелы и предметы'],['voices','Реплики','Голос персонажей'],['brightness','Яркость','Экспозиция сцены']];const html='<div class="eyebrow">ПАРАМЕТРЫ</div><h2>Настройки</h2><div class="portal-settings-grid"><section class="portal-card"><div class="section">ЗВУК И ИЗОБРАЖЕНИЕ</div>'+sliders.map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><div><input id="cfg-'+key+'" type="range" min="'+(key==='brightness'?.65:0)+'" max="'+(key==='brightness'?1.65:1)+'" step=".01" value="'+settings[key]+'"><div class="val" id="val-'+key+'">'+Math.round(settings[key]*100)+'%</div></div></div>').join('')+'</section><section class="portal-card"><div class="section">ГРАФИКА И УПРАВЛЕНИЕ</div><div class="field"><label for="cfg-quality">Качество 3D<small>Тени и разрешение рендера</small></label><select id="cfg-quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select></div>'+[['motion','Движение камеры','Тряска и вспышки'],['grain','Зерно','Ретро-эффект'],['tooltip','Подсказки','Название при наведении'],['shortcuts','Панель быстрого доступа','Дополнительные кнопки предметов']].map(([key,title,desc])=>'<div class="field"><label for="cfg-'+key+'">'+title+'<small>'+desc+'</small></label><input id="cfg-'+key+'" type="checkbox" '+(settings[key]?'checked':'')+'></div>').join('')+'</section></div><div class="row"><button id="cfg-full" class="btn">ПОЛНЫЙ ЭКРАН</button><button id="cfg-reset" class="btn">СБРОСИТЬ</button><button id="back" class="btn primary">НАЗАД</button></div><div class="small">Настройки автоматически сохраняются в браузере.</div>';
- if(live){if(mode==='spectate')toggleWatchAudio(false);$('live-settings-panel').innerHTML=html;$('live-settings').hidden=false;render()}else setModal(html,'settings');
+ if(live){$('live-settings-panel').innerHTML=html;$('live-settings').hidden=false;render()}else setModal(html,'settings');
  const controls=live?$('live-settings-panel'):panel;const cfg=id=>controls.querySelector('#'+id);
  sliders.forEach(([key])=>{cfg('cfg-'+key).oninput=e=>{settings[key]=+e.target.value;cfg('val-'+key).textContent=Math.round(settings[key]*100)+'%';saveSettings()}});cfg('cfg-quality').value=settings.quality;cfg('cfg-quality').onchange=e=>{settings.quality=e.target.value;saveSettings()};for(let key of ['motion','grain','tooltip','shortcuts'])cfg('cfg-'+key).onchange=e=>{settings[key]=e.target.checked;saveSettings()};cfg('cfg-full').onclick=()=>{try{if(!document.fullscreenElement)game.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{})}catch{}};cfg('cfg-reset').onclick=()=>{settings={...defaults};saveSettings();settingsPage(back)};cfg('back').onclick=()=>live?closeLiveSettings():back==='menu'?showMenu(menuPaused):(hideModal(),route());
 }
@@ -2986,7 +2986,7 @@ function storyControls(show){
 }
 function stopStreamEffects(){for(const [id,a] of Object.entries(sounds))if(id.startsWith('story-')){a.pause();a.currentTime=0}}
 function clearStory(){
- if(prologue){prologue.narration?.dispose();if(prologue.commandPlayed)voices.stop();stopStreamEffects();prologue.visual.dispose();prologue=null}
+ if(prologue){prologue.narration?.dispose();if(prologue.recordingPlayed)voices.stop();stopStreamEffects();prologue.visual.dispose();prologue=null}
  if(forest){forest.dispose();forest=null}
  if(camera&&camera.far!==40){camera.far=40;camera.updateProjectionMatrix()}
  freedomComplete=false;storyControls(false);game.classList.remove('outdoors');
@@ -3001,7 +3001,7 @@ function beginPrologue(done){
  busy=true;armed=false;game.classList.add('cutscene');storyControls(true);$('cut-fade').style.opacity='1';render();
 }
 function endPrologue(){
- const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();if(p.commandPlayed)voices.stop();stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity='0';p.done();
+ const p=prologue;if(!p)return;prologue=null;p.narration?.dispose();if(p.recordingPlayed)voices.stop();stopStreamEffects();p.visual.dispose();storyControls(false);$('cut-fade').style.opacity='0';p.done();
 }
 function tickPrologue(now){
  const p=prologue;if(!p)return;const elapsed=p.narration?.tick(now)??Math.max(0,now-p.start);
@@ -3011,7 +3011,7 @@ function tickPrologue(now){
  const line=$('story-subtitle');if(line.textContent!==shot.subtitle)line.textContent=shot.subtitle;
  // Reuse the game's own atmospheric sound cues rather than changing the soundtrack.
  updateStreamOverlay(shot.stream||null,shot.fade);
- while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450){if(cue.id==='story-command'){p.commandPlayed=true;voices.setVolume(settings.master*settings.voices);voices.play('story-command')}else sound(cue.id)}}
+ while(p.nextCue<STREAM_CUES.length&&STREAM_CUES[p.nextCue].at<=elapsed){const cue=STREAM_CUES[p.nextCue++];if(elapsed-cue.at<450){if(cue.recorded){p.recordingPlayed=true;voices.setVolume(settings.master*settings.voices);voices.play(cue.id)}else sound(cue.id)}}
  if(renderer.shadowMap.enabled&&now-lastShadowAt>100){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
  renderer.render(shot.scene,shot.camera);
 }
@@ -3239,20 +3239,9 @@ async function replaySpectatorEvent(ctx,ev){
   if(!await waitWatchMilestone(f,f.duration)||spectator!==ctx)return;finishWatchAction();await waitGameplay();
  }else{s=after;render();paintSpectator(ctx)}
 }
-function toggleWatchAudio(force){
- const box=$('watch-audio'),open=force??box.hidden;box.hidden=!open;$('watch-audio-toggle').setAttribute('aria-expanded',String(open));
- if(open)for(const key of ['master','music','effects','voices']){const el=$('watch-volume-'+key);el.value=String(settings[key]);$('watch-value-'+key).textContent=Math.round(settings[key]*100)+'%';}
-}
-function bindWatchAudio(){
- $('watch-audio-toggle').onclick=()=>toggleWatchAudio();$('watch-audio-close').onclick=()=>toggleWatchAudio(false);
- for(const key of ['master','music','effects','voices']){
-  const el=$('watch-volume-'+key);el.oninput=()=>{settings[key]=Math.max(0,Math.min(1,Number(el.value)));$('watch-value-'+key).textContent=Math.round(settings[key]*100)+'%';try{localStorage.setItem('141-v4-settings',JSON.stringify(settings))}catch{}volumes();};
- }
- toggleWatchAudio(false);
-}
 async function watchRoom(id){
  if(spectator||online||!/^([a-f0-9]{16})$/.test(id))return;
- const ctx=spectator={id,revision:0,first:true,presenceAt:0,players:null};startMusic();stopLobbyPresence();epoch++;cleanAnim();busy=true;armed=false;hideCinema();overlay.hidden=true;mode='spectate';game.classList.add('spectating');$('spectator-info').hidden=false;$('watch-scores').hidden=false;$('spectator-status').textContent='Подключение к дуэли…';$('spectator-back').onclick=stopSpectating;$('watch-settings').onclick=()=>settingsPage('menu');bindWatchAudio();
+ const ctx=spectator={id,revision:0,first:true,presenceAt:0,players:null};startMusic();stopLobbyPresence();epoch++;cleanAnim();busy=true;armed=false;hideCinema();overlay.hidden=true;mode='spectate';game.classList.add('spectating');$('spectator-info').hidden=false;$('watch-scores').hidden=false;$('spectator-status').textContent='Подключение к дуэли…';$('spectator-back').onclick=stopSpectating;$('watch-settings').onclick=()=>settingsPage('menu');
  while(spectator===ctx){
   try{
    if(Date.now()-ctx.presenceAt>=7000){ctx.presenceAt=Date.now();net('/api/presence',null,{id:presenceId(),profileKey:onlineProfile().key}).catch(()=>{})}
@@ -3274,7 +3263,7 @@ async function watchRoom(id){
   await wait(650);
  }
 }
-function stopSpectating(){if(!spectator)return;closeLiveSettings();voices.reset();phoneSpeaker.reset();spectator=null;toggleWatchAudio(false);$('watch-event').hidden=true;finishWatchAction();finishCharge();clearSpectatorScene();stage3d=-1;stopLobbyPresence();game.classList.remove('spectating');$('spectator-info').hidden=true;$('watch-scores').hidden=true;log('');onlineMenu()}
+function stopSpectating(){if(!spectator)return;closeLiveSettings();voices.reset();phoneSpeaker.reset();spectator=null;$('watch-event').hidden=true;finishWatchAction();finishCharge();clearSpectatorScene();stage3d=-1;stopLobbyPresence();game.classList.remove('spectating');$('spectator-info').hidden=true;$('watch-scores').hidden=true;log('');onlineMenu()}
 function onlineMenu(){
  if(online)leaveOnline();menuPaused=false;epoch++;cleanAnim();busy=false;armed=false;hideCinema();lobbyData=null;
  setModal('<div class="eyebrow">ОНЛАЙН • ДУЭЛЬ</div><h2>Выберите своего персонажа</h2><p id="online-count" class="presence-count" aria-live="polite">В онлайне сейчас: —</p><div class="lobby-connection-row"><small id="lobby-connection" aria-live="polite" data-state="loading">Подключение к серверу…</small><button id="lobby-retry" class="btn" type="button">↻ Обновить</button></div><p class="online-profile">ВАШЕ ИМЯ: <strong id="online-name">Назначается автоматически</strong></p><div class="row online-modes"><button class="btn" data-kind="public">ОБЩАЯ ОЧЕРЕДЬ</button><button class="btn" data-kind="create">СОЗДАТЬ КОМНАТУ</button><button class="btn" data-kind="invite">ПО КОДУ</button></div><div id="join-code-box" class="online-profile" hidden><label for="join-code">КОД КОМНАТЫ</label><input id="join-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" autocomplete="off"></div><p id="online-mode-note"></p><p id="online-form-error" class="online-error" aria-live="polite"></p><div class="roster online-roster">'+CHAR.map((c,i)=>'<button data-online-char="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><b>'+c.name+'</b><small>'+c.pool.map(id=>ITEMS[id].name).join(' · ')+'</small></button>').join('')+'</div><div class="lobby-grid"><section class="portal-card"><div class="lobby-heading"><h3>Игроки онлайн</h3><select id="lobby-filter" aria-label="Фильтр игроков"><option value="all">Все</option><option value="online">В сети</option><option value="playing">В игре</option><option value="waiting">Ожидают</option></select></div><div id="lobby-players" class="lobby-list">Подключение…</div></section><section class="portal-card"><h3>Открытые дуэли</h3><p class="small">Можно смотреть, не участвуя. Закрытые комнаты недоступны наблюдателям.</p><div id="lobby-rooms" class="lobby-list">Подключение…</div></section></div><div class="row"><button id="back" class="btn">НАЗАД</button></div>','online-select');
@@ -3376,7 +3365,7 @@ $('chat-toggle').onclick=()=>toggleChat($('online-chat').hidden);$('chat-close')
 // Do not leave on reload/pagehide: the seat and match remain reserved until server timeout or explicit exit.
 
 $('look-reset').onclick=resetLook;$('items').onclick=e=>{let b=e.target.closest('[data-item]');if(b)inspect(+b.dataset.item)};$('weapon').onclick=arm;$('self').onclick=()=>actShot('p','p');$('rival').onclick=()=>actShot('p','e');$('menu').onclick=()=>{if(mode==='spectate')stopSpectating();else if(mode==='play')showMenu(true);else if(mode==='settings'||mode==='rules')showMenu(!!s&&!s.winner)};$('help').onclick=()=>{if(mode==='play')rules('play');else if(mode==='menu')rules('menu')};$('settings-btn').onclick=()=>{if(mode==='play')settingsPage('play');else if(mode==='menu')settingsPage('menu')};
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&liveSettingsOpen()){e.preventDefault();closeLiveSettings();return}if(e.key==='Escape'&&mode==='spectate'){if(!$('watch-audio').hidden)toggleWatchAudio(false);else stopSpectating();return}if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&liveSettingsOpen()){e.preventDefault();closeLiveSettings();return}if(e.key==='Escape'&&mode==='spectate'){stopSpectating();return}if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;if(e.key==='Escape'){if(skipStory()){e.preventDefault();return}if(mode==='play'&&!busy&&selected>=0){closeHint();render();return}if(mode==='play')showMenu(true);else if(mode==='menu'&&menuPaused&&s&&!s.winner){hard=s.hard;hideModal();route()}else if(mode==='settings')returnPage==='menu'?showMenu(menuPaused):(hideModal(),route());return}if(!active()||e.repeat)return;let k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();actShot('p',k==='q'?'p':'e')}else if(k==='f'&&selected>=0){playerItem(selected)}else if(/^[1-5]$/.test(k))inspect(+k-1);else if(k===' '){e.preventDefault();arm()}});
 async function bootGame(){
  window.setBootProgress?.(30,'Игровые модули загружены…');
  // Yield so the initial HTML is paintable even before heavy WebGL work.
