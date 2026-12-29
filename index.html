@@ -311,4 +311,4 @@
 window.setBootProgress=function(n,label){var bar=document.getElementById('boot-progress');if(!bar||n<Number(bar.getAttribute('aria-valuenow')))return;bar.setAttribute('aria-valuenow',String(n));document.getElementById('boot-fill').style.width=n+'%';document.getElementById('boot-percent').textContent=n+'%';document.getElementById('boot-status').textContent=label};
 window.bootFailed=function(){var boot=document.getElementById('boot');if(!boot.hidden){document.getElementById('boot-status').textContent='Не удалось загрузить игру. Попробуйте ещё раз.';document.getElementById('boot-retry').hidden=false;}};
 window.addEventListener('error',function(e){if(e.filename&&e.filename.includes('.mjs'))window.bootFailed()});window.addEventListener('unhandledrejection',function(){if(!document.getElementById('boot').hidden)window.bootFailed()});
-</script><script type="module" src="./game-7536.mjs" onerror="window.bootFailed()"></script></body></html>
+</script><script type="module" src="./game-7536.mjs" onerror="window.bootFailed()"></script><script type="module" src="./test-gate-80.mjs"></script></body></html>
