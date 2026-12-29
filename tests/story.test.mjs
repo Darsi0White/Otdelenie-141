@@ -147,7 +147,7 @@ const endSrc=code.slice(code.indexOf('function endPrologue(){'),code.indexOf('fu
 const skipSrc=code.slice(code.indexOf('function skipStory(){'),code.indexOf('function start(stage,'));
 function exerciseStart(stage,isDemo,withStory,hard,skip){
  const events=[],saved=[],fade={style:{}};
- const deps={
+ const deps={ensureGameScene:()=>true,
   $:()=>fade,game:{classList:{remove(){}}},CHAR:Array.from({length:5},()=>({line:'',name:'Витя'})),ROOMDATA:Array.from({length:5},()=>({sub:'',label:''})),
   localStorage:{setItem:(k,v)=>saved.push([k,JSON.parse(v)])},
   initial:(stage,hard)=>({stage,hard}),cleanAnim(){},hideCinema(){},closeHint(){},hideModal(){},log(){},startMusic(){},render(){},

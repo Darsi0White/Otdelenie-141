@@ -245,7 +245,7 @@ for(let stage=0;stage<5;stage++){
   assert(a.rocket===!!live&&!!a.flash===!!live&&!!a.projectile===!!live,'RPG projectile/explosion only on live');assert(live||a.smoke.length===0,'blank must not explode');
   if(live){let first=a.projectile.position.clone();updateShotFx(a.start+210);assert(a.projectile.visible&&a.projectile.position.distanceTo(first)>.03,'projectile visibly travels');updateShotFx(a.start+421);assert(!a.projectile.visible&&a.impact.visible,'impact after flight');}
   for(let dt=450;dt<=930;dt+=30){tickEnemyAim(a.start+dt);finite(aim.launcher);}
-  updateShotFx(a.start+951);assert(!enemyAim&&!aim.launcher.parent&&weapon.visible,'launcher cleanup');assert(!a.projectile?.parent&&!a.impact?.parent,'projectile cleanup');
+  updateShotFx(a.start+a.duration+1);assert(!enemyAim&&!aim.launcher.parent&&weapon.visible,'launcher cleanup');assert(!a.projectile?.parent&&!a.impact?.parent,'projectile cleanup');
  }
  }
  const playerSeat=playerChair;assert(playerSeat.parent===room,'stationary player chair');
@@ -293,7 +293,7 @@ for(let stage=0;stage<5;stage++){
   let pos=held.rig.position,dir=new T.Vector3(0,0,-1).applyQuaternion(held.rig.quaternion),dest=target==='p'?new T.Vector3():camera.worldToLocal(headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.20,.09)));
   assert(dir.dot(dest.sub(pos).normalize())>.999,'player aim');
   if(target==='p'){const w=held.arms.map(a=>[a.side,viewRig.worldToLocal(a.h.getWorldPosition(new T.Vector3()))]);assert(w.every(([side,p])=>p.x*side>0),'self aim crossed wrists');assert(w.find(x=>x[0]===-1)[1].y<-.5,'support hand must release');}assert(new T.Vector3(0,1,0).applyQuaternion(held.rig.quaternion).y>.7,'player gun rolls over');finite(held.rig);finite(held.armGroup);for(let a of held.arms){assert(a.a.scale.y===1&&a.upper.scale.y===1,'stretched arm');assert(viewRig.worldToLocal(a.h.localToWorld(new T.Vector3(0,0,-.055))).distanceTo(a.shoulder)<.94,'wrist out of reach')};poses++;
-  for(let live of [0,1]){animateShot('p',target,live);let a=shotAnim;assert(!!a.flash===!!live,'flash on live only');assert(live||a.smoke.length===0,'blank must not emit smoke');for(let ms of [0,80,330,900]){updateShotFx(a.start+ms);finite(effectGroup);shots++}updateShotFx(a.start+951);assert(!shotAnim&&!a.casing?.parent&&!a.projectile?.parent,'shot cleanup')}dropHeld(true);armed=false;prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
+  for(let live of [0,1]){animateShot('p',target,live);let a=shotAnim;assert(!!a.flash===!!live,'flash on live only');assert(live||a.smoke.length===0,'blank must not emit smoke');for(let ms of [0,80,330,900]){updateShotFx(a.start+ms);finite(effectGroup);shots++}updateShotFx(a.start+a.duration+1);assert(!shotAnim&&!a.casing?.parent&&!a.projectile?.parent,'shot cleanup')}dropHeld(true);armed=false;prepareEnemyShot(target);tickEnemyAim(enemyAim.start+600);scene.updateMatrixWorld(true);
   let d=new T.Vector3(0,0,-1).applyQuaternion(weapon.quaternion),expected=(target==='p'?camera.position.clone():headPivot.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.22,.02))).sub(weapon.position).normalize();
   assert(d.dot(expected)>.999,'enemy aim');if(stage===4&&target==='e'){assert(leftArm.a.quaternion.angleTo(leftArm.rest.a)<.001,'Gleb support arm released on self aim');assert(rightArm.h.userData.grip>.8,'Gleb grips weapon');}assert(new T.Vector3(0,1,0).applyQuaternion(weapon.quaternion).y>.7,'enemy gun rolls over');finite(weapon);finite(leftArm.a);finite(rightArm.a);poses++;
   restoreArm(leftArm,enemyAim.l);restoreArm(rightArm,enemyAim.r);enemyAim=null;weapon.position.set(0,weaponHomeY,0);weapon.rotation.set(0,-.12,0);
@@ -670,6 +670,28 @@ console.log('PASS: independent mirrored robots; two Leyla dogs and collars for a
  }
  mode='play';s=initial(4);replenish(s);syncScene(s);
  console.log('PASS: opaque delayed portrait loads and paired elite guardians in campaign/online camera views.');
+
+// A plate carrier is a physical vest and stays attached to the wearer.
+mode='play';s=initial(0);replenish(s);s.actor.p.inv=['plate','lens'];s.actor.p.slots=[0,1];s.actor.e.inv=['plate'];s.actor.e.slots=[0];stage3d=-1;syncScene(s);
+const keptLens=itemModels.find(o=>o.userData.interaction.id==='lens');
+holdItem(0);assert(held?.lhand,'armor uses both hands');useHeld('plate');const armorStart=held.started;
+for(let ms=0;ms<2200;ms+=80){updateHeld(armorStart+ms);finite(held.rig)}
+updateHeld(armorStart+2201);assert(!held,'armor equip completes');
+s.actor.p.inv=['lens'];s.actor.p.slots=[1];s.actor.p.shield=1;s.actor.p.armorId='plate';syncScene(s);
+assert(itemModels.includes(keptLens),'unchanged inventory models reused');
+animateItem('e','plate',0);const armorAction=actorAnim;for(let ms=0;ms<armorAction.duration;ms+=80){updateEnemyItem(armorAction.start+ms);finite(armorAction.prop)}
+updateEnemyItem(armorAction.start+armorAction.duration+1);s.actor.e.inv=[];s.actor.e.slots=[];s.actor.e.shield=1;s.actor.e.armorId='plate';syncScene(s);
+assert(equipped.enemyPlate?.parent===torso,'worn plate attached to torso');
+const armorSize=new T.Box3().setFromObject(equipped.enemyPlate).getSize(new T.Vector3());assert(armorSize.x>.5&&armorSize.y>.5&&armorSize.z>.4,'volumetric armor with straps');
+s.actor.e.shield=0;syncScene(s);assert(!equipped.enemyPlate,'armor disappears after absorption');
+mode='play';s=initial(3);replenish(s);stage3d=-1;syncScene(s);
+animateShot('p','e',0);const blankMortar=shotAnim;tickShotVisual(blankMortar.start+500);assert(blankMortar.visualMs===0,'late first frame preserves launch');tickShotVisual(blankMortar.start+1000);assert(blankMortar.visualMs===115&&blankMortar.projectile.visible,'low FPS keeps visible blank core');
+assert(blankMortar.projectile.userData.shellType===0&&blankMortar.projectile.children[0].material.color.getHex()===0x6ab8ed&&!blankMortar.flash,'blue mortar projectile without live flash');
+updateShotFx(blankMortar.start+blankMortar.duration+1);
+animateShot('p','e',1);const liveMortar=shotAnim,pooledFlash=liveMortar.flash;updateShotFx(liveMortar.start+liveMortar.duration+1);
+animateShot('p','e',1);assert(shotAnim.flash===pooledFlash&&shotAnim.light===liveMortar.light,'reuse shot effects');updateShotFx(shotAnim.start+shotAnim.duration+1);
+console.log('PASS: armor pickup, worn geometry, inventory reuse, and blank projectile on late frames.');
+mode='play';s=initial(4);replenish(s);syncScene(s);
 
 const oldRoom=room,oldTorso=torso,oldHead=headPivot,oldChair=opponentChair,oldLeft=leftArm,oldRight=rightArm;
 const host=makeStreamHost();

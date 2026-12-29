@@ -611,12 +611,18 @@ function streamArrival(aspect,live){
 }
 export function createStreamPrologue(aspect,host,rng=Math.random,live=null){
  const selected=chooseStreamViewer(STREAM_CHAT.filter(m=>m.at<STREAM_TIMING.select),rng);
- const studio=streamStudio(aspect,host,selected),viewer=deskScene(aspect,selected),hall=streamEscort(aspect),arrival=streamArrival(aspect,live);
- return {duration:STREAM_PROLOGUE_DURATION,selected,studio,viewer,hall,arrival,sample(ms,aspect,motion=true){
-  ms=Math.max(0,Math.min(STREAM_PROLOGUE_DURATION,ms));
-  if(ms<STREAM_TIMING.viewer||ms>=STREAM_TIMING.resume&&ms<STREAM_TIMING.hall)return studio.sample(ms,aspect,motion);
-  if(ms<STREAM_TIMING.resume)return viewer.sampleViewer((ms-STREAM_TIMING.viewer)/1000,aspect,motion);
-  if(ms<STREAM_TIMING.arrival)return hall.sample(ms,aspect,motion);
-  return arrival.sample(ms,aspect,motion);
- },dispose(){studio.dispose();disposeTree(viewer.scene);hall.dispose();arrival.dispose()}};
+ const studio=streamStudio(aspect,host,selected);
+ let viewer=null,hall=null,arrival=null,disposed=false;
+ return {duration:STREAM_PROLOGUE_DURATION,selected,studio,
+  get viewer(){return viewer??=deskScene(aspect,selected)},
+  get hall(){return hall??=streamEscort(aspect)},
+  get arrival(){return arrival??=streamArrival(aspect,live)},
+  prepareNext(){if(disposed)return false;if(!viewer){void this.viewer;return true}if(!hall){void this.hall;return true}if(!arrival){void this.arrival}return false},
+  sample(ms,aspect,motion=true){
+   ms=Math.max(0,Math.min(STREAM_PROLOGUE_DURATION,ms));
+   if(ms<STREAM_TIMING.viewer||ms>=STREAM_TIMING.resume&&ms<STREAM_TIMING.hall)return studio.sample(ms,aspect,motion);
+   if(ms<STREAM_TIMING.resume)return this.viewer.sampleViewer((ms-STREAM_TIMING.viewer)/1000,aspect,motion);
+   if(ms<STREAM_TIMING.arrival)return this.hall.sample(ms,aspect,motion);
+   return this.arrival.sample(ms,aspect,motion);
+ },dispose(){disposed=true;studio.dispose();if(viewer)disposeTree(viewer.scene);hall?.dispose();arrival?.dispose()}};
 }
