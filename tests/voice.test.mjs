@@ -28,7 +28,7 @@ const player=createVoicePlayer(url=>{
  };
  clips.push(audio);return audio;
 },value=>speaking.push(value));
-assert.equal(clips.length,73);
+assert.equal(clips.length,75);
 player.setVolume(.85*.8);
 assert(clips.every(a=>Math.abs(a.volume-.68)<1e-10));
 assert(player.play('entry'));assert.deepEqual(speaking,[true]);
@@ -231,27 +231,27 @@ for(const [state,side] of [[na,'e'],[localNa,'p']]){
  assert.equal(narekVoiceCue(state,'item',side==='e'?'p':'e','uga'),null);
  assert.equal(narekVoiceCue(state,'item',side,'med'),null);
  assert.equal(narekVoiceCue({...state,winner:side},'outcome',null,null,()=>0),'narek-win');
- assert.equal(narekVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome',null,null,()=>0),'narek-loss');
+ assert.equal(narekVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome',null,null,()=>0),'narek-loss-2');
 }
-assert.equal(characterVoiceCue({stage:3,online:true,localChar:0,winner:'p'},'outcome',null,null,null,()=>0),'narek-loss');
+assert.equal(characterVoiceCue({stage:3,online:true,localChar:0,winner:'p'},'outcome',null,null,null,()=>0),'narek-loss-2');
 assert.equal(characterVoiceCue({stage:3,online:true,localChar:3,winner:'e'},'outcome',null,null,null,()=>0),'narek-win');
 assert.equal(characterVoiceCue({stage:4,online:true,localChar:3,winner:'e'},'outcome',null,null,null,()=>0),'gleb-win');
 assert.equal(characterVoiceCue({stage:0,online:true,localChar:3,winner:'p'},'outcome'),'loss');
 assert.equal(characterVoiceCue({stage:2},'item','e','uga'),null);
-player.reset();player.setVolume(.5);assert(player.play('narek-entry'));assert(player.play('narek-uga'));assert(player.play('narek-loss'));assert(!player.play('narek-win'));assert(!player.play('narek-uga'));player.reset();
+player.reset();player.setVolume(.5);assert(player.play('narek-entry'));assert(player.play('narek-uga'));assert(player.play('narek-loss-2'));assert(!player.play('narek-win'));assert(!player.play('narek-uga'));player.reset();
 console.log('PASS: all four Narek recordings; Uga, entry, actual match outcomes, local/remote seats and terminal priority.');
 
 for(const [state,side] of [[na,'e'],[localNa,'p']]){
  assert.equal(characterVoiceCue(state,'item',side,'king'),'narek-king');
- for(const [winner,key] of [[side,'narek-win'],[side==='e'?'p':'e','narek-loss']]){
-  assert.equal(narekVoiceCue({...state,winner},'outcome',null,null,()=>.49999),key);
-  assert.equal(narekVoiceCue({...state,winner},'outcome',null,null,()=>.5),key+'-2');
- }
+ assert.equal(narekVoiceCue({...state,winner:side},'outcome',null,null,()=>.49999),'narek-win');
+ assert.equal(narekVoiceCue({...state,winner:side},'outcome',null,null,()=>.5),'narek-win-2');
+ for(const n of [0,.49999,.5,.9999])assert.equal(narekVoiceCue({...state,winner:side==='e'?'p':'e'},'outcome',null,null,()=>n),'narek-loss-2');
 }
 for(const key of ['narek-win-2','narek-loss-2']){player.reset();assert(player.play(key));assert(!player.play('narek-king'))}
-for(const cue of ['story-command','story-player-wake','story-player-hear','gleb-slavik']){player.reset();assert(player.play(cue));assert.equal(speaking.at(-1),true);player.stop();assert.equal(speaking.at(-1),false)}
+player.reset();assert(!player.play('narek-loss'));assert(!fs.existsSync(new URL('../assets/narek-loss.mp3',import.meta.url)));
+for(const cue of ['story-dealer','story-next-gleb','story-finale-wake','story-command','story-player-wake','story-player-hear','gleb-slavik']){player.reset();assert(player.play(cue));assert.equal(speaking.at(-1),true);player.stop();assert.equal(speaking.at(-1),false)}
 for(const name of ['narek-win-2','narek-loss-2','narek-king','story-command'])assert(fs.statSync(new URL('../assets/'+name+'.mp3',import.meta.url)).size>1000);
-console.log('PASS: new Narek king and equal outcome alternatives, command speech clip, terminal gating.');
+console.log('PASS: Narek king, winning alternatives and one retained loss line, command speech clip, terminal gating.');
 
 // Entry and outcome cues are attached to either seat, even mirror matches.
 const seatSrc=code.slice(code.indexOf('function seatCharacterCue('),code.indexOf('function playSeatCharacter('));
@@ -261,7 +261,7 @@ for(let p=0;p<5;p++)for(let e=0;e<5;e++)for(const winner of ['p','e']){
  for(const side of ['p','e']){
   const prefix=['','rostik-','alfredo-','narek-','gleb-'][side==='p'?p:e];
   assert.equal(seatCue(state,'entry',side,null,()=>0),prefix+'entry');
-  assert.equal(seatCue(state,'outcome',side,null,()=>0),prefix+(side===winner?'win':'loss'));
+  assert.equal(seatCue(state,'outcome',side,null,()=>0),prefix+(side===winner?'win':prefix==='narek-'?'loss-2':'loss'));
  }
 }
 console.log('PASS: both online seat entry and outcome cues for all 25 character pairs.');

@@ -1,12 +1,12 @@
-import {createPlaylist,MUSIC_MODES} from './playlist.mjs?v=7.5.33';
+import {createPlaylist,MUSIC_MODES} from './playlist.mjs?v=7.5.34';
 import {ROSTIK_PORTRAIT} from './rostik-portrait.mjs?v=7.5.11';
 import {BEER_DATA} from './beer.mjs?v=7.4.10';
 import * as THREE from "./lib/three.module.mjs";
-import {createForest,freedomPose,createStreamPrologue,STREAM_CUES,HALL_DOORS,createStreamClock,roomHandoff} from "./story-7533.mjs";
-import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice-7533.mjs";
-const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3"}, "music": "./assets/music.ogg"};
+import {createFinale,FINALE_TIMING,createStreamPrologue,STREAM_CUES,HALL_DOORS,createStreamClock,roomHandoff} from "./story-7534.mjs";
+import {createVoicePlayer,characterVoiceCue,voiceMusicVolume,createPhoneSpeaker,phoneCallText,ROSTIK_PHONE_INTRO_MS,createVoiceGate} from "./voice-7534.mjs";
+const ASSETS={"vitya": "./assets/vitya.webp", "rostik": "./assets/rostik.webp", "helin": "./assets/helin.webp", "narek": "./assets/narek.webp", "gleb": "./assets/gleb.webp", "audio": {"shot": "./assets/shot.mp3", "click": "./assets/click.mp3", "dry": "./assets/dry.wav", "load": "./assets/load.mp3", "item": "./assets/item.mp3", "door": "./assets/door.mp3", "phone": "./assets/phone-ring.wav", "bark": "./assets/leyla-bark.mp3", "slavik-hit": "./assets/slavik-hit.mp3", "story-step": "./assets/story-step.mp3", "story-wake": "./assets/story-wake.mp3", "story-static": "./assets/story-static.mp3", "story-grab": "./assets/story-grab.mp3", "story-comms": "./assets/story-comms.mp3", "story-prep": "./assets/story-prep.mp3", "story-forest-ambience": "./assets/story-forest-ambience.mp3"}, "music": "./assets/music.ogg"};
 "use strict";
-import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,validSlavik,seatCharacter,isFrozen,sparkReady,sparkyStrike,validSpark,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell,certainShellAt,inspectionProof,proofCurrent,sameAmmo} from './rules.mjs?v=7.5.33';
+import {COMMON,CHAR,ITEMS,cap,other,initial,replenish,usable,item,shot,aiItem,aiTarget,ammoSummary,ammoSnapshot,validShot,validItem,validLoad,validAmmoView,checkedAction,slavikEligible,slavikHelp,validSlavik,seatCharacter,isFrozen,sparkReady,sparkyStrike,validSpark,BUILD_VERSION,AMMO_PROTOCOL,shellName,isShell,certainShellAt,inspectionProof,proofCurrent,sameAmmo} from './rules.mjs?v=7.5.34';
 if(BUILD_VERSION!=='7.4.12'||AMMO_PROTOCOL!==6)throw Error('Ammo rules version mismatch; reload the page');
 // Presentation alias: preserve the deployed server's stable item ID and rules checksum.
 ITEMS.vape.name='Айфон';ITEMS.vape.desc='Позвоните: собеседник назовёт номер и тип случайного патрона. Очередь не меняется.';
@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id);
 const T=THREE;
 let renderer,scene,camera,room,opponent,headPivot,torso,leftArm,rightArm,weapon,weaponKind,weaponHomeY=1.17,monitorTexture,monitorCanvas,rootItems,targets,stage3d=-1;
 let entryDoor=null,exitDoor=null,leylaPet=null,leylaPets=[],opponentChair=null,playerChair=null,transitionAnim=null,opponentFallen=false,playerFallen=false;
-let prologue=null,forest=null,freedomComplete=false;
+let prologue=null,finale=null,freedomComplete=false,endingSilence=false;
 let interact=[],itemModels=[],targetModels=[],effectGroup,monitorRig,monitorMount,monitorSignature='',lastShotVisual=null,sceneMode='idle',actorAnim=null,shotAnim=null,loadAnim=null,hoverObject=null,chosenObject=null,mouse=new T.Vector2(),raycaster=new T.Raycaster(),clock=new T.Clock(),pointer={x:0,y:0},visible=true,frameCount=0,animTime=0;
 const ROOMDATA=[
  {accent:0xb9844d,wall:0x503a2c,light:0xffba78,sign:'БУФЕТ • 01',weapon:'pump',label:'ПОМПА',sub:'БУФЕТ',floor:0x403930},
@@ -2112,9 +2112,15 @@ function tickTransition(now,cpos,dir){
  }
  if(a.type==='fall'){opponent.position.x=-.88*sm(t,0,.75);opponent.position.y=1.10-1.8*sm(t,0,.91);opponent.position.z=-1.87-.18*sm(t,.1,.9);opponent.rotation.z=1.08*sm(t,.05,.80);opponent.rotation.x=-.25*sm(t,.15,.9);return}
  if(a.type==='freedom'){
-  let p=freedomPose(t,cpos.z,cpos.y,transitionPose);cpos.copy(p.pos);dir.copy(p.look).sub(cpos).normalize();
-  let approach=Math.min(1,t/.53);setMonitorPark(sm(approach,0,.30));const open=sm(approach,.62,.85);if(exitDoor)exitDoor.rotation.y=-1.55*open;forest?.setOpen(open);
-  if(t>.53)game.classList.add('outdoors');return;
+  const ms=now-a.start,walk=sm(ms,2200,FINALE_TIMING.room-400),p=transitionPose('exit',walk,cpos.z,cpos.y);
+  cpos.copy(p.pos);
+  const look=ms<2200?new T.Vector3(-.72,.60,-2.05).lerp(new T.Vector3(3.07,1.65,-4.63),sm(ms,1400,2200)):p.look;
+  dir.copy(look).sub(cpos).normalize();setMonitorPark(sm(ms,2200,4200));
+  if(exitDoor)exitDoor.rotation.y=-1.55*sm(ms,5250,6500);
+  if(!a.unlocked&&ms>=5250){a.unlocked=true;sound('click');sound('door')}
+  if(ms>3100&&ms<FINALE_TIMING.room-500&&ms-(a.lastStep||0)>620){a.lastStep=ms;sound('story-step')}
+  $('cut-fade').style.opacity=String(sm(ms,FINALE_TIMING.room-550,FINALE_TIMING.room));
+  return;
  }
  if(a.type==='exit'&&a.handoff){
   const h=a.handoff,ms=Math.max(0,now-a.start),walk=sm(ms,h.walk,h.duration-350),leave=transitionPose('exit',walk,cpos.z,cpos.y);
@@ -2441,7 +2447,7 @@ function tickSpectatorScene(now){
  for(const side of ['p','e']){const a=watchRig[side],g=a.equipment.cuffs;if(g){const l=a.left.h.getWorldPosition(new T.Vector3()),r=a.right.h.getWorldPosition(new T.Vector3());g.children[0].position.copy(l);g.children[1].position.copy(r);for(let i=0;i<9;i++)g.children[i+2].position.copy(l).lerp(r,(i+1)/10)}}
  tickGlebPets(animTime);if(renderer.shadowMap.enabled&&now-lastShadowAt>85){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
 }
-function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.hidden)return;let frameGap=mode!=="play"&&mode!=='spectate'?1000/18:settings.quality==="low"?1000/40:1000/60;if(now-lastRenderAt<frameGap-2)return;lastRenderAt=now;let dt=Math.min(.05,clock.getDelta());animTime+=dt;if(prologue){tickPrologue(now);return}if(!room)return;if(mode==='spectate'&&watchRig){tickSpectatorScene(now);tickDeckFx(now);frameEliteCamera(now);renderer.render(scene,camera);frameCount++;return}let motion=settings.motion?1:0;let narrow=camera.aspect<.85;let z=narrow?3.75:camera.aspect<1.25?3.45:camera.aspect<1.65?3.20:3.04;let cpos=new T.Vector3(Math.sin(animTime*.8)*.008*motion,narrow?2.36:2.16,z);let pitch=-.22+lookPitch-(loadAnim?.17*motion:0),yaw=lookYaw;let dir=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));if(loadAnim)cpos.y+=.10*motion;let look=cpos.clone().addScaledVector(dir,6);
+function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.hidden)return;let frameGap=mode!=="play"&&mode!=='spectate'?1000/18:settings.quality==="low"?1000/40:1000/60;if(now-lastRenderAt<frameGap-2)return;lastRenderAt=now;let dt=Math.min(.05,clock.getDelta());animTime+=dt;if(prologue){tickPrologue(now);return}if(finale&&(freedomComplete||(transitionAnim?.type==='freedom'&&now-transitionAnim.start>=FINALE_TIMING.room))){tickFinale(now);return}if(!room)return;if(mode==='spectate'&&watchRig){tickSpectatorScene(now);tickDeckFx(now);frameEliteCamera(now);renderer.render(scene,camera);frameCount++;return}let motion=settings.motion?1:0;let narrow=camera.aspect<.85;let z=narrow?3.75:camera.aspect<1.25?3.45:camera.aspect<1.65?3.20:3.04;let cpos=new T.Vector3(Math.sin(animTime*.8)*.008*motion,narrow?2.36:2.16,z);let pitch=-.22+lookPitch-(loadAnim?.17*motion:0),yaw=lookYaw;let dir=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));if(loadAnim)cpos.y+=.10*motion;let look=cpos.clone().addScaledVector(dir,6);
 
  if(playerChair)playerChair.position.z=z+.12;
  if(opponent){opponent.position.x=0;opponent.position.z=-1.87;opponent.rotation.z=0;opponent.position.y=1.10+Math.sin(animTime*1.35)*.012*motion;opponent.rotation.y=Math.sin(animTime*.6)*.021*motion;headPivot.rotation.x=Math.sin(animTime*1.23)*.028*motion;headPivot.rotation.z=Math.sin(animTime*.69)*.025*motion;restoreArm(leftArm,leftArm.rest);restoreArm(rightArm,rightArm.rest);
@@ -2453,7 +2459,7 @@ function frame(now){requestAnimationFrame(frame);if(!renderer||!scene||document.
  if(shotAnim){let hit=updateShotFx(now);if(hit){cpos.x+=Math.sin(now*.067)*hit*.045*motion;cpos.y+=hit*.026*motion;if(shotAnim?.target==='e')headPivot.rotation.x+=hit*.14*motion}}
  }
  for(let o of itemModels){o.position.copy(o.userData.base);let d=o.userData.interaction;if(active()&&(hoverObject===o||hoverObject?.userData.interaction?.side===d.side&&hoverObject?.userData.interaction?.index===d.index))o.position.y+=.035;o.visible=!(held?.type==='item'&&held.side===d.side&&held.index===d.index);if(actorAnim?.side==='e'&&!actorAnim.button&&actorAnim.source===o&&now-actorAnim.start>actorAnim.duration*.20)o.visible=false}
- if(opponentFallen){opponent.position.x=-.88;opponent.position.y=-.70;opponent.position.z=-2.05;opponent.rotation.z=1.08;opponent.rotation.x=-.25;}if(!transitionAnim&&secondaryFx.some(f=>f.chamber)&&settings.motion){cpos.z-=.19;cpos.y+=.10;dir.set(0,-.34,-1).normalize();}tickHorror(now,cpos,dir,dt);tickSlavik(now,cpos,dir);tickOnlineSlavik(now,cpos,dir);tickGlebPets(animTime);let roll=tickTransition(now,cpos,dir)||0;if(playerFallen&&!transitionAnim){let pose=playerFallPose(1,z,narrow?2.36:2.16);cpos.copy(pose.pos);dir.copy(pose.look).sub(cpos).normalize();roll=pose.roll;}if(freedomComplete&&!transitionAnim){const p=freedomPose(1,z,narrow?2.36:2.16,transitionPose);cpos.copy(p.pos);dir.copy(p.look).sub(cpos).normalize();roll=0;}camera.position.lerp(cpos,transitionAnim&&['entry','exit','playerFall','freedom'].includes(transitionAnim.type)||playerFallen||freedomComplete?1:.16);camera.lookAt(camera.position.clone().addScaledVector(dir,6));if(roll)camera.rotateZ(roll);camera.updateMatrixWorld(true);updateHeld(now);tickBossReaction(now);updateEquipment(s,!bossReaction&&!enemyAim);tickEnemyAim(now);updateObjectFx(now);tickDeckFx(now);frameEliteCamera(now);ensureHandClearance();if(renderer.shadowMap.enabled){const gap=settings.quality==="high"?40:85;if(now-lastShadowAt>gap){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}}renderer.render(scene,camera);frameCount++;
+ if(opponentFallen){opponent.position.x=-.88;opponent.position.y=-.70;opponent.position.z=-2.05;opponent.rotation.z=1.08;opponent.rotation.x=-.25;}if(!transitionAnim&&secondaryFx.some(f=>f.chamber)&&settings.motion){cpos.z-=.19;cpos.y+=.10;dir.set(0,-.34,-1).normalize();}tickHorror(now,cpos,dir,dt);tickSlavik(now,cpos,dir);tickOnlineSlavik(now,cpos,dir);tickGlebPets(animTime);let roll=tickTransition(now,cpos,dir)||0;if(playerFallen&&!transitionAnim){let pose=playerFallPose(1,z,narrow?2.36:2.16);cpos.copy(pose.pos);dir.copy(pose.look).sub(cpos).normalize();roll=pose.roll;}camera.position.lerp(cpos,transitionAnim&&['entry','exit','playerFall','freedom'].includes(transitionAnim.type)||playerFallen||freedomComplete?1:.16);camera.lookAt(camera.position.clone().addScaledVector(dir,6));if(roll)camera.rotateZ(roll);camera.updateMatrixWorld(true);updateHeld(now);tickBossReaction(now);updateEquipment(s,!bossReaction&&!enemyAim);tickEnemyAim(now);updateObjectFx(now);tickDeckFx(now);frameEliteCamera(now);ensureHandClearance();if(renderer.shadowMap.enabled){const gap=settings.quality==="high"?40:85;if(now-lastShadowAt>gap){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}}renderer.render(scene,camera);frameCount++;
 }
 
 // Independently built solid props: worn surfaces, rounded bevels, manufactured details.
@@ -3133,7 +3139,7 @@ function itemUnavailable(i){if(isFrozen(s,'p',i))return 'Предмет замо
 let musicCtx=null,musicDucked=false,streamSpeaking=false;
 const playlist=createPlaylist({storage:localStorage,change:updateMusicControls});
 const MUSIC_LABELS={sequence:'По порядку',repeat:'Повтор одного трека',shuffle:'Перемешать'};
-function musicLevel(){return voiceMusicVolume(settings.master,settings.music,musicDucked||streamSpeaking)}
+function musicLevel(){return endingSilence?0:voiceMusicVolume(settings.master,settings.music,musicDucked||streamSpeaking)}
 function applyMusicLevel(){playlist.setVolume(musicLevel())}
 function musicMarkup(){return '<div class="music-controls" data-music-controls><button type="button" data-music="prev" title="Предыдущий трек" aria-label="Предыдущий трек">⏮</button><button type="button" data-music="toggle" title="Воспроизвести" aria-label="Воспроизвести">▶</button><button type="button" data-music="next" title="Следующий трек" aria-label="Следующий трек">⏭</button><button type="button" data-music="options" title="Режим музыки" aria-label="Режим музыки" aria-expanded="false">⋯</button><div class="music-popover" hidden><div class="music-track"></div>'+MUSIC_MODES.map(m=>'<button type="button" data-music-mode="'+m+'" aria-pressed="false">'+MUSIC_LABELS[m]+'</button>').join('')+'</div></div>'}
 function updateMusicControls(state=playlist.state()){
@@ -3231,7 +3237,7 @@ function hideModal(){if(mode==='online-select')stopLobbyPresence();stopMenuChat(
 function portalMarkup(body,page){
  const selected=page.startsWith('online')?'online':page;
  const nav=(id,key,icon,label)=>'<button data-portal="'+key+'" class="stream-nav '+(selected===key?'portal-selected':'')+'" id="'+id+'"><span>'+icon+'</span>'+label+'</button>';
- return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div>'+musicMarkup()+'<span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.33</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
+ return '<div class="stream-shell"><header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div>'+musicMarkup()+'<span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.34</span></header><div class="stream-body stream-subbody"><aside class="stream-side">'+nav('portal-online','online','◎','Онлайн')+nav('portal-settings','settings','⚙','Настройки')+nav('portal-rules','rules','ⓘ','Об игре')+nav('portal-home','home','↩','Главное меню')+'<div class="stream-side-label">Комнаты · демо</div><div class="roster">'+CHAR.map((c,i)=>'<button data-portal-stage="'+i+'"><img src="'+ASSETS[c.id]+'" alt=""><div><b>'+c.name+'</b><small>'+ROOMDATA[i].label+'</small></div></button>').join('')+'</div></aside><main class="stream-main portal-main">'+body+'</main></div></div>';
 }
 const PORTAL_THEMES=[['amber','Тёмный / янтарь'],['violet','Фиолетовый'],['white','Белый'],['crimson','Бордовый'],['teal','Бирюзовый'],['steel','Стальной синий']];
 function bindThemeSwitch(){
@@ -3247,7 +3253,7 @@ function bindPortalNav(back='menu'){
  panel.querySelectorAll('[data-portal-stage]').forEach(x=>x.onclick=()=>start(+x.dataset.portalStage,true));
 }
 function menuMarkup(paused=false){return `<div class="stream-shell">
-<header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div>${musicMarkup()}<span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.33</span></header>
+<header class="stream-header"><div class="stream-brand"><button class="stream-symbol theme-switch" id="theme-switch" type="button" aria-label="Сменить цвет меню" title="Сменить цвет меню">◈</button><strong>141<span> / ЭФИР</span></strong></div>${musicMarkup()}<span class="stream-online-label"><i></i> ПРЯМОЙ ЭФИР</span><span class="stream-build">7.5.34</span></header>
 <div class="stream-body">
 <aside class="stream-side"><button id="online-btn" class="stream-nav"><span>◎</span> Онлайн</button><button id="settings-menu" class="stream-nav"><span>⚙</span> Настройки</button><button id="rules" class="stream-nav"><span>ⓘ</span> Об игре</button>
 ${paused?'<button id="resume" class="stream-nav stream-resume">▶ Продолжить</button>':''}
@@ -3357,7 +3363,8 @@ function storyControls(show){
 function stopStreamEffects(){for(const [id,a] of Object.entries(sounds))if(id.startsWith('story-')){a.pause();a.currentTime=0}}
 function clearStory(){
  if(prologue){prologue.narration?.dispose();if(prologue.recordingPlayed)voices.stop();stopStreamEffects();prologue.visual.dispose();prologue=null}
- if(forest){forest.dispose();forest=null}
+ if(finale){stopStreamEffects();finale.dispose();finale=null;voices.stop()}
+ if(endingSilence){endingSilence=false;applyMusicLevel()}
  if(camera&&camera.far!==40){camera.far=40;camera.updateProjectionMatrix()}
  freedomComplete=false;storyControls(false);game.classList.remove('outdoors');
 }
@@ -3387,6 +3394,22 @@ function tickPrologue(now){
  if(renderer.shadowMap.enabled&&now-lastShadowAt>100){renderer.shadowMap.needsUpdate=true;lastShadowAt=now}
  renderer.render(shot.scene,shot.camera);
 }
+function tickFinale(now){
+ const a=transitionAnim,F=FINALE_TIMING,ms=freedomComplete?F.end:Math.max(F.room,now-a.start);
+ const shot=finale.sample(ms,camera.aspect,settings.motion);
+ game.classList.toggle('outdoors',shot.phase==='forest');
+ if(!freedomComplete){
+  $('cut-fade').style.opacity=String(shot.fade);$('story-glare').style.opacity=String(shot.glare);
+  $('story-subtitle').textContent=shot.subtitle;
+  if(ms>=F.door&&!a.lastDoor){a.lastDoor=true;sound('door')}
+  if(ms>=F.outside&&!a.birds){a.birds=true;sound('story-forest-ambience')}
+  if(ms<F.outside&&ms<F.door-1200&&ms-(a.lastStep||0)>630){a.lastStep=ms;sound('story-step')}
+  if(ms>=F.voice&&!a.wakeVoice){a.wakeVoice=true;voices.reset();voices.setVolume(settings.master*settings.voices);voices.play('story-finale-wake')}
+  const ambience=sounds['story-forest-ambience'];
+  if(a.birds&&ambience){ambience.volume=settings.master*settings.effects*(1-T.MathUtils.smoothstep(ms,F.desk-1000,F.desk));if(ms>=F.desk&&!ambience.paused){ambience.pause();ambience.currentTime=0}}
+ }
+ renderer.render(shot.scene,shot.camera);frameCount++;
+}
 function skipStory(){if(prologue){endPrologue();return true}if(transitionAnim?.type==='freedom'||transitionAnim?.handoff){completeTransition(transitionAnim);return true}return false}
 function start(stage,isDemo=false,withStory=false){if(online)leaveOnline();epoch++;cleanAnim();game.classList.remove('cutscene');$('cut-fade').style.opacity='0';hideCinema();closeHint();demo=isDemo;s=initial(stage,hard,null);busy=true;armed=false;hideModal();if(!demo){checkpoint={stage,hard};try{localStorage.setItem('141-v4-checkpoint',JSON.stringify(checkpoint))}catch{}}
  log(CHAR[stage].line);startMusic();render();
@@ -3401,13 +3424,13 @@ function completeTransition(a){
  if(type==='entry')settleEntryCamera();
  if(type==='exit'&&a.handoff){storyControls(false);voices.stop();}
  if(type==='freedom'){
-  freedomComplete=true;const p=freedomPose(1,3.04,2.16,transitionPose);camera.position.copy(p.pos);camera.lookAt(p.look);setMonitorPark(1);if(exitDoor)exitDoor.rotation.y=-1.55;forest?.setOpen(1);game.classList.add('outdoors');storyControls(false);
+  freedomComplete=true;stopStreamEffects();voices.stop();game.classList.remove('outdoors');storyControls(false);
  }
  transitionAnim=null;game.classList.remove('cutscene');if(type!=='exit')$('cut-fade').style.opacity='0';done();
 }
-function runTransition(type,done){busy=true;armed=false;if(type!=='fall')dropHeld(true);resetLook();let duration=type==='fall'?1250:type==='playerFall'?1800:type==='entry'?3600:type==='freedom'?8600:4200;const handoff=type==='exit'&&!s.online?roomHandoff(s.stage):null;if(handoff)duration=handoff.duration;else if(!settings.motion&&type!=='freedom')duration=Math.round(duration*.56);let a=transitionAnim={type,start:performance.now(),duration,done,handoff};if(handoff){voices.reset();storyControls(true);}if(type==='playerFall'&&camera){a.cameraStart=camera.position.clone();a.cameraDirection=camera.getWorldDirection(new T.Vector3());}game.classList.add('cutscene');
+function runTransition(type,done){busy=true;armed=false;if(type!=='fall')dropHeld(true);resetLook();let duration=type==='fall'?1250:type==='playerFall'?1800:type==='entry'?3600:type==='freedom'?FINALE_TIMING.end:4200;const handoff=type==='exit'&&!s.online?roomHandoff(s.stage):null;if(handoff)duration=handoff.duration;else if(!settings.motion&&type!=='freedom')duration=Math.round(duration*.56);let a=transitionAnim={type,start:performance.now(),duration,done,handoff};if(handoff){voices.reset();storyControls(true);}if(type==='playerFall'&&camera){a.cameraStart=camera.position.clone();a.cameraDirection=camera.getWorldDirection(new T.Vector3());}game.classList.add('cutscene');
  if(type==='entry'){$('cut-fade').style.opacity='1';let p=transitionPose('entry',0);camera.position.copy(p.pos);camera.lookAt(p.look);delay(()=>{if(transitionAnim===a)playCharacterVoice('entry')},Math.round(duration*.42));}
- if(type==='freedom'){forest=createForest();scene.add(forest.root);camera.far=150;camera.updateProjectionMatrix();storyControls(true);$('cut-fade').style.opacity='0';}
+ if(type==='freedom'){finale=createFinale(camera.aspect);endingSilence=true;applyMusicLevel();voices.reset();storyControls(true);$('cut-fade').style.opacity='0';}
  render();delay(()=>completeTransition(a),duration)
 }
 
@@ -3423,10 +3446,10 @@ function enemyTurn(){if(mode!=='play'||s.winner)return;if(voiceGate.busy){busy=t
 function arm(){if(!active())return;clearShotNotice();log('');closeHint();if(armed&&held?.type==='weapon'){dropHeld(false);armed=false}else{holdWeapon();armed=held?.type==='weapon';}sound('click');render()}
 
 function actShot(a,target){if(mode!=='play'||voiceGate.busy||s.winner||s.turn!==a||!s.queue.length)return;if(a==='p'&&!readyToShoot())return;if(s.online){if(a==='p')sendOnlineAction('shot',{target});return;}const expected=ammoSnapshot(s);busy=true;armed=false;lastShotVisual=null;closeHint(true);if(a==='p')aimHeld(target);else prepareEnemyShot(target,s.actor[a].boostId==='rocket');render();log((a==='p'?'Вы':CHAR[s.stage].name)+' → '+(target===a?'своя мишень':'мишень соперника'));sound('click');delay(()=>{const before=ammoSnapshot(s);let r=localAction(a,'shot',target,expected);if(r?.skipped&&typeof blockVisualHold!=='undefined')blockVisualHold=other(a);if(!r){if(mode==='play'){busy=false;route()}return}if(!validShot(before,ammoSnapshot(s),r)){console.error('Ammo state mismatch');busy=false;dropHeld(true);log('Ошибка синхронизации патронов.');render();return}if(a==='p'&&held){updateHeld(held.started+500);recoilHeld(r.v)}else if(enemyAim)tickEnemyAim(enemyAim.start+(enemyAim.launcher?1080:600));animateShot(a,target,r.v,r.boostId==='rocket');lastShotVisual=r;log(shotNotice(r,s));sound(r.v===1?'shot':'dry',r.boostId==='rocket');if(r.v){if(r.boostId==='rocket'||weaponKind==='cannon')delay(()=>fx(r.target==='p'&&r.loss?'damage':'live'),r.boostId==='rocket'?ROCKET_FLIGHT_MS:MORTAR_FLIGHT_MS);else fx(r.target==='p'&&r.loss?'damage':'live')}render();if(r.winner){if((r.boostId==='rocket'||weaponKind==='cannon')&&r.v)delay(()=>{if(r.target==='e')clearEnemyAim();finish()},r.boostId==='rocket'?ROCKET_FLIGHT_MS:MORTAR_FLIGHT_MS);else finish();return}playCharacterVoice('damage',a,null,r);delay(()=>{if(typeof blockVisualHold!=='undefined')blockVisualHold=null;dropHeld(true);let ms=typeof beginBossReaction==='function'?beginBossReaction(s.stage,r):0;if(ms>0)playCharacterVoice('emotion','e',null,r);let next=()=>{if(typeof clearBossReaction==='function')clearBossReaction();busy=false;if(r.winner)finish();else if(r.empty)loadRound();else route()};delayAfterVoice(next,ms>0?ms+60:0)},950)},a==='p'?490:enemyAim?.launcher?1130:650)}
-function finish(){if(!s||!s.winner)return;playCharacterVoice('outcome');if(s.winner==='p'){markCleared();let next=nextRoomAfterVictory(s),wasDemo=demo;runTransition('fall',()=>delayAfterVoice(()=>{if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===CHAR.length-1&&!s.online){sound('door');runTransition('freedom',finishResults)}else finishResults()}));return}runTransition('playerFall',()=>delayAfterVoice(finishResults))}
-function finishResults(){if(!s||!s.winner)return;busy=false;armed=false;closeHint();render();if(s.winner==='p')sound('door');let c=CHAR[s.stage];
+function finish(){if(!s||!s.winner)return;playCharacterVoice('outcome');if(s.winner==='p'){markCleared();let next=nextRoomAfterVictory(s),wasDemo=demo;runTransition('fall',()=>delayAfterVoice(()=>{if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===CHAR.length-1&&!s.online){runTransition('freedom',finishResults)}else finishResults()}));return}runTransition('playerFall',()=>delayAfterVoice(finishResults))}
+function finishResults(){if(!s||!s.winner)return;busy=false;armed=false;closeHint();render();if(s.winner==='p'&&!freedomComplete)sound('door');let c=CHAR[s.stage];
  if(s.winner==='e'){setModal('<div class="eyebrow">КОМНАТА '+(s.stage+1)+'</div><h2>Побег сорван</h2><p>'+c.name+' победил. Можно попробовать с начала этой комнаты.</p><div class="row"><button id="retry" class="btn primary">ПОВТОРИТЬ</button><button id="home" class="btn">МЕНЮ</button></div>','loss');$('retry').onclick=()=>start(s.stage,demo);$('home').onclick=()=>showMenu(false);return}
- if(demo||s.stage===4){if(!demo){checkpoint=null;try{localStorage.removeItem('141-v4-checkpoint')}catch{}}setModal('<div class="eyebrow">'+(demo?'ДУЭЛЬ ЗАКОНЧЕНА':'ВСЕ ПЯТЬ ЗАМКОВ ОТКРЫТЫ')+'</div><h2>'+(demo?'Соперник побеждён':'ВЫ НА СВОБОДЕ')+'</h2><p>'+c.win+'</p><div class="row"><button id="home" class="btn primary">В МЕНЮ</button></div>','win');$('home').onclick=()=>showMenu(false);return}
+ if(demo||s.stage===4){if(!demo){checkpoint=null;try{localStorage.removeItem('141-v4-checkpoint')}catch{}}setModal('<div class="eyebrow">'+(demo?'ДУЭЛЬ ЗАКОНЧЕНА':'СЮЖЕТ ЗАВЕРШЁН')+'</div><h2>'+(demo?'Соперник побеждён':'СТРИМ ЗАВЕРШЁН')+'</h2><p>'+(freedomComplete?'Ты снова перед компьютером.':c.win)+'</p><div class="row"><button id="home" class="btn primary">В МЕНЮ</button></div>','win');$('home').onclick=()=>showMenu(false);return}
  setModal('<div class="eyebrow">ЗАМОК '+(s.stage+1)+' ОТКРЫТ</div><h2>'+c.name+' побеждён</h2><p>'+c.win+' В следующей комнате вы получите только стандартные игровые предметы.</p><div class="row"><button id="next" class="btn primary">СЛЕДУЮЩАЯ КОМНАТА → '+CHAR[s.stage+1].name+'</button></div>','win');$('next').onclick=()=>start(s.stage+1,false)}
 const ONLINE_API=location.hostname==='localhost'||location.hostname==='127.0.0.1'?'http://'+location.hostname+':8080':'https://otdelenie-141-online.onrender.com';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));

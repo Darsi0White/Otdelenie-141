@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.mjs';
-import {createForest,freedomPose,createStreamPrologue,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,HALL_DOORS,roomHandoff,createStreamClock} from '../story.mjs';
+import {createFinale,FINALE_TIMING,createForest,freedomPose,createStreamPrologue,chooseStreamViewer,STREAM_CHAT,STREAM_PROLOGUE_DURATION,STREAM_TIMING,STREAM_CUES,STREAM_LINES,HALL_DOORS,roomHandoff,createStreamClock} from '../story.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
@@ -79,7 +79,7 @@ for(const [i,d] of HALL_DOORS.entries()){
  if(i)assert(d.at-HALL_DOORS[i-1].at-HALL_DOORS[i-1].duration>1800);
  assert(stream.hall.doors.every((door,j)=>door.quaternion.equals(initialDoors[j])));
 }
-for(let i=0;i<4;i++){const h=roomHandoff(i);assert(h.unlock<h.openEnd&&h.openEnd<h.walk&&h.walk<h.duration);if(i===3){assert.equal(h.cue,null);assert(h.cueEnd<h.unlock)}else{assert(h.cue&&h.cueAt>h.unlock&&h.cueEnd<h.walk);assert(fs.existsSync(new URL('../assets/'+h.cue+'.mp3',import.meta.url)))}}
+for(let i=0;i<4;i++){const h=roomHandoff(i);assert(h.unlock<h.openEnd&&h.openEnd<h.walk&&h.walk<h.duration);if(i===3){assert.equal(h.cue,'story-next-gleb');assert(fs.existsSync(new URL('../assets/story-next-gleb.mp3',import.meta.url)));assert(h.cueEnd<h.unlock)}else{assert(h.cue&&h.cueAt>h.unlock&&h.cueEnd<h.walk);assert(fs.existsSync(new URL('../assets/'+h.cue+'.mp3',import.meta.url)))}}
 const dealer=stream.sample(112000,16/9);assert.equal(dealer.subtitle,'Крупье: Проходи. Тебя уже ждут.');
 assert.equal(dealer.scene,liveScene);assert(stream.arrival.dealer.arms[0].arm.rotation.z<-1);assert(entryDoor.rotation.y<-1.5);
 let lastDir=null;
@@ -97,7 +97,7 @@ for(const aspect of [9/16,4/3,16/9,21/9]){
 }
 assert(STREAM_CUES.every((cue,i)=>cue.at>=0&&cue.at<STREAM_PROLOGUE_DURATION&&(!i||cue.at>=STREAM_CUES[i-1].at)));
 for(const cue of STREAM_CUES)if(cue.id.startsWith('story-'))assert(fs.existsSync(new URL('../assets/'+cue.id+'.mp3',import.meta.url)));
-const recorded=STREAM_CUES.filter(c=>c.recorded);assert.deepEqual(recorded.map(c=>c.id),['story-player-wake','story-player-hear','story-command',...HALL_DOORS.map(d=>d.id)]);
+const recorded=STREAM_CUES.filter(c=>c.recorded);assert.deepEqual(recorded.map(c=>c.id),['story-player-wake','story-player-hear','story-command',...HALL_DOORS.map(d=>d.id),'story-dealer']);
 for(const cue of recorded){assert.equal(STREAM_LINES.find(l=>l.start===cue.at)?.start,cue.at);assert(stream.sample(cue.at+100,16/9).subtitle);}
 assert.match(code,/if\(cue\.recorded\).*voices\.play\(cue\.id,/);
 assert.match(code,/if\(p\.recordingPlayed\)voices\.stop\(\)/);
@@ -180,3 +180,24 @@ for(const [stage,demo] of [[0,true],[0,false],[2,false],[4,true]]){
  assert.equal(result.stage,stage);
 }
 console.log('PASS: new campaign starts and saves, normal completion and skip enter Vitya once; checkpoint, retry and demo bypass story.');
+
+const finale=createFinale(16/9), F=FINALE_TIMING;
+for(const aspect of [9/16,4/3,16/9,21/9]){
+ for(const ms of [F.room,F.room+1000,F.door,F.open,F.outside,F.run,F.pull,F.pull+2750,F.voice,F.desk,F.desk+2000,F.end]){
+  const shot=finale.sample(ms,aspect,true);finite(shot.scene);finite(shot.camera);
+  assert(shot.fade>=0&&shot.fade<=1&&shot.glare>=0&&shot.glare<=1);
+  if(ms>=F.pull+2750&&ms<F.desk){
+   shot.camera.updateMatrixWorld(true);finale.runner.updateMatrixWorld(true);
+   const p=finale.runner.position.clone().add(new T.Vector3(0,1.3,0)).project(shot.camera);
+   assert(finale.runner.visible&&Math.abs(p.x)<.8&&Math.abs(p.y)<.8&&p.z<1);
+  }
+ }
+}
+assert.equal(finale.sample(F.room,16/9).phase,'passage');assert.equal(finale.exit.rotation.y,0);
+finale.sample(F.open,16/9);assert(finale.exit.rotation.y>1.5);
+assert.equal(finale.sample(F.outside+1000,16/9).phase,'forest');assert(!finale.runner.visible);
+assert.equal(finale.sample(F.voice+100,16/9).subtitle,'Проснись, ты в матрице.');
+assert.equal(finale.sample(F.end,16/9).phase,'wake');assert.equal(finale.desk.surface.name,'OfflineMonitor');
+assert.equal(finale.sample(F.end,16/9).fade,0);
+for(const id of ['story-finale-wake','story-forest-ambience','story-dealer','story-next-gleb'])assert(fs.statSync(new URL('../assets/'+id+'.mp3',import.meta.url)).size>1000);
+finale.dispose();console.log('PASS: new finale, opening door, daylight, first person, third person runner and offline monitor across aspect ratios.');

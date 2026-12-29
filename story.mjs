@@ -116,7 +116,22 @@ function deskScene(aspect,selectedViewer=null){
   applyPose(cam,pos);
   return {scene:sc,camera:cam,fade:Math.max(1-sm(time,0,.65),sm(time,10.85,11.38)),glare:0,subtitle:'',stream:null,phase:'viewer'};
  }
- return {scene:sc,camera:cam,sampleViewer,arms,victim,surface};
+ function sampleWake(time,aspect,motion=true){
+  setAspect(cam,aspect);victim.g.visible=false;for(const a of arms)a.base.visible=false;
+  if(surface.name!=='OfflineMonitor'){
+   surface.name='OfflineMonitor';ctx.fillStyle='#100e0e';ctx.fillRect(0,0,768,432);
+   ctx.strokeStyle='#514940';ctx.lineWidth=2;ctx.strokeRect(26,26,716,380);
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#e7d4be';ctx.font='bold 64px sans-serif';ctx.fillText('sasavot',384,177);
+   ctx.fillStyle='#b9aaa0';ctx.font='33px sans-serif';ctx.fillText('стрим офф',384,250);
+   for(let y=0;y<432;y+=4){ctx.fillStyle='rgba(0,0,0,.13)';ctx.fillRect(0,y,768,1)}
+   display.needsUpdate=true;
+  }
+  screenLight.intensity=3.6;rear.intensity=1.4;
+  const u=sm(time,.15,2.1),z=aspect<.85?1.64:1.04;
+  cam.position.set(0,1.21+.53*u,z+.05*(1-u));cam.lookAt(0,1.34+.60*u,-1.43);
+  return {scene:sc,camera:cam,fade:1-sm(time,.25,1.9),glare:0,subtitle:'',phase:'wake'};
+ }
+ return {scene:sc,camera:cam,sampleViewer,sampleWake,arms,victim,surface};
 }
 function guard(g,side,coat,pants,boots,skin,mask){
  let root=group(g,side*1.8,0,-3.3,'FacelessGuard'),body=group(root,0,0,0);ball(body,coat,0,1.35,0,.34,.47,.21,12);ball(body,coat,0,1.65,-.015,.33,.24,.21,12);
@@ -184,6 +199,81 @@ export function freedomPose(t,seatZ,seatY,exitPose){
  return blendFrames(t,[[.53,[3.07,2.25,-4.95],[3.07,1.75,-6.2]],[.66,[3.18,1.86,-7.0],[3.30,2.12,-13.6]],[.82,[3.40,1.77,-9.6],[2.65,2.65,-19.2]],[1,[3.48,1.74,-11.6],[3.1,3.15,-24.5]]]);
 }
 
+// Final campaign sequence: continuous passage, woodland escape, and awakening.
+export const FINALE_TIMING=Object.freeze({room:9000,door:14800,open:15900,outside:17700,run:21800,pull:25300,voice:28500,desk:31700,end:37100});
+export function createFinale(aspect){
+ const sc=new T.Scene(),cam=cameraFor(aspect),forest=createForest(),desk=deskScene(aspect);
+ sc.add(forest.root);forest.root.position.set(0,0,0);cam.far=150;
+ const corridor=group(sc,0,0,0,'FinalPassage');
+ const concrete=std(0xffffff,.94,0,tex('#3a3530','wall',171)),floor=std(0xffffff,.93,0,tex('#292723','wall',182)),metal=std(0x443d34,.66,.5),rail=std(0x262724,.78,.3),doorMat=std(0xffffff,.82,.22,tex('#514a3b','wall',907));
+ box(corridor,3.8,.18,15,floor,0,-.09,7.5);box(corridor,3.8,.19,15,concrete,0,3.3,7.5);
+ for(const side of [-1,1]){
+  box(corridor,.24,3.4,15,concrete,side*1.83,1.63,7.5);
+  box(corridor,.11,.14,15,rail,side*1.66,.15,7.5);
+  pipe(corridor,[[side*1.58,2.95,15],[side*1.58,2.95,0.2]],rail,.04);
+  for(let z=1.5;z<15;z+=2.9){box(corridor,.19,3.17,.23,metal,side*1.65,1.60,z);box(corridor,.36,.19,.28,rail,side*1.51,2.96,z)}
+ }
+ for(let z=2.1;z<15;z+=3.8){
+  box(corridor,3.34,.22,.33,metal,0,3.14,z);
+  box(corridor,.90,.075,.19,basic(0xaa9671,{toneMapped:false}),0,3.00,z);
+  point(corridor,0xc0ad83,3.4,4.7,0,2.83,z);
+ }
+ box(corridor,3.8,3.3,.22,concrete,0,1.65,15);
+ for(const side of [-1,1])box(corridor,.82,3.3,.28,concrete,side*1.48,1.65,0);
+ box(corridor,2.2,.60,.28,concrete,0,3.0,0);
+ for(const side of [-1,1])box(corridor,.15,2.78,.30,metal,side*1.10,1.39,.015);
+ box(corridor,2.34,.14,.30,metal,0,2.75,.015);
+ const exit=group(corridor,-1.02,0,.03,'LastExitDoor');
+ box(exit,2.04,2.64,.15,doorMat,1.02,1.34,0);
+ for(const y of [.23,2.43])box(exit,1.96,.14,.19,metal,1.02,y,0);
+ for(const x of [.13,1.91])box(exit,.10,2.60,.19,metal,x,1.34,0);
+ box(exit,.18,.31,.05,metal,1.83,1.13,.098);box(exit,.25,.055,.10,rail,1.73,1.15,.16);
+ point(corridor,0xffe6ad,5.6,6.1,0,2.50,.19);
+ sc.add(new T.HemisphereLight(0xffedc4,0x44483a,.71));
+ const daylight=new T.DirectionalLight(0xfff0cc,1.72);daylight.position.set(-5,12,-9);sc.add(daylight);
+ const windTime={value:0};
+ for(const name of ['BirchCanopies','PineCanopies','GrassBlades','Undergrowth']){
+  const mat=forest.root.getObjectByName(name).material;
+  mat.onBeforeCompile=shader=>{shader.uniforms.woodlandWind=windTime;shader.vertexShader='uniform float woodlandWind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x += 0.035 * sin(woodlandWind * 1.65 + instanceMatrix[3].x * 0.8 + instanceMatrix[3].z * 0.3) * (position.y + 0.65);')};
+  mat.customProgramCacheKey=()=> 'woodland-breeze-v1';
+ }
+ // The runner wears the same dark clothing and hairstyle as the person in the prologue.
+ const runner=group(sc,0,0,0,'EscapingViewer'),body=group(runner,0,.91,0),coat=std(0xffffff,.92,0,tex('#282020','cloth',73)),pants=std(0x272323,.9),skin=std(0x886553),hair=std(0x1d1413),boots=std(0x171413),seam=std(0x44342f);
+ ball(body,coat,0,.36,0,.32,.44,.19,14);ball(body,coat,0,.06,0,.23,.17,.17,12);
+ ball(body,skin,0,.79,0,.09,.13,.09);ball(body,skin,0,.97,-.025,.155,.20,.153,14);ball(body,hair,0,1.015,.009,.159,.178,.152,14);for(const side of [-1,1])ball(body,skin,side*.15,.963,-.02,.035,.056,.033);
+ rod(body,[-.25,.57,.13],[0,.65,.185],.009,.013,seam);rod(body,[0,.65,.185],[.25,.57,.13],.013,.009,seam);rod(body,[0,.12,.17],[0,.60,.19],.008,.008,seam);
+ const limbs=[-1,1].map(side=>{
+  const arm=group(body,side*.285,.58,0);rod(arm,[0,0,0],[side*.025,-.29,0],.085,.102,coat);const elbow=group(arm,side*.025,-.29,0);rod(elbow,[0,0,0],[0,-.24,0],.066,.084,coat);ball(elbow,skin,0,-.275,0,.06,.085,.064);
+  const thigh=group(runner,side*.137,.93,0);rod(thigh,[0,0,0],[0,-.43,0],.09,.125,pants);const knee=group(thigh,0,-.43,0);rod(knee,[0,0,0],[0,-.41,0],.07,.095,pants);ball(knee,boots,0,-.43,-.068,.095,.07,.17,10);
+  return {side,arm,elbow,thigh,knee};
+ });
+ const shadow=mesh(sc,new T.CircleGeometry(.37,20),new T.MeshBasicMaterial({color:0x303a22,transparent:true,opacity:.30,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.name='RunnerShadow';
+ function sample(ms,aspect,motion=true){
+  const F=FINALE_TIMING;setAspect(cam,aspect);windTime.value=ms/1000;
+  if(ms>=F.desk){const shot=desk.sampleWake((ms-F.desk)/1000,aspect,motion);return {...shot,phase:'wake'};}
+  const doorOpen=sm(ms,F.door,F.open);exit.rotation.y=1.62*doorOpen;forest.setOpen(doorOpen);
+  const outside=ms>=F.outside;
+  runner.visible=shadow.visible=false;
+  if(!outside){
+   const z=11.6*(1-sm(ms,F.room,F.door-1500))+1.9*(1-sm(ms,F.door,F.outside));
+   const y=1.80+(motion?.022*Math.sin(ms*.014)*(1-sm(ms,F.door-1900,F.door-1500)):0);
+   cam.position.set(0,y,z);cam.lookAt(0,1.70,-7);
+  }else{
+   const t=(ms-F.outside)/1000,runAt=(F.run-F.outside)/1000;
+   const d=.02+Math.min(t,runAt)*.90+Math.max(0,t-runAt)*2.55,run=sm(ms,F.run,F.run+950),x=pathX(d),ground=earth(x,d),stride=t*(7.2+run*3.1),bob=motion?(.023+run*.026)*Math.sin(stride*2):0;
+   runner.position.set(x,ground+bob,-d);runner.rotation.y=-Math.atan2(pathX(d+.2)-x,.2);body.rotation.x=-.07-.14*run;
+   for(const {side,arm,elbow,thigh,knee} of limbs){const swing=Math.sin(stride+side*Math.PI/2);thigh.rotation.x=(.48+run*.38)*swing;knee.rotation.x=-.10-Math.max(0,swing)*(.5+run*.66);arm.rotation.x=-swing*(.40+run*.42);elbow.rotation.x=1.0+run*.29}
+   const pull=sm(ms,F.pull,F.pull+2750);runner.visible=shadow.visible=pull>.27;shadow.position.set(x,ground+.027,-d);
+   cam.position.set(x+.72*pull,ground+1.76+bob+2.6*pull,-d+5.9*pull);
+   const target=V(pathX(d+4),ground+1.68,-d-4).lerp(V(x,ground+1.02,-d-1.10),pull);cam.lookAt(target);
+  }
+  const fade=(1-sm(ms,F.room,F.room+550))+sm(ms,F.desk-650,F.desk);
+  const glare=doorOpen*(1-sm(ms,F.outside+350,F.outside+1650))*.92;
+  return {scene:sc,camera:cam,fade:Math.min(1,fade),glare,subtitle:ms>=F.voice&&ms<F.voice+2750?'Проснись, ты в матрице.':'',phase:outside?'forest':'passage'};
+ }
+ return {sample,runner,exit,desk,forest,dispose(){forest.dispose();disposeTree(sc);disposeTree(desk.scene)}};
+}
+
 // Campaign prologue: a fictional live broadcast, followed by a first-person escort.
 // The chat is narrative data, never a connection to a real streaming service.
 export const STREAM_TIMING=Object.freeze({
@@ -235,7 +325,7 @@ export function roomHandoff(stage){
   {duration:10500,unlock:1300,openEnd:2500,cueAt:2450,cueEnd:5600,walk:6200,cue:'story-next-rostik',subtitle:'[Возглас Ростика]'},
   {duration:10900,unlock:1450,openEnd:2600,cueAt:2600,cueEnd:6350,walk:6550,cue:'story-next-alfredo',subtitle:'[Смех Кирилла]'},
   {duration:10800,unlock:1300,openEnd:2450,cueAt:2450,cueEnd:5650,walk:6500,cue:'story-next-narek',subtitle:'[Игровые звуки и возглас Нарека]',effects:true},
-  {duration:11500,unlock:4850,openEnd:6100,cueAt:2500,cueEnd:4650,walk:6800,cue:null,subtitle:'Глеб: Ну что, дошёл?'}
+  {duration:11500,unlock:4850,openEnd:6100,cueAt:2500,cueEnd:4650,walk:6800,cue:'story-next-gleb',subtitle:'Глеб: Ну что, дошёл?'}
  ];
  return plans[stage]||null;
 }
@@ -253,7 +343,7 @@ export const STREAM_LINES=Object.freeze([
  {start:70400,end:72250,text:'Зритель: Вы меня слышите?'},
  {start:72300,end:75200,text:'Огнев, Райзен, тащите его сюда.'},
  ...HALL_DOORS.map(d=>({start:d.at,end:d.at+d.duration,text:d.text})),
- {start:110900,end:113500,text:'Крупье: Проходи. Тебя уже ждут.'}
+ {start:110900,end:113650,text:'Крупье: Проходи. Тебя уже ждут.'}
 ]);
 const lineAt=ms=>STREAM_LINES.find(l=>ms>=l.start&&ms<l.end)?.text||'';
 /* Sound effects run alongside the narration. Every cue is on the absolute timeline so
@@ -267,7 +357,7 @@ export const STREAM_CUES=Object.freeze([
  {at:72000,id:'story-comms'},{at:72300,id:'story-command',recorded:true},{at:75300,id:'story-grab'},
  ...Array.from({length:44},(_,i)=>({at:75850+i*650,id:'story-step'})),
  ...HALL_DOORS.map(door=>({at:door.at,id:door.id,recorded:true,door})),
- {at:106000,id:'story-prep'},{at:108000,id:'door'},
+ {at:106000,id:'story-prep'},{at:108000,id:'door'},{at:110900,id:'story-dealer',recorded:true},
  ...Array.from({length:4},(_,i)=>({at:113750+i*620,id:'story-step'})),
  {at:117900,id:'door'},...Array.from({length:3},(_,i)=>({at:120100+i*610,id:'story-step'})),
  {at:123400,id:'item'}
