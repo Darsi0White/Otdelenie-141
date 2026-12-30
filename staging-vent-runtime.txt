@@ -1,0 +1,120 @@
+// Test-only, direct 3D service grate and optional campaign route.
+let ventRig=null,ventState=null,ventFlow=null,ventDuct=null,ventWarning=0;
+function buildVent(p,x,y,z,yaw=0){
+ const g=group(p,x,y,z);g.rotation.y=yaw;g.name='ServiceVent';
+ const steel=mat(0x595951,.84,.46,'metal'),edge=mat(0x363734,.78,.62,'metal');
+ box(g,1.37,.99,.085,BLACK(),0,0,-.06);
+ for(let q of [-1,1]){bevel(g,.105,1.13,.14,.018,edge,q*.735,0,0);bevel(g,1.57,.105,.14,.018,edge,0,q*.535,0);}
+ const panel=group(g,0,0,.07);panel.name='RemovableVentGrille';
+ for(let q of [-1,1]){box(panel,.10,1.03,.07,steel,q*.655,0,0);box(panel,1.4,.09,.07,steel,0,q*.48,0)}
+ for(let j=0;j<9;j++){const slat=bevel(panel,1.30,.073,.12,.012,steel,0,-.39+j*.097,.012);slat.rotation.x=-.48;}
+ const bolts=[];
+ for(const y of [.435,-.435])for(const x of [-.61,.61]){
+  const b=group(panel,x,y,.095);b.name='VentBolt'+bolts.length;
+  cyl(b,.043,.043,.029,edge,0,0,0,Math.PI/2,0,0,12);
+  cyl(b,.032,.032,.022,BRASS(),0,0,.022,Math.PI/2,0,0,6);
+  box(b,.045,.011,.009,BLACK(),0,0,.036);
+  bolts.push(b);
+ }
+ return {root:g,panel,bolts}
+}
+function paintVent(rig,v,opening=false){if(!rig||!v)return;rig.bolts.forEach((b,i)=>{const n=v.bolts[i];b.userData.turnTarget=n*1.35;b.userData.depthTarget=.095+n*.028;if(n<3)b.visible=true});rig.panel.userData.openTarget=opening?1:0;}
+function tickVentRig(rig){if(!rig)return;for(const b of rig.bolts){b.rotation.z=T.MathUtils.lerp(b.rotation.z,b.userData.turnTarget??0,.19);b.position.z=T.MathUtils.lerp(b.position.z,b.userData.depthTarget??.095,.19);b.visible=(b.userData.turnTarget??0)<4.04||b.position.z<.177}const panel=rig.panel,u=panel.userData.openTarget??0;panel.position.x=T.MathUtils.lerp(panel.position.x,u*.94,.11);panel.position.y=T.MathUtils.lerp(panel.position.y,-u*.48,.11);panel.rotation.z=T.MathUtils.lerp(panel.rotation.z,u*.39,.11);panel.visible=u===0||panel.position.x<.935;}
+function makeDuct(){
+ const sc=new T.Scene();sc.background=new T.Color(0x111515);sc.fog=new T.FogExp2(0x101414,.105);
+ const steel=mat(0x4c504b,.83,.5,'metal'),dark=mat(0x242a28,.87,.4,'metal');
+ box(sc,1.7,.12,7.4,steel,0,-.06,-3.3);box(sc,1.7,.12,7.4,steel,0,1.20,-3.3);
+ for(let q of [-1,1])box(sc,.12,1.22,7.4,steel,q*.84,.6,-3.3);
+ for(let z=0;z>-7;z-=.86){for(let q of [-1,1])box(sc,.10,1.2,.09,dark,q*.74,.6,z);for(let y of [.02,1.12])box(sc,1.47,.07,.07,dark,0,y,z)}
+ for(let z of [-1.6,-4.1,-6.2]){box(sc,.22,.07,.32,glow(0x9ca88f,.8),0,1.09,z);const l=new T.PointLight(0xc8d4a9,2.4,2.8);l.position.set(0,.94,z);sc.add(l)}
+ sc.add(new T.HemisphereLight(0xb4c0af,0x382a20,.66));
+ const vent=buildVent(sc,0,.59,-6.68,0);const cam=new T.PerspectiveCamera(73,camera.aspect,.035,20);return {scene:sc,cam,vent};
+}
+function attachVent(){
+ ventRig=buildVent(room,4.08,1.32,-.48,-Math.PI/2);
+ // Mount in front of the side-wall fittings. Larger heads are easier to touch on mobile.
+ ventRig.root.scale.setScalar(1.13);
+ ventRig.root.name='ServiceVentVitya';
+ for(let i=0;i<4;i++){const b=ventRig.bolts[i];b.scale.setScalar(1.36);ell(b,0,0,.03,.075,.075,.035,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),10,6);register(b,{type:'vent-bolt',index:i});}
+ register(ventRig.root,{type:'vent-grille'});
+ register(exitDoor,{type:'vent-door'});
+ ventState??=newVent();paintVent(ventRig,ventState,false);
+}
+function clearVentFlow(reset=true){
+ if(ventFlow?.legs)ventFlow.legs.removeFromParent();
+ if(ventDuct){ventDuct.scene.traverse(o=>{if(o.isMesh&&!Object.values(geocache).includes(o.geometry))o.geometry.dispose()});ventDuct=null}
+ ventFlow=null;ventWarning=0;if(headPivot)headPivot.rotation.y=0;
+ if(reset){ventState=null;ventRig=null;}
+}
+function ventAvailable(){return mode==='play'&&!s?.online&&s?.stage===0&&ventRig&&!transitionAnim&&!prologue&&!horror&&(ventFlow?.phase==='choice'||(active()&&!armed&&!held));}
+function ventHit(i,rig=ventRig,v=ventState,guarded=s?.winner!=='p'){
+ if(!v||!rig)return;
+ const r=turnBolt(v,i,performance.now(),guarded);
+ if(r==='ignored')return;
+ sound('click');
+ if(r==='warning'){ventWarning=performance.now()+1600;sound('story-step');return;}
+ if(r==='caught'){ventCaught();return;}
+ if(r==='jam')return;
+ paintVent(rig,v,!guarded&&ventOpen(v));
+ if(r==='open'&&ventFlow?.phase==='duct-exit'){
+  ventFlow.phase='duct-open';ventFlow.start=performance.now();sound('door');
+ }
+}
+function ventCaught(){
+ if(!ventAvailable()||!s||s.winner)return;
+ clearHorror();resetHorrorTiming();closeHint();dropHeld(true);armed=false;busy=true;ventWarning=0;
+ ventFlow={phase:'attack',start:performance.now(),from:camera.position.clone(),dir:camera.getWorldDirection(new T.Vector3()),attackFrom:opponent.position.clone(),legs:makeGlebStanding()};
+ render();sound('story-step');
+ const f=ventFlow;
+ delay(()=>{if(ventFlow!==f)return;s.actor.p.hp=0;s.winner='e';sound('shot');fx('damage');clearVentFlow(false);stage3d=-1;runTransition('playerFall',finishResults)},1550);
+}
+function ventVictory(){
+ clearHorror();resetHorrorTiming();ventWarning=0;
+ ventFlow={phase:'choice',start:performance.now()};busy=false;armed=false;dropHeld(true);paintVent(ventRig,ventState,ventOpen(ventState));render();
+ log('Дверь открыта. Можно идти дальше или исследовать решётку справа.');
+}
+function ventChoiceAction(d){
+ if(!ventAvailable())return;
+ if(d.type==='vent-bolt'){ventHit(d.index);return}
+ if(ventFlow?.phase!=='choice')return;
+ if(d.type==='vent-door'){clearVentFlow(false);if(demo)finishResults();else runTransition('exit',()=>start(1,false));return}
+ if(d.type==='vent-grille'&&ventOpen(ventState)){
+  busy=true;closeHint();log('');ventDuct=makeDuct();ventDuct.vent.bolts.forEach(b=>{b.scale.setScalar(1.3);ell(b,0,0,.03,.075,.075,.035,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),10,6)});
+  ventFlow={phase:'crawl',start:performance.now(),from:camera.position.clone(),dir:camera.getWorldDirection(new T.Vector3()),step:0};
+  sound('door');game.classList.add('cutscene');
+ }
+}
+function ductPick(e){
+ const f=ventFlow;if(f?.phase!=='duct-exit'||!ventDuct)return;
+ const rect=$('viewport').getBoundingClientRect(),m=new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
+ raycaster.setFromCamera(m,ventDuct.cam);
+ const bol=ventDuct.vent.bolts,hit=raycaster.intersectObjects(bol.filter(b=>b.visible),true)[0];
+ if(hit){let o=hit.object;while(o&&!bol.includes(o))o=o.parent;if(o)ventHit(bol.indexOf(o),ventDuct.vent,f.v,false);}
+}
+function tickVentSpecial(now){
+ const f=ventFlow;if(!f||!['crawl','duct-exit','duct-open'].includes(f.phase))return false;
+ const sm=T.MathUtils.smoothstep,elapsed=now-f.start,d=ventDuct;
+ if(!d)return false;
+ tickVentRig(d.vent);d.cam.aspect=camera.aspect;d.cam.updateProjectionMatrix();
+ const t=f.phase==='crawl'?sm(elapsed,0,3400):1;
+ d.cam.position.set(.025*Math.sin(t*21),.55+.025*Math.sin(t*33),-.1-5.22*t);
+ d.cam.lookAt(0,.57,-6.68);
+ if(f.phase==='crawl'&&elapsed-f.step>700){f.step=elapsed;sound('story-step')}
+ if(f.phase==='crawl'&&elapsed>=3400){f.phase='duct-exit';f.v=newVent();}
+ if(f.phase==='duct-open'&&elapsed>900){game.classList.remove('cutscene');const wasDemo=demo;clearVentFlow();stage3d=-1;start(SECRET_STAGE,wasDemo);return true;}
+ renderer.render(d.scene,d.cam);return true;
+}
+function tickVentRoom(now,cpos,dir){
+ if(ventRig)tickVentRig(ventRig);
+ const f=ventFlow;
+ if(f?.phase==='attack'){
+  const t=T.MathUtils.smoothstep(now-f.start,0,1350);
+  // He stands up, rounds the table, and lunges toward the player.
+  const path=new T.CatmullRomCurve3([f.attackFrom,new T.Vector3(2.62,1.64,-1.55),new T.Vector3(2.68,1.63,.98),new T.Vector3(.26,1.65,2.38)]);
+  opponent.position.copy(path.getPoint(t));opponent.rotation.y=Math.atan2(f.from.x-opponent.position.x,f.from.z-opponent.position.z);
+  headPivot.rotation.y=0;headPivot.rotation.x=-.14;leftArm.a.rotation.x=-.8*t;rightArm.a.rotation.x=-.9*t;
+  cpos.copy(f.from);dir.copy(opponent.position.clone().add(new T.Vector3(0,.75,0))).sub(cpos).normalize();
+ }else if(ventWarning>now&&ventAvailable()){
+  const a=T.MathUtils.smoothstep(ventWarning-now,0,350);headPivot.rotation.y=.72*a;headPivot.rotation.x=-.12*a;opponent.rotation.y=.16*a;
+ }else if(s?.stage===0&&headPivot&&!bossReaction&&!horror)headPivot.rotation.y=T.MathUtils.lerp(headPivot.rotation.y,0,.16);
+}
