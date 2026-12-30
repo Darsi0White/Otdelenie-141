@@ -20,8 +20,7 @@ export function patchVentBuild(root,out){
  // Use the same articulated 3D sculpt with a separate female contour.
  game=patch(game,'\n];\nfunction sampleContour',",\n {id:'poisonika',hair:0x60402c,skin:0xb9806d,cloth:0x292426,hood:true,neck:.481,hairEnd:.32,eye:.260,nose:.330,mouth:.375,head:[[.007,.465,.535,.020],[.026,.397,.607,.115],[.054,.348,.652,.170],[.09,.314,.686,.190],[.13,.291,.709,.208],[.17,.277,.723,.214],[.215,.264,.736,.220],[.26,.265,.735,.220],[.30,.282,.718,.225],[.34,.302,.698,.217],[.38,.323,.677,.186],[.42,.352,.648,.147],[.451,.382,.618,.101],[.481,.433,.567,.073]],body:[[.395,.35,.65,.085],[.426,.245,.755,.135],[.475,.162,.838,.180],[.52,.146,.854,.208],[.58,.205,.795,.224],[.67,.24,.76,.225],[.80,.263,.737,.211],[.94,.298,.702,.185]]}\n];\nfunction sampleContour");
  game=patch(game,"else if(dense[i][0]<((d.id==='vitya'?", "else if(d.id==='poisonika'&&dense[i][0]<.445||dense[i][0]<((d.id==='vitya'?");
- game=patch(game,"if(d.id==='helin'){\n   let f=mat", "if(d.id==='poisonika'){\n   // Volumetric strands at the temples; long hair is attached to the torso below.\n   for(const q of [-1,1]){for(let k=0;k<4;k++){const h=ell(g,q*(.205+k*.012),.17-k*.011,-.095,.063,.30,.087,hair,18,12);h.rotation.z=q*.10;}}\n }\n if(d.id==='helin'){\n   let f=mat");
- game=patch(game,"torso.add(sculptSection(d,texture,false,cloth,skin,hair,detail));","torso.add(sculptSection(d,texture,false,cloth,skin,hair,detail));\n if(d.id==='poisonika'){\n  for(const q of [-1,1]){for(let k=0;k<6;k++){const x=q*(.20+k*.021),h=ell(torso,x,.49-k*.018,-.115,.057,.43-k*.012,.113,hair,18,16);h.rotation.z=q*.09;}}\n }");
+ // Hair belongs to the textured continuous head and torso surfaces; no overlapping brown ellipsoids.
  game=patch(game,"const d=actorLook[i],c=CHAR[i];","const d=actorLook[i],c=CHAR[i];if(i===SECRET_STAGE)detail=true;");
  game=patch(game,"let shY=(figBase-shV)*figHeight,shX=.418+","let shY=(figBase-shV)*figHeight,shX=(i===SECRET_STAGE?.365:.418)+");
  game=patch(game,"root.scale.set(1.62,1.48,1.14);","root.scale.set(i===SECRET_STAGE?1.50:1.62,1.48,1.14);");
@@ -49,5 +48,5 @@ export function patchVentBuild(root,out){
  game=game.replaceAll('class="stream-build">7.5.36','class="stream-build">7.5.36 · VENT');
  game=patch(game,'bootGame().catch(err=>',readFileSync(join(root,'staging-vent-runtime.txt'),'utf8')+'\nbootGame().catch(err=>');
  write('game-vent.mjs',game);
- write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs"'));
+ write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=hair2"'));
 }
