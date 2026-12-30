@@ -38,7 +38,7 @@ test('Poisonika hair uses the continuous sculpt only; no extra rear or temple cl
  assert.doesNotMatch(features,/d.id==='poisonika'/);
  assert.doesNotMatch(actor,/d.id==='poisonika'/);
  assert.match(s,/d.id==='poisonika'&&dense\[i\]\[0\]<\.445/);
- assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=wall5/);
+ assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=veronika6/);
 });
 
 test('Trial balance: Rostik has 6 HP, Narek still 6 HP and all seven cards; strongest draws are rarer',()=>{
@@ -111,7 +111,7 @@ test('actual client victory and choice handlers replay the original exit cutscen
   c.ventChoiceAction({type:'vent-door'});
   assert.deepEqual(events.slice(-2),[['transition','exit'],['start',1,demo]]);
  }
- assert.match(src,/if\(d.type==='vent-grille'\)return ''/);
+ assert.match(src,/if\(d.type==='vent-grille'\)return ventCanInteract\('vent-grille'\)\?'Пройти через вентиляцию':''/);
  assert.doesNotMatch(src,/Можно идти дальше или исследовать решётку/);
 });
 
@@ -148,4 +148,64 @@ test('Vitya wall fittings and animated grille clear the wooden upright and each 
  assert.equal(ventRig.panel.visible,false);
  assert.match(src,/if\(d.type==='vent-bolt'\)return ''/);
  assert.match(src,/if\(!h.textContent\)\{h.hidden=true;\$\('viewport'\).style.cursor='pointer';return\}/);
+});
+
+test('Veronichka sign, embedded shoulder joints, sleeve continuity and clean torso texture',async()=>{
+ const T=await import('../lib/three.module.mjs');
+ const {runInNewContext}=await import('node:vm');
+ const src=readFileSync(new URL('../public-staging/game-vent.mjs',import.meta.url),'utf8');
+ const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b));
+ const material=new T.MeshStandardMaterial({color:0x292426});
+ const c={T,CHAR,SECRET_STAGE,room:new T.Group(),geocache:{},matCache:{},sculptCache:new Map(),mat:()=>material,BLACK:()=>material,METAL:()=>material,BRASS:()=>material,portraitTexture:()=>new T.Texture(),torso:null,headPivot:null,leftArm:null,rightArm:null,opponentChair:null,batchMovingGroups:()=>{},addHeadFeatures:()=>{}};
+ const code=[
+  section('function group(','function textTexture('),
+  section('const figWidth=','function surfaceStroke('),
+  section('function makeOpponent(','function register('),
+  section('function handMaterial(','function details('),
+  section('function captureArm(','function clearBossReaction('),
+  section('function solveClapArm(','function ensureHandClearance('),
+  section('function makePoisonikaArm(','function buildVent(')
+ ].join('\n');
+ runInNewContext(code+"\n globalThis.actor=makeOpponent(SECRET_STAGE);globalThis.contour=sampleContour(actorLook[SECRET_STAGE].body,.49);",c);
+ const {actor,torso,contour,leftArm,rightArm}=c;
+ actor.updateWorldMatrix(true,true);
+ assert.equal(CHAR[SECRET_STAGE].room,'ВЕРОНИЧКА');
+ assert.match(src,/sign:'ВЕРОНИЧКА',weapon:'shotgun'/);
+ const uv=torso.children.find(o=>o.isMesh&&Array.isArray(o.material)).geometry.attributes.uv;
+ for(let i=0;i<uv.count;i++)if(uv.getY(i)<.09){
+  assert(uv.getX(i)>.33&&uv.getX(i)<.67,'portrait hands must not be sampled on lower torso');
+ }
+ const bounds=o=>{actor.updateWorldMatrix(true,true);return new T.Box3().setFromObject(o,true)};
+ for(const [arm,side] of [[leftArm,-1],[rightArm,1]]){
+  // Shoulder centre is seated inside the actual elliptical torso at shoulder height.
+  const half=(contour[2]-contour[1])*.5*1.18,depth=contour[3];
+  assert((arm.a.position.x/half)**2+((arm.a.position.z+.082)/depth)**2<.8);
+  const upper=arm.a.getObjectByName('PoisonikaUpperSleeve'),joint=arm.elbow.getObjectByName('PoisonikaElbowFabric'),fore=arm.elbow.getObjectByName('PoisonikaForeSleeve'),cuff=arm.elbow.getObjectByName('PoisonikaCuff'),wrist=arm.h.getObjectByName('PoisonikaWrist');
+  assert(upper&&joint&&fore&&cuff&&wrist);
+  for(const [x,y,z] of [[0,0,0],[.45,.2,side*.35],[-.65,-.3,side*.7],[1.1,0,side*.3]]){
+   arm.a.rotation.set(x,y,z);arm.elbow.rotation.x=-x;
+   assert(bounds(upper).intersectsBox(bounds(joint)),'upper sleeve separates at elbow');
+   assert(bounds(joint).intersectsBox(bounds(fore)),'forearm separates at elbow');
+   assert(bounds(fore).intersectsBox(bounds(cuff)),'cuff separates');
+   assert(bounds(cuff).intersectsBox(bounds(wrist)),'wrist separates from cuff');
+   for(const node of [upper,joint,fore,cuff,wrist])assert(node.geometry.attributes.position.array.every(Number.isFinite));
+  }
+ }
+});
+
+test('route hover labels appear only for the unlocked post-victory choice; bolt labels stay hidden',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const src=readFileSync(new URL('../public-staging/game-vent.mjs',import.meta.url),'utf8');
+ const code=src.slice(src.indexOf('function interactionLabel('),src.indexOf('function pickClick('));
+ const els={},c={s:{winner:null},ventFlow:null,settings:{tooltip:false},mode:'play',busy:false,hoverObject:null,lastPickAt:0,performance:{now:()=>1000},$:id=>els[id]??={hidden:true,style:{},classList:{toggle(){}}},window:{innerWidth:1000,innerHeight:800},ventCanInteract:type=>type==='vent-grille'&&c.ventFlow?.phase==='choice'};
+ runInNewContext(code,c);
+ assert.equal(c.interactionLabel({type:'vent-bolt'}),'');
+ assert.equal(c.interactionLabel({type:'vent-grille'}),'');
+ c.s.winner='p';c.ventFlow={phase:'choice'};
+ assert.equal(c.interactionLabel({type:'vent-grille'}),'Пройти через вентиляцию');
+ c.pick=()=>({userData:{interaction:{type:'vent-grille'}}});
+ c.pickMove({clientX:500,clientY:500});
+ assert.equal(els.hoverlabel.hidden,false);assert.equal(els.hoverlabel.textContent,'Пройти через вентиляцию');
+ assert.equal(c.interactionLabel({type:'vent-door'}),'Следующая комната');
+ assert.equal(c.interactionLabel({type:'vent-bolt'}),'');
 });
