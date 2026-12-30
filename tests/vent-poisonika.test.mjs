@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newVent,turnBolt,ventOpen,SECRET_STAGE,ventVictoryRoute,ventActionAllowed} from '../vent-rules.mjs';
+import {newVent,turnBolt,ventOpen,SECRET_STAGE,ventVictoryRoute,ventActionAllowed,VITYA_WALL_LAYOUT} from '../vent-rules.mjs';
 import {initial,replenish,CHAR,aiItem,aiTarget,validAmmoView,shot,ITEMS} from '../public-staging/rules-vent.mjs';
 import {readFileSync} from 'node:fs';
 test('four bolts with deliberate intervals, no alarm',()=>{
@@ -38,7 +38,7 @@ test('Poisonika hair uses the continuous sculpt only; no extra rear or temple cl
  assert.doesNotMatch(features,/d.id==='poisonika'/);
  assert.doesNotMatch(actor,/d.id==='poisonika'/);
  assert.match(s,/d.id==='poisonika'&&dense\[i\]\[0\]<\.445/);
- assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=vent4/);
+ assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=wall5/);
 });
 
 test('Trial balance: Rostik has 6 HP, Narek still 6 HP and all seven cards; strongest draws are rarer',()=>{
@@ -113,4 +113,39 @@ test('actual client victory and choice handlers replay the original exit cutscen
  }
  assert.match(src,/if\(d.type==='vent-grille'\)return ''/);
  assert.doesNotMatch(src,/Можно идти дальше или исследовать решётку/);
+});
+
+test('Vitya wall fittings and animated grille clear the wooden upright and each other',async()=>{
+ const T=await import('../lib/three.module.mjs');
+ const {runInNewContext}=await import('node:vm');
+ const src=readFileSync(new URL('../public-staging/game-vent.mjs',import.meta.url),'utf8');
+ const material=new T.MeshBasicMaterial();
+ const context={T,VITYA_WALL_LAYOUT,geocache:{},mat:()=>material,BLACK:()=>material,BRASS:()=>material,RUST:()=>material,glow:()=>material,
+  room:new T.Group(),ventRig:null,ventState:null,exitDoor:new T.Group(),newVent,register:()=>{},sideSteel:material,i:0,sx:1,d:{accent:0},sign:()=>{}};
+ const helpers=src.slice(src.indexOf('function group('),src.indexOf('function link('));
+ const vent=src.slice(src.indexOf('function buildVent('),src.indexOf('function makeDuct('));
+ const attach=src.slice(src.indexOf('function attachVent('),src.indexOf('function clearVentFlow('));
+ const cabinet=src.slice(src.indexOf('let cab=group(room,i===0&&sx===1'),src.indexOf("sign(cab,sx===1?'СЕКТОР") );
+ runInNewContext(helpers+'\n'+vent+'\n'+attach+'\n'+cabinet+'\nattachVent();globalThis.sector=cab;',context);
+ const {room,ventRig,sector}=context;
+ const bounds=o=>{room.updateMatrixWorld(true);return new T.Box3().setFromObject(o)};
+ const upright=new T.Box3(new T.Vector3(4.165,-.005,1.36),new T.Vector3(4.355,4.045,1.50));
+ const cabinetBounds=bounds(sector),ventBounds=bounds(ventRig.root);
+ assert(ventBounds.max.z<1.36,'closed grate clears upright');
+ assert(cabinetBounds.min.z>ventBounds.max.z+1,'box separated from grate');
+ assert(!cabinetBounds.intersectsBox(upright));
+ // Actual slat geometry: each tilted blade has a clear gap to its neighbour.
+ const slats=ventRig.panel.children.slice(4,13);
+ for(let i=1;i<slats.length;i++)assert(!bounds(slats[i-1]).intersectsBox(bounds(slats[i])),'slat faces cannot overlap');
+ context.ventRig.panel.userData.openTarget=1;
+ for(let f=0;f<80;f++){
+  context.tickVentRig(ventRig);
+  if(!ventRig.panel.visible)continue;
+  const panelBounds=bounds(ventRig.panel);
+  assert(!panelBounds.intersectsBox(upright),'opening panel intersects wood at frame '+f);
+  assert(!panelBounds.intersectsBox(cabinetBounds),'opening panel intersects sector at frame '+f);
+ }
+ assert.equal(ventRig.panel.visible,false);
+ assert.match(src,/if\(d.type==='vent-bolt'\)return ''/);
+ assert.match(src,/if\(!h.textContent\)\{h.hidden=true;\$\('viewport'\).style.cursor='pointer';return\}/);
 });
