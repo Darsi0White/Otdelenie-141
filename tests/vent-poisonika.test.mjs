@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newVent,turnBolt,ventOpen,SECRET_STAGE} from '../vent-rules.mjs';
+import {newVent,turnBolt,ventOpen,SECRET_STAGE,ventVictoryRoute,ventActionAllowed} from '../vent-rules.mjs';
 import {initial,replenish,CHAR,aiItem,aiTarget,validAmmoView,shot,ITEMS} from '../public-staging/rules-vent.mjs';
 import {readFileSync} from 'node:fs';
 test('four bolts with deliberate intervals, no alarm',()=>{
@@ -13,7 +13,7 @@ test('repeated rapid press across bolts warns twice then catches',()=>{
  assert.equal(turnBolt(v,0,100,true),'warning');assert.equal(turnBolt(v,1,200,true),'warning');
  assert.equal(turnBolt(v,2,300,true),'caught');assert(v.failed);assert.equal(turnBolt(v,3,2000,true),'ignored');
 });
-test('slow down after warning; after victory and in duct cannot be killed by noise',()=>{
+test('slow down after warning; in duct cannot be killed by noise',()=>{
  const v=newVent();turnBolt(v,0,0,true);turnBolt(v,1,100,true);assert.equal(turnBolt(v,1,2400,true),'turn');assert.equal(v.impatience,0);
  const d=newVent();turnBolt(d,0,0,false);for(let n=1;n<12;n++)assert.equal(turnBolt(d,1,n*30,false),'jam');
  assert.equal(d.failed,false);assert.equal(turnBolt(d,1,1400,false),'turn');
@@ -38,7 +38,7 @@ test('Poisonika hair uses the continuous sculpt only; no extra rear or temple cl
  assert.doesNotMatch(features,/d.id==='poisonika'/);
  assert.doesNotMatch(actor,/d.id==='poisonika'/);
  assert.match(s,/d.id==='poisonika'&&dense\[i\]\[0\]<\.445/);
- assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=balance3/);
+ assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=vent4/);
 });
 
 test('Trial balance: Rostik has 6 HP, Narek still 6 HP and all seven cards; strongest draws are rarer',()=>{
@@ -61,4 +61,56 @@ test('Trial balance: Rostik has 6 HP, Narek still 6 HP and all seven cards; stro
  assert.match(src,/poisonika\.webp\?v=approved3/);
  const portrait=readFileSync(new URL('../public-staging/assets/poisonika.webp',import.meta.url));
  assert(portrait.equals(Buffer.from(readFileSync(new URL('../poisonika-art.b64',import.meta.url),'utf8').trim(),'base64')));
+});
+
+test('room grate must be completely opened before victory; only the duct exit bolts remain independent',()=>{
+ const v=newVent();
+ assert.equal(ventVictoryRoute(v),'door');
+ assert.equal(ventActionAllowed('vent-bolt',v,{duel:true}),true);
+ for(let i=0;i<11;i++)turnBolt(v,Math.floor(i/3),i*900,true);
+ assert.equal(ventVictoryRoute(v),'door');
+ for(const type of ['vent-bolt','vent-grille','vent-door'])assert.equal(ventActionAllowed(type,v,{choice:true}),false);
+ turnBolt(v,3,9900,true);
+ assert.equal(ventVictoryRoute(v),'choice');
+ assert.equal(ventActionAllowed('vent-bolt',v,{choice:true}),false);
+ assert.equal(ventActionAllowed('vent-grille',v,{duel:true}),false);
+ assert.equal(ventActionAllowed('vent-grille',v,{choice:true}),true);
+ assert.equal(ventActionAllowed('vent-door',v,{choice:true}),true);
+});
+
+test('actual client victory and choice handlers replay the original exit cutscene, never allow room bolts post-win',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const src=readFileSync(new URL('../public-staging/game-vent.mjs',import.meta.url),'utf8');
+ function section(name,next){return src.slice(src.indexOf('function '+name+'('),src.indexOf('function '+next+'('))}
+ const handlers=[
+ section('nextRoomAfterVictory','transitionPose'),section('ventContext','ventHit'),
+ section('ventVictory','ductPick'),section('finish','finishResults')
+ ].join('\n');
+ function scenario(v,isDemo=false){
+  const events=[],els={},c={
+   s:{stage:0,winner:'p'},demo:isDemo,mode:'play',ventRig:{},ventState:v,ventFlow:null,transitionAnim:null,prologue:null,horror:null,hoverObject:null,ventWarning:0,armed:false,held:null,busy:false,SECRET_STAGE,
+   newVent,ventOpen,ventVictoryRoute,ventActionAllowed,performance:{now:()=>1},
+   $:id=>els[id]??={hidden:false,style:{}},active:()=>false,closeHint:()=>{},paintVent:(rig,state,open)=>events.push(['grate',open]),clearHorror:()=>{},resetHorrorTiming:()=>{},dropHeld:()=>{},render:()=>{},log:x=>events.push(['log',x]),clearVentFlow:()=>{c.ventFlow=null},
+   playCharacterVoice:()=>{},markCleared:()=>{},runTransition:(type,done)=>{events.push(['transition',type]);done()},delayAfterVoice:done=>done(),start:(stage,demo)=>events.push(['start',stage,demo]),finishResults:()=>events.push(['results'])
+  };
+  runInNewContext(handlers,c);c.finish();return {c,events,els};
+ }
+ const partial=newVent();turnBolt(partial,0,0,true);
+ for(const demo of [false,true]){
+  const {c,events,els}=scenario(partial,demo);
+  assert.deepEqual(events,[['grate',false],['transition','fall'],['transition','exit'],['start',1,demo]]);
+  assert.deepEqual(c.ventState.bolts,[0,0,0,0]);assert.equal(els.hoverlabel.hidden,true);
+  assert.equal(c.ventCanInteract('vent-bolt'),false);
+ }
+ const opened=newVent();for(let i=0;i<12;i++)turnBolt(opened,Math.floor(i/3),i*900,true);
+ for(const demo of [false,true]){
+  const {c,events}=scenario(opened,demo);
+  assert.equal(c.ventFlow.phase,'choice');assert.equal(c.ventCanInteract('vent-bolt'),false);
+  assert.equal(c.ventCanInteract('vent-grille'),true);
+  assert.deepEqual(events,[['transition','fall'],['grate',true],['log','']]);
+  c.ventChoiceAction({type:'vent-door'});
+  assert.deepEqual(events.slice(-2),[['transition','exit'],['start',1,demo]]);
+ }
+ assert.match(src,/if\(d.type==='vent-grille'\)return ''/);
+ assert.doesNotMatch(src,/Можно идти дальше или исследовать решётку/);
 });
