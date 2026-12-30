@@ -2,6 +2,7 @@
 import {cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {patchVentBuild} from './staging-vent-build.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url));
 const out=resolve(root,'public-staging');
 // Default to a purely static Cloudflare deployment; the separate server is optional.
@@ -35,9 +36,10 @@ html=html.replace(/<title>[^<]*<\/title>/,'<title>Отделение 141 — Т�
  .replace('</head>','<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="connect-src \'self\'"><style>.staging-indicator{display:inline-block;font:700 9px/1.1 system-ui,sans-serif;letter-spacing:.08em;color:#24170b;background:#ffca73;border:1px solid #fff0b0;padding:3px 6px;border-radius:3px;white-space:nowrap;margin-top:5px}.stream-build{color:#ffca73!important}</style></head>')
  .replace('<div id="progress" class="progress"></div>','<div id="progress" class="progress"></div><span class="staging-indicator">ТЕСТОВАЯ ВЕРСИЯ</span>');
 writeFileSync(join(out,'index.html'),html);
+if(!onlineEnabled){patchVentBuild(root,out);html=readFileSync(join(out,'index.html'),'utf8');}
 const entry=html.match(/<script\s+type="module"\s+src="\.\/([^"]+)"/)?.[1];
 if(!entry||!readFileSync(join(out,entry.split('?')[0]),'utf8').includes('const ONLINE_API=location.origin;'))throw Error('Active entry does not use staging API');
 const version=JSON.parse(readFileSync(join(root,'version.json'),'utf8'));
-writeFileSync(join(out,'version.json'),JSON.stringify({...version,environment:'staging',online:onlineEnabled})+'\n');
+writeFileSync(join(out,'version.json'),JSON.stringify({...version,environment:'staging',online:onlineEnabled,...(!onlineEnabled?{experiment:'vent-poisonika-1'}:{})})+'\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Staging build:',version.version,entry,'patched',patched,'clients; online:',onlineEnabled);
