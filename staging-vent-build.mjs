@@ -15,11 +15,13 @@ export function patchVentBuild(root,out){
  rules=patch(rules,"return choice(available,rng)","if(stage===3)return choice(available.flatMap(id=>Array(['sparky','elite'].includes(id)?2:3).fill(id)),rng);\n return choice(available,rng)");
  write('rules-vent.mjs',rules);
  let game=read('game-7536.mjs');
- game="import {SECRET_STAGE,newVent,ventOpen,turnBolt,ventVictoryRoute,ventActionAllowed} from './vent-rules.mjs?v=vent4';\n"+game;
+ game="import {SECRET_STAGE,newVent,ventOpen,turnBolt,ventVictoryRoute,ventActionAllowed,VITYA_WALL_LAYOUT} from './vent-rules.mjs?v=wall5';\n"+game;
  game=patch(game,"./rules.mjs?v=7.5.36","./rules-vent.mjs?v=balance3");
  game=patch(game,'const ASSETS={','const ASSETS={"poisonika":"./assets/poisonika.webp?v=approved3",');
  game=patch(game,"\n];\n// The server still selects",",\n {accent:0x9e786d,wall:0x332b32,light:0xd9a89a,sign:'СЕКРЕТНАЯ КОМНАТА',weapon:'shotgun',label:'ДРОБОВИК',sub:'СЕКРЕТНАЯ КОМНАТА',floor:0x302b2f}\n];\n// The server still selects");
  game=patch(game,'if(neutral)i=5;room.name','if(neutral)i=5;else if(i===SECRET_STAGE)i=6;room.name');
+ // In Vitya's room, move only the right sector box to the next bay.
+ game=patch(game,"let cab=group(room,sx*4.17,0,.8);","let cab=group(room,i===0&&sx===1?VITYA_WALL_LAYOUT.sectorX:sx*4.17,0,i===0&&sx===1?VITYA_WALL_LAYOUT.sectorZ:.8);");
  game=patch(game,'prepareShotResources(weaponKind);','prepareShotResources(weaponKind);\n if(i===0&&!neutral)attachVent();else ventRig=null;');
  // Use the same articulated 3D sculpt with a separate female contour.
  game=patch(game,'\n];\nfunction sampleContour',",\n {id:'poisonika',hair:0x594537,skin:0xb9806d,cloth:0x292426,hood:true,neck:.481,hairEnd:.32,eye:.260,nose:.330,mouth:.375,head:[[.007,.465,.535,.020],[.026,.397,.607,.115],[.054,.348,.652,.170],[.09,.314,.686,.190],[.13,.291,.709,.208],[.17,.277,.723,.214],[.215,.264,.736,.220],[.26,.265,.735,.220],[.30,.282,.718,.225],[.34,.302,.698,.217],[.38,.323,.677,.186],[.42,.352,.648,.147],[.451,.382,.618,.101],[.481,.433,.567,.073]],body:[[.395,.35,.65,.085],[.426,.245,.755,.135],[.475,.162,.838,.180],[.52,.146,.854,.208],[.58,.205,.795,.224],[.67,.24,.76,.225],[.80,.263,.737,.211],[.94,.298,.702,.185]]}\n];\nfunction sampleContour");
@@ -30,7 +32,7 @@ export function patchVentBuild(root,out){
  game=patch(game,"root.scale.set(1.62,1.48,1.14);","root.scale.set(i===SECRET_STAGE?1.50:1.62,1.48,1.14);");
  game=patch(game,"x.userData.interaction?.type==='slavik'","(x.userData.interaction?.type==='slavik'||x.userData.interaction?.type?.startsWith('vent-'))");
  game=patch(game,"if(o)return o}return null}","if(o&&o.visible&&(o.userData.interaction.type.startsWith('vent-')?ventCanInteract(o.userData.interaction.type):ventFlow?.phase!=='choice'))return o}return null}");
- game=patch(game,"function interactionLabel(d){","function interactionLabel(d){\n if(d.type==='vent-bolt')return 'Ослабить болт';\n if(d.type==='vent-door')return s?.winner==='p'?'Следующая комната':'';\n if(d.type==='vent-grille')return '';");
+ game=patch(game,"function interactionLabel(d){","function interactionLabel(d){\n if(d.type==='vent-bolt')return '';\n if(d.type==='vent-door')return s?.winner==='p'?'Следующая комната':'';\n if(d.type==='vent-grille')return '';");
  game=patch(game,"h.textContent=interactionLabel(d);h.classList.toggle", "h.textContent=interactionLabel(d);if(!h.textContent){h.hidden=true;$('viewport').style.cursor='pointer';return}h.classList.toggle");
  game=patch(game,"let d=o.userData.interaction;if(d.type==='slavik')","let d=o.userData.interaction;if(d.type.startsWith('vent-')){ventChoiceAction(d);return}if(d.type==='slavik')");
  game=patch(game,"if(!reactionAllowed(stage,result)","if(stage===SECRET_STAGE||!reactionAllowed(stage,result)");
@@ -53,5 +55,5 @@ export function patchVentBuild(root,out){
  game=game.replaceAll('class="stream-build">7.5.36','class="stream-build">7.5.36 · VENT');
  game=patch(game,'bootGame().catch(err=>',readFileSync(join(root,'staging-vent-runtime.txt'),'utf8')+'\nbootGame().catch(err=>');
  write('game-vent.mjs',game);
- write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=vent4"'));
+ write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=wall5"'));
 }
