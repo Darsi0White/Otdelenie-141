@@ -15,7 +15,7 @@ export function patchVentBuild(root,out){
  rules=patch(rules,"return choice(available,rng)","if(stage===3)return choice(available.flatMap(id=>Array(['sparky','elite'].includes(id)?2:3).fill(id)),rng);\n return choice(available,rng)");
  write('rules-vent.mjs',rules);
  let game=read('game-7536.mjs');
- game="import {SECRET_STAGE,newVent,ventOpen,turnBolt} from './vent-rules.mjs';\n"+game;
+ game="import {SECRET_STAGE,newVent,ventOpen,turnBolt,ventVictoryRoute,ventActionAllowed} from './vent-rules.mjs?v=vent4';\n"+game;
  game=patch(game,"./rules.mjs?v=7.5.36","./rules-vent.mjs?v=balance3");
  game=patch(game,'const ASSETS={','const ASSETS={"poisonika":"./assets/poisonika.webp?v=approved3",');
  game=patch(game,"\n];\n// The server still selects",",\n {accent:0x9e786d,wall:0x332b32,light:0xd9a89a,sign:'СЕКРЕТНАЯ КОМНАТА',weapon:'shotgun',label:'ДРОБОВИК',sub:'СЕКРЕТНАЯ КОМНАТА',floor:0x302b2f}\n];\n// The server still selects");
@@ -29,8 +29,9 @@ export function patchVentBuild(root,out){
  game=patch(game,"let shY=(figBase-shV)*figHeight,shX=.418+","let shY=(figBase-shV)*figHeight,shX=(i===SECRET_STAGE?.365:.418)+");
  game=patch(game,"root.scale.set(1.62,1.48,1.14);","root.scale.set(i===SECRET_STAGE?1.50:1.62,1.48,1.14);");
  game=patch(game,"x.userData.interaction?.type==='slavik'","(x.userData.interaction?.type==='slavik'||x.userData.interaction?.type?.startsWith('vent-'))");
- game=patch(game,"if(o)return o}return null}","if(o&&o.visible&&(!o.userData.interaction.type.startsWith('vent-')||ventAvailable()&&(o.userData.interaction.type!=='vent-door'||s.winner==='p')))return o}return null}");
- game=patch(game,"function interactionLabel(d){","function interactionLabel(d){\n if(d.type==='vent-bolt')return 'Ослабить болт';\n if(d.type==='vent-door')return s?.winner==='p'?'Следующая комната':'';\n if(d.type==='vent-grille')return s?.winner==='p'&&ventOpen(ventState)?'Пролезть в вентиляцию':'Вентиляционная решётка';");
+ game=patch(game,"if(o)return o}return null}","if(o&&o.visible&&(o.userData.interaction.type.startsWith('vent-')?ventCanInteract(o.userData.interaction.type):ventFlow?.phase!=='choice'))return o}return null}");
+ game=patch(game,"function interactionLabel(d){","function interactionLabel(d){\n if(d.type==='vent-bolt')return 'Ослабить болт';\n if(d.type==='vent-door')return s?.winner==='p'?'Следующая комната':'';\n if(d.type==='vent-grille')return '';");
+ game=patch(game,"h.textContent=interactionLabel(d);h.classList.toggle", "h.textContent=interactionLabel(d);if(!h.textContent){h.hidden=true;$('viewport').style.cursor='pointer';return}h.classList.toggle");
  game=patch(game,"let d=o.userData.interaction;if(d.type==='slavik')","let d=o.userData.interaction;if(d.type.startsWith('vent-')){ventChoiceAction(d);return}if(d.type==='slavik')");
  game=patch(game,"if(!reactionAllowed(stage,result)","if(stage===SECRET_STAGE||!reactionAllowed(stage,result)");
  game=patch(game,"function nextRoomAfterVictory(state){return state?.winner==='p'&&!state.online&&state.stage<CHAR.length-1?state.stage+1:null}","function nextRoomAfterVictory(state){if(state?.winner!=='p'||state.online)return null;if(state.stage===SECRET_STAGE)return demo?null:1;return state.stage<4?state.stage+1:null}");
@@ -44,13 +45,13 @@ export function patchVentBuild(root,out){
  game=patch(game,"hard=s.hard;hideModal();route()","hard=s.hard;hideModal();if(ventFlow?.phase==='choice'){ventVictory();return}route()");
  game=patch(game,"function start(stage,isDemo=false,withStory=false){if(!ensureGameScene())return;","function start(stage,isDemo=false,withStory=false){if(!ensureGameScene())return;clearVentFlow();if(stage===0||stage===SECRET_STAGE)stage3d=-1;");
  game=patch(game,"cinematic('КОМНАТА '+(stage+1)+' / 5'","cinematic(stage===SECRET_STAGE?'СЕКРЕТНАЯ КОМНАТА':'КОМНАТА '+(stage+1)+' / 5'");
- game=patch(game,"function finish(){if(!s||!s.winner)return;","function finish(){if(!s||!s.winner||ventFlow?.phase==='choice')return;");
- game=patch(game,"if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===CHAR.length-1&&!s.online)","if(s.stage===0&&ventRig){ventVictory();return}if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===4&&!s.online)");
+ game=patch(game,"function finish(){if(!s||!s.winner)return;","function finish(){if(!s||!s.winner||ventFlow?.phase==='choice')return;if(s.winner==='p')prepareVentVictory();");
+ game=patch(game,"if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===CHAR.length-1&&!s.online)","if(s.stage===0&&ventRig&&ventVictoryRoute(ventState)==='choice'){ventVictory();return}if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===4&&!s.online)");
  game=patch(game,"function playCharacterVoice(event,side,id,result){const cue=","function playCharacterVoice(event,side,id,result){if(s?.stage===SECRET_STAGE&&!s.online)return;const cue=");
  // Avoid random horror interludes competing with the warning or secret route.
  game=patch(game,"function tickHorror(now,cpos,dir,dt){","function tickHorror(now,cpos,dir,dt){if(ventFlow||ventWarning>now||s?.stage===SECRET_STAGE)return;");
  game=game.replaceAll('class="stream-build">7.5.36','class="stream-build">7.5.36 · VENT');
  game=patch(game,'bootGame().catch(err=>',readFileSync(join(root,'staging-vent-runtime.txt'),'utf8')+'\nbootGame().catch(err=>');
  write('game-vent.mjs',game);
- write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=balance3"'));
+ write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=vent4"'));
 }
