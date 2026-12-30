@@ -46,16 +46,26 @@ function clearVentFlow(reset=true){
  ventFlow=null;ventWarning=0;if(headPivot)headPivot.rotation.y=0;
  if(reset){ventState=null;ventRig=null;}
 }
-function ventAvailable(){return mode==='play'&&!s?.online&&s?.stage===0&&ventRig&&!transitionAnim&&!prologue&&!horror&&(ventFlow?.phase==='choice'||(active()&&!armed&&!held));}
-function ventHit(i,rig=ventRig,v=ventState,guarded=s?.winner!=='p'){
- if(!v||!rig)return;
+function ventContext(){
+ const roomReady=mode==='play'&&!s?.online&&s?.stage===0&&!!ventRig&&!transitionAnim&&!prologue&&!horror;
+ return {duel:roomReady&&active()&&!armed&&!held&&!ventFlow,choice:roomReady&&s?.winner==='p'&&ventFlow?.phase==='choice'};
+}
+function ventAvailable(){return ventContext().duel;}
+function ventCanInteract(type){return ventActionAllowed(type,ventState,ventContext());}
+function prepareVentVictory(){
+ if(s?.stage!==0||!ventRig)return;
+ $('hoverlabel').hidden=true;$('viewport').style.cursor='default';hoverObject=null;closeHint();
+ if(ventVictoryRoute(ventState)==='door'){ventState=newVent();paintVent(ventRig,ventState,false);}
+}
+function ventHit(i,rig=ventRig,v=ventState,guarded=true){
+ if(!v||!rig||(rig===ventRig&&!ventCanInteract('vent-bolt')))return;
  const r=turnBolt(v,i,performance.now(),guarded);
  if(r==='ignored')return;
  sound('click');
  if(r==='warning'){ventWarning=performance.now()+1600;sound('story-step');return;}
  if(r==='caught'){ventCaught();return;}
  if(r==='jam')return;
- paintVent(rig,v,!guarded&&ventOpen(v));
+ paintVent(rig,v,ventOpen(v));
  if(r==='open'&&ventFlow?.phase==='duct-exit'){
   ventFlow.phase='duct-open';ventFlow.start=performance.now();sound('door');
  }
@@ -69,15 +79,15 @@ function ventCaught(){
  delay(()=>{if(ventFlow!==f)return;s.actor.p.hp=0;s.winner='e';sound('shot');fx('damage');clearVentFlow(false);stage3d=-1;runTransition('playerFall',finishResults)},1550);
 }
 function ventVictory(){
+ if(ventVictoryRoute(ventState)!=='choice')return;
  clearHorror();resetHorrorTiming();ventWarning=0;
- ventFlow={phase:'choice',start:performance.now()};busy=false;armed=false;dropHeld(true);paintVent(ventRig,ventState,ventOpen(ventState));render();
- log('Дверь открыта. Можно идти дальше или исследовать решётку справа.');
+ ventFlow={phase:'choice',start:performance.now()};busy=false;armed=false;dropHeld(true);closeHint();$('hoverlabel').hidden=true;paintVent(ventRig,ventState,true);log('');render();
 }
 function ventChoiceAction(d){
- if(!ventAvailable())return;
+ if(!ventCanInteract(d.type))return;
  if(d.type==='vent-bolt'){ventHit(d.index);return}
  if(ventFlow?.phase!=='choice')return;
- if(d.type==='vent-door'){clearVentFlow(false);if(demo)finishResults();else runTransition('exit',()=>start(1,false));return}
+ if(d.type==='vent-door'){const next=nextRoomAfterVictory(s),wasDemo=demo;clearVentFlow(false);if(next!==null)runTransition('exit',()=>start(next,wasDemo));else finishResults();return}
  if(d.type==='vent-grille'&&ventOpen(ventState)){
   busy=true;closeHint();log('');ventDuct=makeDuct();ventDuct.vent.bolts.forEach(b=>{b.scale.setScalar(1.3);ell(b,0,0,.03,.075,.075,.035,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),10,6)});
   ventFlow={phase:'crawl',start:performance.now(),from:camera.position.clone(),dir:camera.getWorldDirection(new T.Vector3()),step:0};
