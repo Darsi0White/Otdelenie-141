@@ -1,4 +1,6 @@
 // Discrete, hidden suspicion. There is deliberately no in-game noise meter.
+// Keep the grate inside the middle wall bay and the sector box in the next bay.
+export const VITYA_WALL_LAYOUT=Object.freeze({ventX:4.215,ventY:1.32,ventZ:.40,ventScale:1.13,sectorX:4.205,sectorZ:3.45});
 export const SECRET_STAGE=5, BOLT_TURNS=3, QUIET_MS=850;
 export function newVent(){return {bolts:[0,0,0,0],last:null,impatience:0,failed:false}}
 export const ventOpen=v=>!!v&&!v.failed&&v.bolts.every(n=>n===BOLT_TURNS);
