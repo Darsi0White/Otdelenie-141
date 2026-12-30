@@ -1,5 +1,43 @@
 // Test-only, direct 3D service grate and optional campaign route.
 let ventRig=null,ventState=null,ventFlow=null,ventDuct=null,ventWarning=0;
+// The portrait only supplies the torso/head. These sleeves are sculpted around
+// the actual shoulder/elbow pivots, with a solid wrist connection under the cuff.
+function makePoisonikaArm(parent,side,shX,shY,cloth,skin){
+ const a=group(parent,side*shX,shY,-.055);a.name='PoisonikaShoulder';
+ const elbow=group(a,side*.12,-.32,.135);elbow.name='PoisonikaElbow';
+ const endY=.062-(shY-.32),endZ=.435,wx=-side*.115;
+ const upperRows=[
+  [-side*.018,.082,-.014,.078,.081],
+  [0,.025,0,.129,.124],
+  [side*.035,-.075,.035,.126,.118],
+  [side*.073,-.166,.072,.110,.106],
+  [side*.098,-.248,.107,.099,.098],
+  [side*.12,-.32,.135,.091,.092],
+  [side*.13,-.345,.147,.079,.080]
+ ];
+ const upper=handStrip(a,upperRows,null,cloth);upper.name='PoisonikaUpperSleeve';
+ // A rounded elbow overlaps both sleeves even when the arm bends.
+ const joint=ell(elbow,0,0,0,.091,.094,.091,cloth,20,14);joint.name='PoisonikaElbowFabric';
+ const foreRows=[
+  [side*.012,.025,-.028,.084,.085],
+  [0,0,0,.096,.097],
+  [wx*.26,endY*.26,endZ*.26,.094,.092],
+  [wx*.52,endY*.52,endZ*.52,.083,.080],
+  [wx*.77,endY*.77,endZ*.77,.071,.068],
+  [wx*.91,endY*.91,endZ*.91,.062,.059]
+ ];
+ const fore=handStrip(elbow,foreRows,null,cloth);fore.name='PoisonikaForeSleeve';
+ const cuffRows=[
+  [wx*.84,endY*.84,endZ*.84,.064,.061],
+  [wx*.91,endY*.91,endZ*.91,.065,.061],
+  [wx*.98,endY*.98,endZ*.98,.057,.055],
+  [wx,endY,endZ,.053,.051]
+ ];
+ const cuff=handStrip(elbow,cuffRows,null,cloth);cuff.name='PoisonikaCuff';
+ const h=makeHand(skin,-side);h.position.set(wx,endY,endZ);h.scale.set(.84,.86,.92);h.rotation.y=side*.09;elbow.add(h);
+ const wrist=ell(h,0,0,-.038,.052,.041,.045,skin,18,12);wrist.name='PoisonikaWrist';
+ const arm={a,elbow,h};arm.rest=captureArm(arm);return arm;
+}
 function buildVent(p,x,y,z,yaw=0){
  const g=group(p,x,y,z);g.rotation.y=yaw;g.name='ServiceVent';
  const steel=mat(0x595951,.84,.46,'metal'),edge=mat(0x363734,.78,.62,'metal');
