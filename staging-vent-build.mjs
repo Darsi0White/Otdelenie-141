@@ -9,16 +9,20 @@ export function patchVentBuild(root,out){
  rules=patch(rules,"\n];\n\nexport const ITEMS=",",\n {id:'poisonika',name:'POISONIKA',title:'Poisonika',room:'СЕКРЕТНАЯ КОМНАТА',hp:5,p:5,pool:[],line:'',win:'Секретная комната пройдена. Путь открыт.'}\n];\n\nexport const ITEMS=");
  rules=patch(rules,'[4,5,5,6,6][s.roomStage??s.stage]','[4,5,5,6,6,5][s.roomStage??s.stage]');
  rules=patch(rules,'const character=s.online?s.characters[a]:a===\'e\'?s.stage:null;','const character=s.online?s.characters[a]:a===\'e\'?s.stage:null;\n  if(character===5)continue;');
+ // Trial balance: improve Rostik's endurance without changing his items.
+ rules=patch(rules,"room:'ГАЗЯВА',hp:5,p:5","room:'ГАЗЯВА',hp:6,p:5");
+ // Preserve Narek's seven item effects. Sparky and elite warriors draw at 2/3 of the other cards' weight.
+ rules=patch(rules,"return choice(available,rng)","if(stage===3)return choice(available.flatMap(id=>Array(['sparky','elite'].includes(id)?2:3).fill(id)),rng);\n return choice(available,rng)");
  write('rules-vent.mjs',rules);
  let game=read('game-7536.mjs');
  game="import {SECRET_STAGE,newVent,ventOpen,turnBolt} from './vent-rules.mjs';\n"+game;
- game=patch(game,"./rules.mjs?v=7.5.36","./rules-vent.mjs");
- game=patch(game,'const ASSETS={','const ASSETS={"poisonika":"./assets/poisonika.webp",');
+ game=patch(game,"./rules.mjs?v=7.5.36","./rules-vent.mjs?v=balance3");
+ game=patch(game,'const ASSETS={','const ASSETS={"poisonika":"./assets/poisonika.webp?v=approved3",');
  game=patch(game,"\n];\n// The server still selects",",\n {accent:0x9e786d,wall:0x332b32,light:0xd9a89a,sign:'СЕКРЕТНАЯ КОМНАТА',weapon:'shotgun',label:'ДРОБОВИК',sub:'СЕКРЕТНАЯ КОМНАТА',floor:0x302b2f}\n];\n// The server still selects");
  game=patch(game,'if(neutral)i=5;room.name','if(neutral)i=5;else if(i===SECRET_STAGE)i=6;room.name');
  game=patch(game,'prepareShotResources(weaponKind);','prepareShotResources(weaponKind);\n if(i===0&&!neutral)attachVent();else ventRig=null;');
  // Use the same articulated 3D sculpt with a separate female contour.
- game=patch(game,'\n];\nfunction sampleContour',",\n {id:'poisonika',hair:0x60402c,skin:0xb9806d,cloth:0x292426,hood:true,neck:.481,hairEnd:.32,eye:.260,nose:.330,mouth:.375,head:[[.007,.465,.535,.020],[.026,.397,.607,.115],[.054,.348,.652,.170],[.09,.314,.686,.190],[.13,.291,.709,.208],[.17,.277,.723,.214],[.215,.264,.736,.220],[.26,.265,.735,.220],[.30,.282,.718,.225],[.34,.302,.698,.217],[.38,.323,.677,.186],[.42,.352,.648,.147],[.451,.382,.618,.101],[.481,.433,.567,.073]],body:[[.395,.35,.65,.085],[.426,.245,.755,.135],[.475,.162,.838,.180],[.52,.146,.854,.208],[.58,.205,.795,.224],[.67,.24,.76,.225],[.80,.263,.737,.211],[.94,.298,.702,.185]]}\n];\nfunction sampleContour");
+ game=patch(game,'\n];\nfunction sampleContour',",\n {id:'poisonika',hair:0x594537,skin:0xb9806d,cloth:0x292426,hood:true,neck:.481,hairEnd:.32,eye:.260,nose:.330,mouth:.375,head:[[.007,.465,.535,.020],[.026,.397,.607,.115],[.054,.348,.652,.170],[.09,.314,.686,.190],[.13,.291,.709,.208],[.17,.277,.723,.214],[.215,.264,.736,.220],[.26,.265,.735,.220],[.30,.282,.718,.225],[.34,.302,.698,.217],[.38,.323,.677,.186],[.42,.352,.648,.147],[.451,.382,.618,.101],[.481,.433,.567,.073]],body:[[.395,.35,.65,.085],[.426,.245,.755,.135],[.475,.162,.838,.180],[.52,.146,.854,.208],[.58,.205,.795,.224],[.67,.24,.76,.225],[.80,.263,.737,.211],[.94,.298,.702,.185]]}\n];\nfunction sampleContour");
  game=patch(game,"else if(dense[i][0]<((d.id==='vitya'?", "else if(d.id==='poisonika'&&dense[i][0]<.445||dense[i][0]<((d.id==='vitya'?");
  // Hair belongs to the textured continuous head and torso surfaces; no overlapping brown ellipsoids.
  game=patch(game,"const d=actorLook[i],c=CHAR[i];","const d=actorLook[i],c=CHAR[i];if(i===SECRET_STAGE)detail=true;");
@@ -48,5 +52,5 @@ export function patchVentBuild(root,out){
  game=game.replaceAll('class="stream-build">7.5.36','class="stream-build">7.5.36 · VENT');
  game=patch(game,'bootGame().catch(err=>',readFileSync(join(root,'staging-vent-runtime.txt'),'utf8')+'\nbootGame().catch(err=>');
  write('game-vent.mjs',game);
- write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=hair2"'));
+ write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs?v=balance3"'));
 }
