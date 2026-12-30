@@ -3,11 +3,12 @@ let ventRig=null,ventState=null,ventFlow=null,ventDuct=null,ventWarning=0;
 function buildVent(p,x,y,z,yaw=0){
  const g=group(p,x,y,z);g.rotation.y=yaw;g.name='ServiceVent';
  const steel=mat(0x595951,.84,.46,'metal'),edge=mat(0x363734,.78,.62,'metal');
+ box(g,1.57,1.175,.042,edge,0,0,-.085);
  box(g,1.37,.99,.085,BLACK(),0,0,-.06);
- for(let q of [-1,1]){bevel(g,.105,1.13,.14,.018,edge,q*.735,0,0);bevel(g,1.57,.105,.14,.018,edge,0,q*.535,0);}
+ for(let q of [-1,1]){bevel(g,.105,.965,.14,.018,edge,q*.735,0,0);bevel(g,1.57,.105,.14,.018,edge,0,q*.535,0);}
  const panel=group(g,0,0,.07);panel.name='RemovableVentGrille';
- for(let q of [-1,1]){box(panel,.10,1.03,.07,steel,q*.655,0,0);box(panel,1.4,.09,.07,steel,0,q*.48,0)}
- for(let j=0;j<9;j++){const slat=bevel(panel,1.30,.073,.12,.012,steel,0,-.39+j*.097,.012);slat.rotation.x=-.48;}
+ for(let q of [-1,1]){box(panel,.10,.785,.07,steel,q*.62,0,0);box(panel,1.34,.09,.07,steel,0,q*.4375,0)}
+ for(let j=0;j<9;j++){const slat=bevel(panel,1.15,.064,.032,.009,steel,0,-.35+j*.0875,.012);slat.rotation.x=-.48;}
  const bolts=[];
  for(const y of [.435,-.435])for(const x of [-.61,.61]){
   const b=group(panel,x,y,.095);b.name='VentBolt'+bolts.length;
@@ -19,7 +20,7 @@ function buildVent(p,x,y,z,yaw=0){
  return {root:g,panel,bolts}
 }
 function paintVent(rig,v,opening=false){if(!rig||!v)return;rig.bolts.forEach((b,i)=>{const n=v.bolts[i];b.userData.turnTarget=n*1.35;b.userData.depthTarget=.095+n*.028;if(n<3)b.visible=true});rig.panel.userData.openTarget=opening?1:0;}
-function tickVentRig(rig){if(!rig)return;for(const b of rig.bolts){b.rotation.z=T.MathUtils.lerp(b.rotation.z,b.userData.turnTarget??0,.19);b.position.z=T.MathUtils.lerp(b.position.z,b.userData.depthTarget??.095,.19);b.visible=(b.userData.turnTarget??0)<4.04||b.position.z<.177}const panel=rig.panel,u=panel.userData.openTarget??0;panel.position.x=T.MathUtils.lerp(panel.position.x,u*.94,.11);panel.position.y=T.MathUtils.lerp(panel.position.y,-u*.48,.11);panel.rotation.z=T.MathUtils.lerp(panel.rotation.z,u*.39,.11);panel.visible=u===0||panel.position.x<.935;}
+function tickVentRig(rig){if(!rig)return;for(const b of rig.bolts){b.rotation.z=T.MathUtils.lerp(b.rotation.z,b.userData.turnTarget??0,.19);b.position.z=T.MathUtils.lerp(b.position.z,b.userData.depthTarget??.095,.19);b.visible=(b.userData.turnTarget??0)<4.04||b.position.z<.177}const panel=rig.panel,u=panel.userData.openTarget??0;panel.position.x=T.MathUtils.lerp(panel.position.x,u*.94,.11);panel.position.y=T.MathUtils.lerp(panel.position.y,-u*.48,.11);panel.position.z=T.MathUtils.lerp(panel.position.z,.07+u*.12,.11);panel.rotation.z=T.MathUtils.lerp(panel.rotation.z,u*.39,.11);panel.visible=u===0||panel.position.x<.935;}
 function makeDuct(){
  const sc=new T.Scene();sc.background=new T.Color(0x111515);sc.fog=new T.FogExp2(0x101414,.105);
  const steel=mat(0x4c504b,.83,.5,'metal'),dark=mat(0x242a28,.87,.4,'metal');
@@ -31,9 +32,10 @@ function makeDuct(){
  const vent=buildVent(sc,0,.59,-6.68,0);const cam=new T.PerspectiveCamera(73,camera.aspect,.035,20);return {scene:sc,cam,vent};
 }
 function attachVent(){
- ventRig=buildVent(room,4.08,1.32,-.48,-Math.PI/2);
+ const layout=VITYA_WALL_LAYOUT;
+ ventRig=buildVent(room,layout.ventX,layout.ventY,layout.ventZ,-Math.PI/2);
  // Mount in front of the side-wall fittings. Larger heads are easier to touch on mobile.
- ventRig.root.scale.setScalar(1.13);
+ ventRig.root.scale.setScalar(layout.ventScale);
  ventRig.root.name='ServiceVentVitya';
  for(let i=0;i<4;i++){const b=ventRig.bolts[i];b.scale.setScalar(1.36);ell(b,0,0,.03,.075,.075,.035,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),10,6);register(b,{type:'vent-bolt',index:i});}
  register(ventRig.root,{type:'vent-grille'});
