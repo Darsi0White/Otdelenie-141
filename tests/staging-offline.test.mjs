@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+const read=name=>readFileSync(new URL('../public-staging/'+name,import.meta.url),'utf8');
+test('offline staging uses same release; online menu explained; no production network access',()=>{
+ const html=read('index.html');
+ const entry=html.match(/<script\s+type="module"\s+src="\.\/([^"]+)"/)[1];
+ assert.match(html,/ТЕСТОВАЯ ВЕРСИЯ/);
+ assert.match(html,/connect-src 'self'/);
+ assert.equal(JSON.parse(read('version.json')).online,false);
+ assert.equal(JSON.parse(read('version.json')).version,JSON.parse(readFileSync(new URL('../version.json',import.meta.url),'utf8')).version);
+ const source=read(entry.split('?')[0]);
+ assert.match(source,/\$\('online-btn'\).onclick=onlineMenu/);
+ assert.match(source,/page==='online'\)onlineMenu\(\)/);
+ assert.match(source,/function onlineMenu\(\)\{const paused=menuPaused;setModal\('[^\n]*Онлайн-режим отключён в тестовой версии<\/h2>[^\n]*\$\('back'\).onclick=\(\)=>showMenu\(paused\);return;/);
+ assert.match(source,/function resumeOnline\(\)\{clearOnlineSession\(\);return false;/);
+ assert.match(source,/async function net\(path,ctx,body,options=\{\}\)\{throw Error\("Онлайн-режим отключён в тестовой версии"\)/);
+ for(const name of readdirSync(new URL('../public-staging/',import.meta.url)).filter(x=>/^game.*\.mjs$/.test(x)))assert.doesNotMatch(read(name),/otdelenie-141-online\.onrender\.com/);
+ assert(!readdirSync(new URL('../public-staging/',import.meta.url)).some(x=>/^server|^staging-/.test(x)));
+});
