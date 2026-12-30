@@ -30,3 +30,13 @@ test('test site alone includes direct 3D bolts, no modal or noise meter',()=>{
  assert.match(s,/register\(b,\{type:'vent-bolt'/);assert.match(s,/ductPick\(e\)/);assert.match(s,/start\(SECRET_STAGE,wasDemo\)/);assert.doesNotMatch(s,/vent-meter|secret-panel|sector-board/);
  assert.match(s,/start\(next,wasDemo\)/);assert.match(s,/state.stage===SECRET_STAGE\)return demo\?null:1/);
 });
+
+test('Poisonika hair uses the continuous sculpt only; no extra rear or temple clumps',()=>{
+ const s=readFileSync(new URL('../public-staging/game-vent.mjs',import.meta.url),'utf8');
+ const features=s.slice(s.indexOf('function addHeadFeatures('),s.indexOf('function makeOpponent('));
+ const actor=s.slice(s.indexOf('function makeOpponent('),s.indexOf('// Neck is seated into the shoulder geometry'));
+ assert.doesNotMatch(features,/d.id==='poisonika'/);
+ assert.doesNotMatch(actor,/d.id==='poisonika'/);
+ assert.match(s,/d.id==='poisonika'&&dense\[i\]\[0\]<\.445/);
+ assert.match(readFileSync(new URL('../public-staging/index.html',import.meta.url),'utf8'),/game-vent\.mjs\?v=hair2/);
+});
