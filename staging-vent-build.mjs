@@ -1,0 +1,53 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+// Inject only into the independent static staging client. Base files never change.
+export function patchVentBuild(root,out){
+ writeFileSync(join(out,'assets','poisonika.webp'),Buffer.from(readFileSync(join(root,'poisonika-art.b64'),'utf8').trim(),'base64'));
+ const read=n=>readFileSync(join(out,n),'utf8'),write=(n,s)=>writeFileSync(join(out,n),s);
+ function patch(s,from,to){if(!s.includes(from))throw Error('Missing vent patch anchor: '+from.slice(0,100));return s.replace(from,to)}
+ let rules=read('rules.mjs');
+ rules=patch(rules,"\n];\n\nexport const ITEMS=",",\n {id:'poisonika',name:'POISONIKA',title:'Poisonika',room:'СЕКРЕТНАЯ КОМНАТА',hp:5,p:5,pool:[],line:'',win:'Секретная комната пройдена. Путь открыт.'}\n];\n\nexport const ITEMS=");
+ rules=patch(rules,'[4,5,5,6,6][s.roomStage??s.stage]','[4,5,5,6,6,5][s.roomStage??s.stage]');
+ rules=patch(rules,'const character=s.online?s.characters[a]:a===\'e\'?s.stage:null;','const character=s.online?s.characters[a]:a===\'e\'?s.stage:null;\n  if(character===5)continue;');
+ write('rules-vent.mjs',rules);
+ let game=read('game-7536.mjs');
+ game="import {SECRET_STAGE,newVent,ventOpen,turnBolt} from './vent-rules.mjs';\n"+game;
+ game=patch(game,"./rules.mjs?v=7.5.36","./rules-vent.mjs");
+ game=patch(game,'const ASSETS={','const ASSETS={"poisonika":"./assets/poisonika.webp",');
+ game=patch(game,"\n];\n// The server still selects",",\n {accent:0x9e786d,wall:0x332b32,light:0xd9a89a,sign:'СЕКРЕТНАЯ КОМНАТА',weapon:'shotgun',label:'ДРОБОВИК',sub:'СЕКРЕТНАЯ КОМНАТА',floor:0x302b2f}\n];\n// The server still selects");
+ game=patch(game,'if(neutral)i=5;room.name','if(neutral)i=5;else if(i===SECRET_STAGE)i=6;room.name');
+ game=patch(game,'prepareShotResources(weaponKind);','prepareShotResources(weaponKind);\n if(i===0&&!neutral)attachVent();else ventRig=null;');
+ // Use the same articulated 3D sculpt with a separate female contour.
+ game=patch(game,'\n];\nfunction sampleContour',",\n {id:'poisonika',hair:0x60402c,skin:0xb9806d,cloth:0x292426,hood:true,neck:.481,hairEnd:.32,eye:.260,nose:.330,mouth:.375,head:[[.007,.465,.535,.020],[.026,.397,.607,.115],[.054,.348,.652,.170],[.09,.314,.686,.190],[.13,.291,.709,.208],[.17,.277,.723,.214],[.215,.264,.736,.220],[.26,.265,.735,.220],[.30,.282,.718,.225],[.34,.302,.698,.217],[.38,.323,.677,.186],[.42,.352,.648,.147],[.451,.382,.618,.101],[.481,.433,.567,.073]],body:[[.395,.35,.65,.085],[.426,.245,.755,.135],[.475,.162,.838,.180],[.52,.146,.854,.208],[.58,.205,.795,.224],[.67,.24,.76,.225],[.80,.263,.737,.211],[.94,.298,.702,.185]]}\n];\nfunction sampleContour");
+ game=patch(game,"else if(dense[i][0]<((d.id==='vitya'?", "else if(d.id==='poisonika'&&dense[i][0]<.445||dense[i][0]<((d.id==='vitya'?");
+ game=patch(game,"if(d.id==='helin'){\n   let f=mat", "if(d.id==='poisonika'){\n   // Volumetric strands at the temples; long hair is attached to the torso below.\n   for(const q of [-1,1]){for(let k=0;k<4;k++){const h=ell(g,q*(.205+k*.012),.17-k*.011,-.095,.063,.30,.087,hair,18,12);h.rotation.z=q*.10;}}\n }\n if(d.id==='helin'){\n   let f=mat");
+ game=patch(game,"torso.add(sculptSection(d,texture,false,cloth,skin,hair,detail));","torso.add(sculptSection(d,texture,false,cloth,skin,hair,detail));\n if(d.id==='poisonika'){\n  for(const q of [-1,1]){for(let k=0;k<6;k++){const x=q*(.20+k*.021),h=ell(torso,x,.49-k*.018,-.115,.057,.43-k*.012,.113,hair,18,16);h.rotation.z=q*.09;}}\n }");
+ game=patch(game,"const d=actorLook[i],c=CHAR[i];","const d=actorLook[i],c=CHAR[i];if(i===SECRET_STAGE)detail=true;");
+ game=patch(game,"let shY=(figBase-shV)*figHeight,shX=.418+","let shY=(figBase-shV)*figHeight,shX=(i===SECRET_STAGE?.365:.418)+");
+ game=patch(game,"root.scale.set(1.62,1.48,1.14);","root.scale.set(i===SECRET_STAGE?1.50:1.62,1.48,1.14);");
+ game=patch(game,"x.userData.interaction?.type==='slavik'","(x.userData.interaction?.type==='slavik'||x.userData.interaction?.type?.startsWith('vent-'))");
+ game=patch(game,"if(o)return o}return null}","if(o&&o.visible&&(!o.userData.interaction.type.startsWith('vent-')||ventAvailable()&&(o.userData.interaction.type!=='vent-door'||s.winner==='p')))return o}return null}");
+ game=patch(game,"function interactionLabel(d){","function interactionLabel(d){\n if(d.type==='vent-bolt')return 'Ослабить болт';\n if(d.type==='vent-door')return s?.winner==='p'?'Следующая комната':'';\n if(d.type==='vent-grille')return s?.winner==='p'&&ventOpen(ventState)?'Пролезть в вентиляцию':'Вентиляционная решётка';");
+ game=patch(game,"let d=o.userData.interaction;if(d.type==='slavik')","let d=o.userData.interaction;if(d.type.startsWith('vent-')){ventChoiceAction(d);return}if(d.type==='slavik')");
+ game=patch(game,"if(!reactionAllowed(stage,result)","if(stage===SECRET_STAGE||!reactionAllowed(stage,result)");
+ game=patch(game,"function nextRoomAfterVictory(state){return state?.winner==='p'&&!state.online&&state.stage<CHAR.length-1?state.stage+1:null}","function nextRoomAfterVictory(state){if(state?.winner!=='p'||state.online)return null;if(state.stage===SECRET_STAGE)return demo?null:1;return state.stage<4?state.stage+1:null}");
+ game=patch(game,"if(!room)return;if(mode==='spectate'&&watchRig)","if(!room)return;if(tickVentSpecial(now))return;if(mode==='spectate'&&watchRig)");
+ game=patch(game,"tickGlebPets(animTime);let roll=","tickGlebPets(animTime);tickVentRoom(now,cpos,dir);let roll=");
+ game=patch(game,"if(mode!=='play'||horror||prologue||transitionAnim)return;drag=","if(ventFlow?.phase==='duct-exit'){ductPick(e);return}if(ventFlow&&ventFlow.phase!=='choice'||mode!=='play'||horror||prologue||transitionAnim)return;drag=");
+ game=patch(game,"for(let i=0;i<checkpoint.stage;i++)","for(let i=0;i<(checkpoint.stage===SECRET_STAGE?1:checkpoint.stage);i++)");
+ game=patch(game,"String(s.stage+1).padStart(2,'0')+' / 05';$('progress').innerHTML=s.online?'':CHAR.map","s.stage===SECRET_STAGE?'СЕКРЕТНАЯ КОМНАТА':String(s.stage+1).padStart(2,'0')+' / 05';$('progress').innerHTML=s.online?'':CHAR.slice(0,5).map");
+ game=patch(game,"<div class=\"roster\">${CHAR.map","<div class=\"roster\">${CHAR.filter((c,i)=>i!==SECRET_STAGE||campaignCleared.includes(SECRET_STAGE)).map");
+ game=patch(game,"if(!pause){clearStory();","if(!pause){clearVentFlow();clearStory();");
+ game=patch(game,"hard=s.hard;hideModal();route()","hard=s.hard;hideModal();if(ventFlow?.phase==='choice'){ventVictory();return}route()");
+ game=patch(game,"function start(stage,isDemo=false,withStory=false){if(!ensureGameScene())return;","function start(stage,isDemo=false,withStory=false){if(!ensureGameScene())return;clearVentFlow();if(stage===0||stage===SECRET_STAGE)stage3d=-1;");
+ game=patch(game,"cinematic('КОМНАТА '+(stage+1)+' / 5'","cinematic(stage===SECRET_STAGE?'СЕКРЕТНАЯ КОМНАТА':'КОМНАТА '+(stage+1)+' / 5'");
+ game=patch(game,"function finish(){if(!s||!s.winner)return;","function finish(){if(!s||!s.winner||ventFlow?.phase==='choice')return;");
+ game=patch(game,"if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===CHAR.length-1&&!s.online)","if(s.stage===0&&ventRig){ventVictory();return}if(next!==null){runTransition('exit',()=>start(next,wasDemo))}else if(s.stage===4&&!s.online)");
+ game=patch(game,"function playCharacterVoice(event,side,id,result){const cue=","function playCharacterVoice(event,side,id,result){if(s?.stage===SECRET_STAGE&&!s.online)return;const cue=");
+ // Avoid random horror interludes competing with the warning or secret route.
+ game=patch(game,"function tickHorror(now,cpos,dir,dt){","function tickHorror(now,cpos,dir,dt){if(ventFlow||ventWarning>now||s?.stage===SECRET_STAGE)return;");
+ game=game.replaceAll('class="stream-build">7.5.36','class="stream-build">7.5.36 · VENT');
+ game=patch(game,'bootGame().catch(err=>',readFileSync(join(root,'staging-vent-runtime.txt'),'utf8')+'\nbootGame().catch(err=>');
+ write('game-vent.mjs',game);
+ write('index.html',patch(read('index.html'),'src="./game-7536.mjs"','src="./game-vent.mjs"'));
+}
