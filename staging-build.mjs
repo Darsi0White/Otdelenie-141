@@ -40,6 +40,6 @@ if(!onlineEnabled){patchVentBuild(root,out);html=readFileSync(join(out,'index.ht
 const entry=html.match(/<script\s+type="module"\s+src="\.\/([^"]+)"/)?.[1];
 if(!entry||!readFileSync(join(out,entry.split('?')[0]),'utf8').includes('const ONLINE_API=location.origin;'))throw Error('Active entry does not use staging API');
 const version=JSON.parse(readFileSync(join(root,'version.json'),'utf8'));
-writeFileSync(join(out,'version.json'),JSON.stringify({...version,environment:'staging',online:onlineEnabled,...(!onlineEnabled?{experiment:'vent-poisonika-5'}:{})})+'\n');
+writeFileSync(join(out,'version.json'),JSON.stringify({...version,environment:'staging',online:onlineEnabled,...(!onlineEnabled?{experiment:'vent-poisonika-6'}:{})})+'\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Staging build:',version.version,entry,'patched',patched,'clients; online:',onlineEnabled);
