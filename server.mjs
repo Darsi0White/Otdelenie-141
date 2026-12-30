@@ -8,7 +8,7 @@ const token=()=>randomBytes(24).toString('hex');
 const matchLimit=150, TTL=25*60_000, waitingTTL=3*60_000, matchHeartbeat=10*60_000, presenceTTL=45_000, presenceCap=4096;
 const validPresenceId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const own=(a,seat)=>a==null?null:a===seat?'p':'e';
-export function createServer({rng=Math.random,clock=Date.now}={}){
+export function createServer({rng=Math.random,clock=Date.now,allowedOrigins=['https://otdelenie-141.cvote3.workers.dev','http://localhost:8000','http://127.0.0.1:8000']}={}){
  const sessions=new Map(),matches=new Map(),waiting=[],presence=new Map(),invites=new Map();
  const inviteCode=()=>{let code;do{code=String(randomInt(100000,1000000))}while(invites.has(code));return code};
  function onlineCount(){
@@ -104,7 +104,7 @@ export function createServer({rng=Math.random,clock=Date.now}={}){
   if(!rival){waiting.push(p);return {p}}
   startMatch(rival,p,kind==='invite');return {p};
  }
- const origins=new Set(['https://otdelenie-141.cvote3.workers.dev','http://localhost:8000','http://127.0.0.1:8000']);
+ const origins=new Set(allowedOrigins);
  const server=http.createServer(async(req,res)=>{
   const origin=req.headers.origin;
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
